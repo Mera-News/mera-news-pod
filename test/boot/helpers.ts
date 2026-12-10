@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { removeDir } from '../remove-dir';
 import { defaultSchemaPath, startFakeDataServer, startFakeModel, type FakeDataServer, type FakeModel } from '../../src/testing';
 
 export const fixture = (name: string) => path.join(__dirname, 'fixtures', name);
@@ -24,12 +25,15 @@ export async function world(extraConfig: object = {}): Promise<World> {
     data,
     model,
     async close() {
+      await endPods(home);
       await data.close();
       await model.close();
-      fs.rmSync(home, { recursive: true, force: true });
+      removeDir(home);
     },
   };
 }
+
+export { removeDir };
 
 export interface Child {
   proc: ChildProcess;
@@ -42,16 +46,24 @@ export interface Child {
   kill(): void;
 }
 
-const alive = new Set<ChildProcess>();
+const alive = new Map<ChildProcess, { home: string; exited: Promise<unknown> }>();
 /** Every test file calls this in its `after`, so a failed run leaves no pod behind. */
-export const killAll = () => alive.forEach((p) => p.kill('SIGKILL'));
+export const killAll = () => alive.forEach((_, p) => p.kill('SIGKILL'));
+/**
+ * Ends every pod still running on `home` and waits for it to exit, so its files are closed: a test may
+ * end with a pod it never stopped, or one whose stop reply came just before its exit.
+ */
+export async function endPods(home: string) {
+  const ending = [...alive].filter(([, a]) => a.home === home);
+  ending.forEach(([p]) => p.kill('SIGKILL'));
+  await Promise.all(ending.map(([, a]) => a.exited));
+}
 
 export function startPod(home: string, env: NodeJS.ProcessEnv = {}, script = fixture('pod-child.ts')): Child {
   const proc = spawn(process.execPath, ['--import', 'tsx', script], {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     env: { ...process.env, MERA_POD_HOME: home, ...env },
   });
-  alive.add(proc);
   const logs: string[] = [];
   const stderr: string[] = [];
   proc.stderr!.on('data', (chunk: Buffer) => {
@@ -74,6 +86,7 @@ export function startPod(home: string, env: NodeJS.ProcessEnv = {}, script = fix
       r(code);
     }),
   );
+  alive.set(proc, { home, exited });
   proc.on('message', (m: any) => {
     if (m.log) logs.push(m.log);
     else if (m.ready || m.error) resolveFirst(m);

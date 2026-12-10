@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { acquireLock } from '../../src/host/lock';
+import { removeDir } from '../remove-dir';
 
 const fixture = path.join(__dirname, 'fixtures', 'hold-lock.ts');
 
@@ -46,6 +47,8 @@ test('a second process is refused, and after the holder is killed with SIGKILL t
   again.release();
   const restarted = child(file);
   assert.equal(await restarted.first, 'held');
+  const ended = new Promise((r) => restarted.proc.once('exit', r));
   restarted.proc.kill('SIGKILL');
-  fs.rmSync(dir, { recursive: true });
+  await ended; // Windows refuses to delete the lock file while the holder still has it open
+  removeDir(dir);
 });

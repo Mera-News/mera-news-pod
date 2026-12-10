@@ -10,12 +10,14 @@ import { appSchema, tableSchema } from '@nozbe/watermelondb';
 import { loadConfig, type LoadedConfig } from '../../src/config';
 import { allowedOrigins } from '../../src/host';
 import { createNodeHost } from '../../src/host';
+import { removeDir } from '../remove-dir';
+import { closeAdapter } from './close-adapter';
 
 const dirs: string[] = [];
 const servers: http.Server[] = [];
 after(() => {
   servers.forEach((s) => s.close());
-  dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
+  dirs.forEach(removeDir);
 });
 
 function serve(handler: http.RequestListener): Promise<string> {
@@ -112,6 +114,7 @@ test('the database adapter opens an absolute mera.db in the data directory and w
   try {
     const adapter = host.createDatabaseAdapter({ schema, dbName: 'relative-name', jsi: true });
     await new Promise((resolve, reject) => (adapter as { batch: (ops: unknown[], cb: (r: unknown) => void) => void }).batch([], (r) => ((r as { error?: Error }).error ? reject((r as { error: Error }).error) : resolve(r))));
+    closeAdapter(adapter);
   } finally {
     console.log = log;
   }

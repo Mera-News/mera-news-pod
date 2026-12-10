@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { defaultSchemaPath, startFakeDataServer, startFakeModel } from '../../src/testing';
 import { call, killAll, ok, startServicesPod } from '../services/helpers';
-import { fixture } from './helpers';
+import { endPods, fixture, removeDir } from './helpers';
 
 after(killAll);
 
@@ -21,9 +21,10 @@ async function newsOnlyWorld() {
     data,
     model,
     async close() {
+      await endPods(home);
       await data.close();
       await model.close();
-      fs.rmSync(home, { recursive: true, force: true });
+      removeDir(home);
     },
   };
 }

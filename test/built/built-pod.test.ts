@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import { createRequire, builtinModules } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { acquireLock } from '../../src/host/lock';
 import { defaultSchemaPath, startFakeDataServer, startFakeModel } from '../../src/testing';
+import { removeDir } from '../remove-dir';
 
 // The pod as a person runs it: the compiled build under plain `node`, with no loader. The rest of the
 // suite runs the TypeScript source through tsx, which resolves imports plain Node refuses.
@@ -95,11 +97,16 @@ test('the built pod, run with plain node, boots, reads, makes a pick with a reas
     assert.deepEqual(output.filter((l) => /ERR_MODULE_NOT_FOUND|Cannot find module|blocked request to/.test(l)), [], tail);
     assert.ok(output.some((l) => l === 'The pod is running and reads every 2 seconds (MERA_POD_INTERVAL_SECONDS).'), tail);
     pod.kill('SIGTERM');
-    assert.equal(await exited, 0, tail);
+    if (process.platform === 'win32') {
+      // Windows has no SIGTERM: kill() ends the process at once. That stop is safe because the OS drops the lock.
+      assert.equal(await exited, null, tail);
+      acquireLock(path.join(home, 'data', 'pod.lock.db')).release();
+    } else assert.equal(await exited, 0, tail);
   } finally {
     pod.kill('SIGKILL');
+    await exited;
     await data.close();
     await model.close();
-    fs.rmSync(home, { recursive: true, force: true });
+    removeDir(home);
   }
 });

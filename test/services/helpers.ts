@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { killAll, startPod, type Child, type World } from '../boot/helpers';
+import { endPods, killAll, removeDir, startPod, type Child, type World } from '../boot/helpers';
 import { defaultSchemaPath, startFakeDataServer, startFakeModel, type FakeArticle, type FakePlace, type FakeModelOptions } from '../../src/testing';
 
 export { killAll, type World };
@@ -23,9 +23,10 @@ export async function world(options: { articles?: FakeArticle[]; topics?: Record
     data,
     model,
     async close() {
+      await endPods(home);
       await data.close();
       await model.close();
-      fs.rmSync(home, { recursive: true, force: true });
+      removeDir(home);
     },
   };
 }

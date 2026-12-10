@@ -24,6 +24,6 @@ test('the database is created exactly at the configured path, also when the home
     assert.ok(cfg.paths.dbFile.includes('my pod home'));
     assert.deepEqual(fs.readdirSync(process.cwd()).sort(), before);
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows refuses to delete a file still open
   }
 });

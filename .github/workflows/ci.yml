@@ -75,7 +75,17 @@ jobs:
           echo "MERA_DATA_SERVER_SCHEMA=$RUNNER_TEMP/data-server-schema.gql" >> "$GITHUB_ENV"
       - run: npm run typecheck
       - run: npm run build
-      - run: npx tsx --test --test-reporter=tap --test-timeout=120000 "test/**/*.test.ts"
+      # One process per test file, each with its own time limit, so a file that does not end is named
+      # and the others still report.
+      - name: Test
+        run: |
+          find test -name '*.test.ts' | sort | xargs -P 3 -n 1 bash -c '
+            f=$1; log="$RUNNER_TEMP/$(echo "$f" | tr / _).log"; start=$SECONDS
+            if timeout 600 npx tsx --test --test-reporter=tap --test-timeout=120000 "$f" > "$log" 2>&1; then
+              echo "passed $f in $((SECONDS - start)) s"
+            else
+              code=$?; echo "FAILED $f (exit $code) after $((SECONDS - start)) s"; cat "$log"; exit 1
+            fi' _
       - name: Lock test, repeated
         env:
           LOCK_RUNS: 10

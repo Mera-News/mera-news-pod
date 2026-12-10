@@ -52,6 +52,7 @@ jobs:
   # file and rename, and notifiers send at least once.
   windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -74,7 +75,7 @@ jobs:
           echo "MERA_DATA_SERVER_SCHEMA=$RUNNER_TEMP/data-server-schema.gql" >> "$GITHUB_ENV"
       - run: npm run typecheck
       - run: npm run build
-      - run: npm test
+      - run: npx tsx --test --test-reporter=tap --test-timeout=120000 "test/**/*.test.ts"
       - name: Lock test, repeated
         env:
           LOCK_RUNS: 10

@@ -271,12 +271,17 @@ function resolversFor(options: FakeDataServerOptions, edition: { builtAt: string
     newsPublishers: ({ countryCode, first, after }: { countryCode?: string | null; first?: number | null; after?: string | null }) => {
       const list = sources()
         .filter((src) => !countryCode || src.country_code.toUpperCase() === countryCode.toUpperCase())
-        .map((src) => ({ ...src, _id: src.newsPublisherId, name: src.publication_name, website_url: src.publication_url, subscription_uri: null, publication_type: null, publicationSources: [src] }));
+        .map((src) => ({ ...src, _id: src.newsPublisherId, name: src.publication_name, website_url: src.publication_url, subscription_uri: null, publication_type: null, publicationSources: [src] }))
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       const { page, pageInfo } = pageOf(list, clamp(first, 20, 1, 100), after);
       return { newsPublishers: page, pageInfo };
     },
     publicationProfile: ({ newsPublisherId, name, countryCode }: { newsPublisherId?: string | null; name?: string | null; countryCode?: string | null }) => {
-      const src = sources().find((s) => (newsPublisherId ? s.newsPublisherId === newsPublisherId : name != null && norm(s.publication_name) === norm(name)) && (!countryCode || s.country_code.toUpperCase() === countryCode.toUpperCase()));
+      // The server's key rule: exactly one of an id, or a name with a country.
+      const byName = name != null || countryCode != null;
+      if ((newsPublisherId != null) === byName || (byName && (!name?.trim() || !countryCode?.trim())))
+        throw new GraphQLError('publicationProfile needs newsPublisherId, or name and countryCode', { extensions: { code: 'BAD_PROFILE_KEY' } });
+      const src = sources().find((s) => (newsPublisherId != null ? s.newsPublisherId === newsPublisherId : norm(s.publication_name) === norm(name!) && s.country_code.toUpperCase() === countryCode!.trim().toUpperCase()));
       if (!src) return null;
       const languages = [...new Set(articles.filter((a) => withDefaults(a, now).publication_name === src.publication_name).map((a) => withDefaults(a, now).language_code))];
       return { newsPublisherId: src.newsPublisherId, name: src.publication_name, displayName: src.publication_name, countryCode: src.country_code, countryName: null, homepageUrl: src.publication_url, categories: [], isOfficial: false, languages, publicationType: null, readingScore: null, sourceNames: [src.publication_name] };

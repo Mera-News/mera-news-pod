@@ -6,8 +6,8 @@ const articles = [
   { _id: 'n1', title: 'N1', country_code: 'NL', publication_name: 'Alpha Daily', language_code: 'nl' },
   { _id: 'n2', title: 'N2', country_code: 'NL', publication_name: 'Alpha Daily', language_code: 'nl' },
   { _id: 'n3', title: 'N3', country_code: 'NL', publication_name: 'Alpha Daily', language_code: 'nl' },
-  { _id: 'u1', title: 'U1', country_code: 'US', publication_name: 'Beta Post' },
-  { _id: 'u2', title: 'U2', country_code: 'US', publication_name: 'Gamma Wire' },
+  { _id: 'u1', title: 'U1', country_code: 'US', publication_name: 'Gamma Wire' },
+  { _id: 'u2', title: 'U2', country_code: 'US', publication_name: 'Beta Post' },
 ];
 
 describe('fake data server publications', () => {
@@ -44,6 +44,8 @@ describe('fake data server publications', () => {
     const Q = 'query($c: String, $first: Int, $after: String){ newsPublishers(countryCode: $c, first: $first, after: $after){ newsPublishers { _id name country_code is_active createdAt updatedAt publicationSources { _id } } pageInfo { endCursor hasNextPage } } }';
     const us = (await ask(Q, { c: 'US' })).newsPublishers.newsPublishers;
     assert.deepEqual(us.map((p: any) => p.name).sort(), ['Beta Post', 'Gamma Wire']);
+    // The server lists publishers by name.
+    assert.deepEqual((await ask(Q, {})).newsPublishers.newsPublishers.map((p: any) => p.name), ['Alpha Daily', 'Beta Post', 'Gamma Wire']);
     const all = (await ask(Q, { first: 2 })).newsPublishers;
     assert.equal(all.newsPublishers.length, 2);
     assert.equal(all.pageInfo.hasNextPage, true);
@@ -54,14 +56,23 @@ describe('fake data server publications', () => {
 
   it('answers a publication profile by id or name, and null for an unknown one', async () => {
     const Q = 'query($id: ID, $name: String, $c: String){ publicationProfile(newsPublisherId: $id, name: $name, countryCode: $c){ newsPublisherId name displayName countryCode languages homepageUrl categories isOfficial sourceNames } }';
-    const byName = (await ask(Q, { name: 'alpha  daily' })).publicationProfile;
+    const byName = (await ask(Q, { name: 'alpha  daily', c: 'nl' })).publicationProfile;
     assert.equal(byName.newsPublisherId, 'publisher-alpha-daily');
     assert.equal(byName.countryCode, 'NL');
     assert.deepEqual(byName.languages, ['nl']);
     assert.deepEqual(byName.sourceNames, ['Alpha Daily']);
     assert.equal(byName.isOfficial, false);
     assert.equal((await ask(Q, { id: 'publisher-beta-post' })).publicationProfile.name, 'Beta Post');
-    assert.equal((await ask(Q, { name: 'Nobody' })).publicationProfile, null);
+    assert.equal((await ask(Q, { name: 'Nobody', c: 'NL' })).publicationProfile, null);
     assert.equal((await ask(Q, { name: 'Alpha Daily', c: 'US' })).publicationProfile, null);
+  });
+
+  it('refuses a profile key that is not an id alone or a name with a country, as the server does', async () => {
+    const Q = 'query($id: ID, $name: String, $c: String){ publicationProfile(newsPublisherId: $id, name: $name, countryCode: $c){ name } }';
+    for (const variables of [{}, { name: 'Alpha Daily' }, { c: 'NL' }, { id: 'publisher-alpha-daily', name: 'Alpha Daily', c: 'NL' }, { id: 'publisher-alpha-daily', c: 'NL' }]) {
+      const res = await fetch(data.graphqlUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: Q, variables }) });
+      const body = (await res.json()) as { errors?: Array<{ extensions?: { code?: string } }> };
+      assert.equal(body.errors?.[0]?.extensions?.code, 'BAD_PROFILE_KEY', JSON.stringify(variables));
+    }
   });
 });

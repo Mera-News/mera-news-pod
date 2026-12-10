@@ -188,6 +188,22 @@ function resolversFor(options: FakeDataServerOptions, edition: { builtAt: string
   const clamp = (n: number | null | undefined, fallback: number, min: number, max: number) =>
     Math.min(max, Math.max(min, n ?? fallback));
 
+  /** A page of plain articles. NEWEST: newest first, 50 a page. TOP_HEADLINES (default): one lead per story, the biggest story first, ties newest first, 200 a page. */
+  // shortcut: no 24h or 48h window, the fake dates articles to its start; upgrade when a test needs an article to age out.
+  const articlePage = (found: FakeArticle[], first?: number | null, after?: string | null, order?: string | null) => {
+    const newest = order === 'NEWEST';
+    const list = newest
+      ? newestFirst(found)
+      : newestFirst(found)
+          .filter((a, i, all) => !a.story_key || all.findIndex((b) => b.story_key === a.story_key) === i)
+          .map((a, i) => ({ a, i }))
+          .sort((x, y) => reportsOf(y.a).length - reportsOf(x.a).length || x.i - y.i)
+          .map((e) => e.a);
+    const { page, pageInfo } = pageOf(list, clamp(first, 20, 1, newest ? 50 : 200), after);
+    // A cursor per article: the article's id, which `after` accepts.
+    return { articles: page.map(withSource), pageInfo, itemCursors: page.map((a) => a._id) };
+  };
+
   return {
     allCountries: () =>
       [...new Set(articles.flatMap((a) => (a.country_code ? [a.country_code.toUpperCase()] : [])))].sort(),
@@ -247,21 +263,23 @@ function resolversFor(options: FakeDataServerOptions, edition: { builtAt: string
         nextCursor: next < found.length && next < 2500 ? Buffer.from(JSON.stringify({ asOf: asOf.toISOString(), from: new Date(asOf.getTime() - 48 * 3_600_000).toISOString(), offset: next }), 'utf-8').toString('base64') : null,
       };
     },
-    articlesForCountry: ({ countryCode, first, after, order }: { countryCode?: string | null; first?: number | null; after?: string | null; order?: string | null }) => {
-      const code = countryCode?.toUpperCase() === 'GLOBAL' ? null : countryCode;
-      // NEWEST: newest first, 50 a page. TOP_HEADLINES (default): one lead per story, the biggest story first, ties newest first, 200 a page.
-      // shortcut: no 24h or 48h window, the fake dates articles to its start; upgrade when a test needs an article to age out.
-      const newest = order === 'NEWEST';
-      const list = newest
-        ? newestFirst(byCountry(code))
-        : newestFirst(byCountry(code))
-            .filter((a, i, all) => !a.story_key || all.findIndex((b) => b.story_key === a.story_key) === i)
-            .map((a, i) => ({ a, i }))
-            .sort((x, y) => reportsOf(y.a).length - reportsOf(x.a).length || x.i - y.i)
-            .map((e) => e.a);
-      const { page, pageInfo } = pageOf(list, clamp(first, 20, 1, newest ? 50 : 200), after);
-      // A cursor per article: the article's id, which `after` accepts.
-      return { articles: page.map(withSource), pageInfo, itemCursors: page.map((a) => a._id) };
+    articlesForCountry: ({ countryCode, first, after, order }: { countryCode?: string | null; first?: number | null; after?: string | null; order?: string | null }) =>
+      articlePage(byCountry(countryCode?.toUpperCase() === 'GLOBAL' ? null : countryCode), first, after, order),
+    // A publisher is the set of articles that share a publication name; its id is the fake's `publisher-<slug>`.
+    articlesForPublisher: ({ newsPublisherId, first, after, order }: { newsPublisherId: string; first?: number | null; after?: string | null; order?: string | null }) =>
+      articlePage(articles.filter((a) => asSource(withDefaults(a, now).publication_name, null, now).newsPublisherId === newsPublisherId), first, after, order),
+    newsPublishers: ({ countryCode, first, after }: { countryCode?: string | null; first?: number | null; after?: string | null }) => {
+      const list = sources()
+        .filter((src) => !countryCode || src.country_code.toUpperCase() === countryCode.toUpperCase())
+        .map((src) => ({ ...src, _id: src.newsPublisherId, name: src.publication_name, website_url: src.publication_url, subscription_uri: null, publication_type: null, publicationSources: [src] }));
+      const { page, pageInfo } = pageOf(list, clamp(first, 20, 1, 100), after);
+      return { newsPublishers: page, pageInfo };
+    },
+    publicationProfile: ({ newsPublisherId, name, countryCode }: { newsPublisherId?: string | null; name?: string | null; countryCode?: string | null }) => {
+      const src = sources().find((s) => (newsPublisherId ? s.newsPublisherId === newsPublisherId : name != null && norm(s.publication_name) === norm(name)) && (!countryCode || s.country_code.toUpperCase() === countryCode.toUpperCase()));
+      if (!src) return null;
+      const languages = [...new Set(articles.filter((a) => withDefaults(a, now).publication_name === src.publication_name).map((a) => withDefaults(a, now).language_code))];
+      return { newsPublisherId: src.newsPublisherId, name: src.publication_name, displayName: src.publication_name, countryCode: src.country_code, countryName: null, homepageUrl: src.publication_url, categories: [], isOfficial: false, languages, publicationType: null, readingScore: null, sourceNames: [src.publication_name] };
     },
     articleIdsForPersona: ({ query }: { query: PersonaQuery }) => ({
       topicResults: query.topics.flatMap((t) => {

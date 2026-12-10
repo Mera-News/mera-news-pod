@@ -41,7 +41,7 @@ test('an uncaught exception ends the pod with a non-zero code', async () => {
 });
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  test(`${signal} stops the plugins, then the client, releases the lock and exits 0`, async () => {
+  test(`${signal} stops the plugins, then the client, releases the lock and exits 0`, { skip: process.platform === 'win32' && 'Windows delivers no SIGTERM' }, async () => {
     const w = await world();
     try {
       const log = path.join(w.home, 'stop.log');

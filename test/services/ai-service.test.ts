@@ -67,8 +67,10 @@ test('an AI service set on a news-only pod is tested, saved and in use at once: 
     assert.equal(f.pod().ai.model, 'small-model');
     assert.equal(f.pod().ai.baseUrl, w.model.baseUrl);
     assert.equal(f.secrets().aiApiKey, KEY);
-    assert.equal(fs.statSync(f.secretsFile).mode & 0o777, 0o600);
-    assert.equal(fs.statSync(path.join(w.home, 'pod.json')).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') {
+      assert.equal(fs.statSync(f.secretsFile).mode & 0o777, 0o600);
+      assert.equal(fs.statSync(path.join(w.home, 'pod.json')).mode & 0o777, 0o600);
+    }
 
     // The test request: one short completion, sent to an address the pod's fetch did not yet allow.
     const probe = w.model.requests[0];

@@ -47,6 +47,39 @@ jobs:
           LOCK_RUNS: 10
         run: for i in $(seq 1 "$LOCK_RUNS"); do npx tsx --test test/host/lock.test.ts > /dev/null || { echo "lock test failed on run $i"; exit 1; }; done; echo "lock test passed $LOCK_RUNS runs"
 
+  # The pod on Windows: it starts, keeps one lock per home and passes the suite. A Windows stop is a
+  # hard kill, which is safe: the OS drops the lock, SQLite is in WAL mode, files are written by temp
+  # file and rename, and notifiers send at least once.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Fetch the data server schema at the pinned commit
+        run: |
+          out="$RUNNER_TEMP/data-server"
+          git init -q "$out"
+          git -C "$out" fetch -q --depth 1 https://github.com/Mera-News/mera-news-data-server "$DATA_SERVER_REV"
+          git -C "$out" show FETCH_HEAD:apps/mera-server-news-api/src/schema.gql > "$RUNNER_TEMP/data-server-schema.gql"
+          echo "MERA_DATA_SERVER_SCHEMA=$RUNNER_TEMP/data-server-schema.gql" >> "$GITHUB_ENV"
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Lock test, repeated
+        env:
+          LOCK_RUNS: 10
+        run: for i in $(seq 1 "$LOCK_RUNS"); do npx tsx --test test/host/lock.test.ts > /dev/null || { echo "lock test failed on run $i"; exit 1; }; done; echo "lock test passed $LOCK_RUNS runs"
+
   # The pod against the data server's one-computer store, fed from loopback feeds with its test
   # embedder: first picks, the mcp read tools with no AI service, and every document the pod sends.
   local-store:

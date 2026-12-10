@@ -48,8 +48,7 @@ export function createServices(context: ServicesContext): { services: PodService
   // One abort ends a paced ntfy burst and every send in flight when the pod stops.
   const stopping = new AbortController();
   const targets = createNotifier(cfg, undefined, stopping.signal);
-  const appNotify = !!cfg.notify.meraNewsApp;
-  const running = targets.length > 0 || appNotify;
+  const running = targets.length > 0;
   // Asked once, in the background: a plugin that needs it waits for the answer.
   const dataServer = fetchLimits(cfg);
   const profile = createProfile(() => dataServer, () => !!cfg.ai);
@@ -88,7 +87,6 @@ export function createServices(context: ServicesContext): { services: PodService
     control.setNotifiedSeq(Math.min(...targets.map((t) => positions.get(t.name) ?? control.get().notifiedSeq)));
   };
   let sending: Promise<void> = arm().catch((error) => log('warning', `The notifier could not start: ${(error as Error).message}`));
-  let emittedSeq = 0;
   const deliver = (target: (typeof targets)[number], picks: { seq: number; pick: PickView }[]) => {
     const run = async () => {
       if (stopping.signal.aborted) return;
@@ -116,12 +114,6 @@ export function createServices(context: ServicesContext): { services: PodService
         if (stopping.signal.aborted) return;
         const fresh = picks.filter((p) => p.seq > control.get().notifiedSeq).sort((a, b) => a.seq - b.seq);
         if (!fresh.length) return;
-        // Each story is emitted once per process, before ntfy and the webhook, so a failing send never repeats it.
-        const toEmit = fresh.filter((p) => NOTIFY_LEVELS.includes(p.pick.level) && p.seq > emittedSeq);
-        if (appNotify && toEmit.length) {
-          changes.emitNotify(toEmit.map((p) => p.pick));
-          emittedSeq = toEmit[toEmit.length - 1].seq;
-        }
         if (!targets.length) control.setNotifiedSeq(fresh[fresh.length - 1].seq);
         for (const target of targets) deliver(target, picks);
       })

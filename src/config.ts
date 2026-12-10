@@ -23,7 +23,7 @@ export interface PodConfigFile {
   reading?: { everyMinutes?: number; runTimeoutMinutes?: number };
   language?: string;
   region?: string;
-  notify?: { ntfy?: { enabled?: boolean; url?: string }; webhook?: { enabled?: boolean; url?: string }; meraNewsApp?: { enabled?: boolean; url?: string } };
+  notify?: { ntfy?: { enabled?: boolean; url?: string }; webhook?: { enabled?: boolean; url?: string } };
   plugins?: PluginEntry[];
 }
 
@@ -70,7 +70,7 @@ export interface LoadedConfig {
   reading: { everyMinutes: number; runTimeoutMs: number };
   language?: string;
   region?: string;
-  notify: { ntfy?: { url: string; origin: string }; webhook?: { url: string; origin: string }; meraNewsApp?: { origin: string } };
+  notify: { ntfy?: { url: string; origin: string }; webhook?: { url: string; origin: string } };
   plugins: PluginEntry[];
   /** Every secret value in use, so the logger can blank it out of anything it writes. */
   secrets: string[];
@@ -152,7 +152,8 @@ function whole(value: number | undefined, fallback: number, min: number, max: nu
 function readSecrets(file: string): PodSecretsFile {
   if (!fs.existsSync(file)) return {};
   // Group or others able to read it means the keys are already exposed on this machine.
-  if ((fs.statSync(file).mode & 0o077) !== 0) {
+  // Windows has no POSIX modes, and the file sits in the user's own profile folder.
+  if (process.platform !== 'win32' && (fs.statSync(file).mode & 0o077) !== 0) {
     throw new ConfigError(`${file} can be read by other users. Run: chmod 600 ${file}`);
   }
   return readJson<PodSecretsFile>(file, 'secrets.json');
@@ -211,7 +212,6 @@ export function loadConfig(home: string, env: NodeJS.ProcessEnv = process.env): 
     region: file.region,
     notify: {
       ntfy: notifyTarget(file.notify?.ntfy, 'notify.ntfy'), webhook: notifyTarget(file.notify?.webhook, 'notify.webhook'),
-      meraNewsApp: file.notify?.meraNewsApp?.enabled === true ? { origin: httpsOrigin(file.notify.meraNewsApp.url, 'notify.meraNewsApp.url') } : undefined,
     },
     plugins,
     secrets: [aiApiKey, dataApiKey].filter((s): s is string => typeof s === 'string' && s.length > 0),

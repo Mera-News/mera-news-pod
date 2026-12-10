@@ -42,7 +42,7 @@ test('the secure store: a missing key is null, a bad file rejects and is never r
   await store.setItemAsync('token', 'abc');
   assert.equal(await store.getItemAsync('token'), 'abc');
   assert.equal(await store.getItemAsync('other'), null);
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 
   fs.writeFileSync(file, '{not json');
   await assert.rejects(store.getItemAsync('token'));
@@ -53,7 +53,7 @@ test('the secure store: a missing key is null, a bad file rejects and is never r
   fs.rmSync(dir, { recursive: true });
 });
 
-test('the secure store keeps mode 0600 across rewrites', async () => {
+test('the secure store keeps mode 0600 across rewrites', { skip: process.platform === 'win32' && 'no POSIX file modes on Windows' }, async () => {
   const dir = tmp();
   const file = path.join(dir, 'secure.json');
   const store = createSecureStore(file);

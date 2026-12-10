@@ -210,7 +210,7 @@ export interface FollowedStoryView {
   title: string;
   /** True when the title was written by Mera News (the story's label or its search), not a headline. */
   titleIsAi: boolean;
-  /** Stories added since the person last looked, shared with a paired phone. */
+  /** Stories added since the person last looked, shared with the Mera News app. */
   newCount: number;
   /** Articles on its timeline, copies of one story included. */
   articles: number;
@@ -293,7 +293,7 @@ export interface SnapshotTable {
   rows?: Record<string, unknown>[];
 }
 
-/** A batch of named changes from a paired phone, run by the client's own registered writers. */
+/** A batch of named changes from the Mera News app, run by the client's own registered writers. */
 export interface CommandRequest {
   /** The schema and command registry versions the caller runs; a difference refuses the batch. */
   schemaVersion: number;
@@ -386,7 +386,7 @@ export interface PodServices {
     /**
      * Saves one verdict per story, by the `id` `forProfile` gave: picked (with a level) or left out,
      * each with a one-sentence reason. A story keeps its first verdict, whichever report is named. A
-     * pick becomes one of the pod's own picks, so `suggestions.get`, the notifiers and a paired phone
+     * pick becomes one of the pod's own picks, so `suggestions.get`, the notifiers and the Mera News app
      * get it; a story left out never shows as a pick. At most 500 at once; a bad item fails the call
      * with `bad_input` before anything is saved.
      */
@@ -399,7 +399,7 @@ export interface PodServices {
     /**
      * One story and a page of its timeline, newest first, copies of one event folded into one entry
      * (`copies` counts the others). `limit` is 1 to 50 (default 20); `cursor` goes back as `after`.
-     * `markSeen: true` clears its new count, also on a paired phone, so a page that only shows the
+     * `markSeen: true` clears its new count, also in the Mera News app, so a page that only shows the
      * story leaves it out; `story.newCount` is the count before it was cleared. An unknown id fails
      * with `unknown_story`.
      */
@@ -438,7 +438,7 @@ export interface PodServices {
   /** Contract version 2 and later. */
   display: {
     /**
-     * The tables a phone shows, as plain rows. `hashes`: the hash the caller holds for each table; a
+     * The tables the Mera News app shows, as plain rows. `hashes`: the hash the caller holds for each table; a
      * table with that same hash comes back without rows. `peer`: the caller's own schema and registry
      * versions; if they differ from the pod's the call fails with code `version_mismatch` and the
      * message says which side is older.
@@ -456,9 +456,8 @@ export interface PodServices {
      */
     on(event: 'changed', listener: () => void): () => void;
     /**
-     * Calls `listener` with the new `emergency` and `high` picks of a batch, once per pick for the
-     * life of the pod process, whatever ntfy and the webhook do. Never awaited; a listener that
-     * throws or rejects is logged and does not stop the others. Returns a function that stops listening.
+     * @deprecated Never called: the Mera News app no longer pairs with pods. Still accepted, so a
+     * version 2 plugin that listens keeps loading; it registers nothing and returns a no-op.
      */
     on(event: 'notify', listener: (picks: PickView[]) => void | Promise<void>): () => void;
   };
@@ -490,7 +489,7 @@ export type PluginContext =
   | (PluginContextBase & {
       podApi: 2;
       services: PodServices;
-      /** The https origin of the Mera News app notifier (pod.json `notify.meraNewsApp`), or null when off. */
+      /** @deprecated Always null: the Mera News app no longer pairs with pods. */
       meraNewsApp: string | null;
     });
 

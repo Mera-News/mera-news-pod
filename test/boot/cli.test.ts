@@ -44,8 +44,10 @@ test('init writes a starting config with a private mode, a random topic, and ref
     assert.match(config.notify.ntfy.url, /^https:\/\/ntfy\.sh\/mera-[a-z2-7]{24}$/);
     assert.equal(config.notify.ntfy.enabled, false);
     assert.ok(config.language);
-    assert.equal(fs.statSync(path.join(home, 'secrets.json')).mode & 0o777, 0o600);
-    assert.equal(fs.statSync(home).mode & 0o777, 0o700);
+    if (process.platform !== 'win32') {
+      assert.equal(fs.statSync(path.join(home, 'secrets.json')).mode & 0o777, 0o600);
+      assert.equal(fs.statSync(home).mode & 0o777, 0o700);
+    }
     const again = cli(home, ['init']);
     assert.equal(await again.exited, 1);
     assert.match(again.err.join('\n'), /pod\.json already exists, so nothing was changed\.$/);
@@ -93,7 +95,7 @@ test('check names a refused data key without printing it', async () => {
   }
 });
 
-test('start runs, reports it, and SIGTERM ends it with exit 0 and the lock released', async () => {
+test('start runs, reports it, and SIGTERM ends it with exit 0 and the lock released', { skip: process.platform === 'win32' && 'Windows delivers no SIGTERM' }, async () => {
   const w = await world();
   try {
     const run = cli(w.home, ['start']);

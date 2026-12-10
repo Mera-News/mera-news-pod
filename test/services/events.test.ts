@@ -151,7 +151,7 @@ exports.createPlugin = (ctx) => {
   }
 });
 
-test('events: a notify listener that rejects is logged as a fixed sentence and raises no unhandled rejection; a throwing one does not stop the next', async () => {
+test('events: notify listeners are accepted and never called, so nothing is logged for them', async () => {
   const w = await world();
   try {
     const file = path.join(w.home, 'bad.js');
@@ -168,15 +168,13 @@ exports.createPlugin = (ctx) => ({
   stop: async () => {},
 });`,
     );
-    podJsonPlugin(w, file, { notify: { meraNewsApp: { enabled: true, url: 'https://relay.example.org' } } });
+    podJsonPlugin(w, file);
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
     await plant(pod, 'urgent');
-    await until(async () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').length : 0), (n) => n >= 1, 'the third listener to run');
-    await sleep(500);
-    const lines = pod.logs.filter((l) => l.includes(fixedSentence));
-    assert.equal(lines.length, 2);
-    assert.ok(lines.every((l) => l.trim().endsWith(fixedSentence)));
+    await sleep(1500);
+    assert.equal(fs.existsSync(log), false);
+    assert.equal(pod.logs.filter((l) => l.includes(fixedSentence)).length, 0);
     assert.doesNotMatch(pod.logs.join('\n'), /MARKER/);
     assert.equal((await pod.ask('state')).reading, 'on');
     await pod.ask('stop');

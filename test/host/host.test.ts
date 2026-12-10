@@ -119,13 +119,12 @@ test('the database adapter opens an absolute mera.db in the data directory and w
   assert.deepEqual(written, []);
 });
 
-test('guard: the Mera News app origin is allowed when on, and nothing else is added', () => {
+test('guard: only the data server, the AI service and the notifier origins are allowed', () => {
   const base = { dataServer: { origin: 'http://127.0.0.1:3002' }, ai: { origin: 'http://127.0.0.1:11434' } };
   const cfg = (notify: object) => ({ ...base, notify }) as unknown as LoadedConfig;
   assert.deepEqual(allowedOrigins(cfg({})), ['http://127.0.0.1:3002', 'http://127.0.0.1:11434']);
-  assert.deepEqual(allowedOrigins(cfg({ meraNewsApp: { origin: 'https://relay.example.org' } })), ['http://127.0.0.1:3002', 'http://127.0.0.1:11434', 'https://relay.example.org']);
   assert.deepEqual(
-    allowedOrigins(cfg({ ntfy: { origin: 'https://ntfy.example.org' }, webhook: { origin: 'https://hook.example.org' }, meraNewsApp: { origin: 'https://relay.example.org' } })),
-    ['http://127.0.0.1:3002', 'http://127.0.0.1:11434', 'https://ntfy.example.org', 'https://hook.example.org', 'https://relay.example.org'],
+    allowedOrigins(cfg({ ntfy: { origin: 'https://ntfy.example.org' }, webhook: { origin: 'https://hook.example.org' } })),
+    ['http://127.0.0.1:3002', 'http://127.0.0.1:11434', 'https://ntfy.example.org', 'https://hook.example.org'],
   );
 });

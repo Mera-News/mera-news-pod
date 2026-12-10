@@ -1,5 +1,6 @@
 // Everything the client takes from its host, on Node: files in the pod's home, the log, and a
 // fetch that reaches only the addresses the config names.
+import { pathToFileURL } from 'node:url';
 import i18next from 'i18next';
 import type { LoadedConfig } from '../config';
 import { createApolloClient } from './apollo';
@@ -96,7 +97,9 @@ export function createNodeHost(cfg: LoadedConfig, deps: HostDeps) {
       require('@nozbe/watermelondb/utils/common/logger').default.silence();
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const SQLiteAdapter = require('@nozbe/watermelondb/adapters/sqlite').default;
-      return new SQLiteAdapter({ ...options, dbName: cfg.paths.dbFile });
+      // WatermelonDB's Node driver (DatabaseDriver.js getPath) prefixes cwd + '/' to any dbName that does not
+      // start with '/' or 'file:', which breaks C:\ paths; the file: URL is turned back into a path by sqlite-driver.
+      return new SQLiteAdapter({ ...options, dbName: pathToFileURL(cfg.paths.dbFile).href });
     },
     i18n,
     llmTransport: deps.llmTransport,
@@ -131,5 +134,5 @@ export function createNodeHost(cfg: LoadedConfig, deps: HostDeps) {
 
 /** The origins the client's fetch may reach: what the config names, the Mera News app notifier included when on. */
 export function allowedOrigins(cfg: Pick<LoadedConfig, 'dataServer' | 'ai' | 'notify'>): string[] {
-  return [cfg.dataServer.origin, cfg.ai?.origin, cfg.notify.ntfy?.origin, cfg.notify.webhook?.origin, cfg.notify.meraNewsApp?.origin].filter((o): o is string => !!o);
+  return [cfg.dataServer.origin, cfg.ai?.origin, cfg.notify.ntfy?.origin, cfg.notify.webhook?.origin].filter((o): o is string => !!o);
 }

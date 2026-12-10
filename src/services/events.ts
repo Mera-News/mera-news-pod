@@ -1,16 +1,16 @@
 // Tells plugins when what a snapshot serves has changed. WatermelonDB reports every write to a
 // table, because runtime writes never use raw SQL, so one subscription sees reads, jobs and commands.
-import type { PickView, PodServices } from '../plugin-api';
+import type { PodServices } from '../plugin-api';
 import { client } from './client';
 
 type Subscription = { unsubscribe(): void };
 
 export const DEBOUNCE_MS = 2000;
 
-export function createEvents(log: (line: string) => void): { events: PodServices['events']; poke(): void; emitNotify(picks: readonly PickView[]): void; stop(): void } {
+export function createEvents(log: (line: string) => void): { events: PodServices['events']; poke(): void; stop(): void } {
   const { default: database } = client<{ default: { withChangesForTables(tables: string[]): { subscribe(next: () => void): Subscription } } }>('database/index');
   const { SYNC_TABLES } = client<{ SYNC_TABLES: { name: string }[] }>('sync/tables');
-  const listeners = { changed: new Set<() => void>(), notify: new Set<(picks: PickView[]) => void | Promise<void>>() };
+  const changed = new Set<() => void>();
   let timer: NodeJS.Timeout | undefined;
 
   // The window opens at the first change and does not move, so a steady stream of writes still fires.
@@ -18,7 +18,7 @@ export function createEvents(log: (line: string) => void): { events: PodServices
     if (timer) return;
     timer = setTimeout(() => {
       timer = undefined;
-      for (const listener of [...listeners.changed]) {
+      for (const listener of [...changed]) {
         try {
           Promise.resolve(listener()).catch((error) => log(`A change listener failed: ${(error as Error).message}`));
         } catch (error) {
@@ -34,29 +34,18 @@ export function createEvents(log: (line: string) => void): { events: PodServices
   return {
     events: {
       on(event: 'changed' | 'notify', listener: any) {
-        const set = listeners[event] as Set<unknown>;
-        set.add(listener);
-        return () => void set.delete(listener);
+        // 'notify' is accepted for old plugins and never fires: the Mera News app no longer pairs with pods.
+        if (event !== 'changed') return () => {};
+        changed.add(listener);
+        return () => void changed.delete(listener);
       },
     } as PodServices['events'],
     poke,
-    // Fixed sentence only: an error here could carry a pick or a pass.
-    emitNotify(picks) {
-      const failed = () => log("A plugin's notify listener failed.");
-      for (const listener of [...listeners.notify]) {
-        try {
-          Promise.resolve(listener([...picks])).catch(failed);
-        } catch {
-          failed();
-        }
-      }
-    },
     stop() {
       sub.unsubscribe();
       clearTimeout(timer);
       timer = undefined;
-      listeners.changed.clear();
-      listeners.notify.clear();
+      changed.clear();
     },
   };
 }

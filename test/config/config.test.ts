@@ -48,7 +48,7 @@ test('secrets come from secrets.json, env wins, and every value is listed for re
   assert.deepEqual([...c.secrets].sort(), ['env-ai', 'file-data']);
 });
 
-test('a secrets file others can read is refused', () => {
+test('a secrets file others can read is refused', { skip: process.platform === 'win32' && 'no POSIX file modes on Windows' }, () => {
   const dir = home(minimal, { aiApiKey: 'k' }, 0o644);
   assert.throws(() => loadConfig(dir, {}), (e: unknown) => e instanceof ConfigError && /secrets\.json/.test((e as Error).message));
 });
@@ -71,26 +71,10 @@ test('pod.json without ai loads with ai null; an incomplete ai still fails', () 
   }
 });
 
-test('notify.meraNewsApp on needs an https origin, and the error names the key', () => {
-  const on = (url: unknown) => home({ ...minimal, notify: { meraNewsApp: { enabled: true, url } } });
-  assert.deepEqual(loadConfig(on('https://relay.example.org'), {}).notify.meraNewsApp, { origin: 'https://relay.example.org' });
-  assert.deepEqual(loadConfig(on('HTTPS://Relay.Example.org:443'), {}).notify.meraNewsApp, { origin: 'https://relay.example.org' });
-  for (const bad of ['http://relay.example.org', 'https://relay.example.org/api', 'https://relay.example.org/?a=1', 'https://u:p@relay.example.org', 'https://relay.example.org/#x', 'not a url', undefined, 1]) {
-    assert.throws(
-      () => loadConfig(on(bad), {}),
-      (e: Error) => e instanceof ConfigError && e.message === 'notify.meraNewsApp.url must be an https origin, such as https://relay.example.org.',
-      String(bad),
-    );
-  }
-});
-
-test('notify.meraNewsApp off when absent, disabled, or wakeRelay alone is set', () => {
-  assert.equal(loadConfig(home(minimal), {}).notify.meraNewsApp, undefined);
-  assert.equal(loadConfig(home({ ...minimal, notify: {} }), {}).notify.meraNewsApp, undefined);
-  assert.equal(loadConfig(home({ ...minimal, notify: { meraNewsApp: { enabled: false, url: 'https://relay.example.org' } } }), {}).notify.meraNewsApp, undefined);
-  const old = loadConfig(home({ ...minimal, wakeRelay: 'https://relay.example.org' }), {}) as unknown as Record<string, unknown>;
+test('a leftover notify.meraNewsApp is ignored, and so is wakeRelay', () => {
+  const old = loadConfig(home({ ...minimal, wakeRelay: 'https://relay.example.org', notify: { meraNewsApp: { enabled: true, url: 'http://not-https' } } }), {}) as unknown as Record<string, unknown>;
   assert.equal(old.wakeRelay, undefined);
-  assert.equal((old.notify as { meraNewsApp?: unknown }).meraNewsApp, undefined);
+  assert.deepEqual(old.notify, { ntfy: undefined, webhook: undefined });
 });
 
 test('an endpoint that refuses sampling settings gets the no-sampling quirk, and a pasted /chat/completions is taken off the address', () => {

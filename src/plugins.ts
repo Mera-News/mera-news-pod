@@ -111,7 +111,7 @@ export async function loadPlugins(cfg: LoadedConfig, deps: PluginDeps): Promise<
           };
     try {
       const base = { services, config: entry.config, dataDir, log, estimateTokens };
-      const ctx = podApi === 1 ? { podApi, ...base } : { podApi, ...base, meraNewsApp: cfg.notify.meraNewsApp?.origin ?? null };
+      const ctx = podApi === 1 ? { podApi, ...base } : { podApi, ...base, meraNewsApp: null };
       loaded.push({ spec, name, unlisten, plugin: await mod.createPlugin(ctx as PluginContext) });
     } catch (error) {
       throw fail(`did not start: ${oneLine(error)}`);

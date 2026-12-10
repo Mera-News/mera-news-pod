@@ -112,7 +112,7 @@ test('a plugin that cannot be found, has no createPlugin, names another API vers
 
 /** Loads plugin files straight through the plugin host with a counting stand-in for the services. */
 const fn = async () => undefined;
-async function hosted(files: Record<string, string>, meraNewsApp: string | null = null) {
+async function hosted(files: Record<string, string>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-plugins-'));
   const specs = Object.entries(files).map(([name, body]) => {
     const file = path.join(dir, `${name}.js`);
@@ -139,7 +139,7 @@ async function hosted(files: Record<string, string>, meraNewsApp: string | null 
       },
     },
   } as unknown as PodServices;
-  const cfg = { plugins: specs, paths: { home: dir, pluginsDir: path.join(dir, 'plugins') }, notify: meraNewsApp ? { meraNewsApp: { origin: meraNewsApp } } : {} } as unknown as LoadedConfig;
+  const cfg = { plugins: specs, paths: { home: dir, pluginsDir: path.join(dir, 'plugins') }, notify: {} } as unknown as LoadedConfig;
   const lines: string[] = [];
   const plugins = await loadPlugins(cfg, { services, write: (_l, line) => lines.push(line), podRoot: dir });
   return { plugins, subs, lines, dir };
@@ -178,12 +178,12 @@ test('a plugin speaking 1 gets exactly the members it had, one speaking 2 gets e
   await plugins.stop();
 });
 
-test('plugins: a version 2 plugin sees meraNewsApp; a version 1 plugin does not', async () => {
+test('plugins: meraNewsApp is always null for version 2, and absent for version 1', async () => {
   const { plugins } = await hosted({
     one: body(1, 'one', `globalThis.__app = { ...(globalThis.__app || {}), one: 'meraNewsApp' in ctx };`),
     two: body(2, 'two', `globalThis.__app = { ...(globalThis.__app || {}), two: ctx.meraNewsApp, gone: 'wakeRelay' in ctx };`),
-  }, 'https://relay.example.org');
-  assert.deepEqual((globalThis as any).__app, { one: false, two: 'https://relay.example.org', gone: false });
+  });
+  assert.deepEqual((globalThis as any).__app, { one: false, two: null, gone: false });
   await plugins.stop();
   const off = await hosted({ three: body(2, 'three', `globalThis.__appOff = ctx.meraNewsApp;`) });
   assert.equal((globalThis as any).__appOff, null);

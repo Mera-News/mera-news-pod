@@ -321,21 +321,20 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       const key = `${code ?? ''}|${lang}`;
       let rows = hot.get(key);
       if (!rows) {
-        let asked: Promise<{ rows: string[]; fromMera: boolean }>;
-        if (!code) asked = Promise.resolve(examples(lang));
-        else {
+        // Held before the first await, so a second call at once waits on this ask instead of making its own.
+        rows = (async () => {
+          if (!code) return examples(lang);
           const all = await groups();
           const { hotTopicHeadlines } = client<{ hotTopicHeadlines(g: Group[], kind: 'world' | 'country'): string[] }>('onboarding-data/hot-topics');
           const titles = hotTopicHeadlines(all, 'country');
           // The headline pages are awaited, so no headlines here means none came: the examples.
-          asked = titles.length
-            ? ai()
-                .suggestFollowHints({ country: country(code), headlines: titles, world: hotTopicHeadlines(all, 'world') }, { language: lang })
-                .then((answer) => (answer?.length ? { rows: answer, fromMera: true } : examples(lang)))
-            : Promise.resolve(examples(lang));
-        }
-        rows = asked;
+          if (!titles.length) return examples(lang);
+          const answer = await ai().suggestFollowHints({ country: country(code), headlines: titles, world: hotTopicHeadlines(all, 'world') }, { language: lang });
+          return answer?.length ? { rows: answer, fromMera: true } : examples(lang);
+        })();
         hot.set(key, rows);
+        // A failed read is asked again next time.
+        rows.catch(() => hot.delete(key));
       }
       return { ...(await rows), loading: false };
     },

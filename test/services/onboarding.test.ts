@@ -1,5 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import { parse } from 'graphql';
 import * as docs from '../../src/services/onboarding-docs';
 import { call, killAll, ok, startServicesPod, until, world } from './helpers';
@@ -75,5 +79,58 @@ test('onboarding with no AI service: country, a follow and a fact are saved, the
     assert.deepEqual(pod.logs.filter((l) => /nurse|tram/i.test(l)), [], 'nothing typed is logged');
   } finally {
     await w.close();
+  }
+});
+
+/** The fake data server has no worldHeadlines: answer it here with these headlines and pass the rest through. */
+async function withWorldHeadlines(home: string, upstream: string, titles: string[]): Promise<() => Promise<void>> {
+  const now = new Date().toISOString();
+  const headlines = titles.map((title, i) => ({
+    stableClusterId: `s-${i}`,
+    clusterSize: 1,
+    article: { _id: `w-${i}`, title, title_en_internal_only: null, description: null, description_en_internal_only: null, pubDate: now, article_url: `https://example.org/${i}`, image_url: null, creator: null, source_uri: null, original_language_code: 'en', geo_tags: [], event_type: null, entities: [], publicationSource: { _id: `p-${i}`, publication_name: 'Example Daily', country_code: 'NLD' } },
+  }));
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = Buffer.concat(chunks).toString('utf8');
+    let name = '';
+    try {
+      name = JSON.parse(body).operationName ?? '';
+    } catch {}
+    if (name.startsWith('GetWorldHeadlines')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ data: { worldHeadlines: { headlines, pageInfo: { hasNextPage: false, endCursor: null }, editionBuiltAt: now, facets: [] } } }));
+    }
+    const up = await fetch(upstream + req.url, { method: req.method, headers: { 'content-type': 'application/json' }, body: req.method === 'POST' ? body : undefined });
+    res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' });
+    res.end(Buffer.from(await up.arrayBuffer()));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const file = path.join(home, 'pod.json');
+  const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+  cfg.dataServer.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  fs.writeFileSync(file, JSON.stringify(cfg));
+  return () => new Promise((r) => (server.closeAllConnections(), server.close(() => r())));
+}
+
+test('hot topics ask the model once per country and language, even when asked twice at once', async () => {
+  const hints = (body: { messages: { role: string; content: string }[] }) => body.messages.some((m) => m.content.includes('Write every hint in'));
+  const w = await world({
+    model: { responder: (body) => (hints(body) ? JSON.stringify({ hints: ['Housing plan', 'Port strike'] }) : 'ok') },
+  });
+  const closeProxy = await withWorldHeadlines(w.home, w.data.origin, ['Dutch cabinet agrees on housing plan', 'Rotterdam port strike ends']);
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'onboarding.start');
+    await ok(pod, 'onboarding.saveCountry', 'NL');
+    const [a, b] = await Promise.all([ok(pod, 'onboarding.hotTopics'), ok(pod, 'onboarding.hotTopics')]);
+    assert.deepEqual(a, b);
+    assert.deepEqual(a, { rows: ['Housing plan', 'Port strike'], fromMera: true, loading: false });
+    assert.equal(w.model.bodies.filter(hints).length, 1, 'one hot topics request');
+  } finally {
+    await w.close();
+    await closeProxy();
   }
 });

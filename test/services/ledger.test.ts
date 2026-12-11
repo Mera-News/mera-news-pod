@@ -199,7 +199,9 @@ test('a write is atomic: a reader never sees a half-written file while the ledge
         bad++;
       }
       reads++;
-      await new Promise((r) => setImmediate(r));
+      // A short gap between reads: Windows cannot replace a file while it is open, so a reader that
+      // never lets go would hold every save back (the save retries for about a second).
+      await new Promise((r) => setTimeout(r, 2));
     }
   })();
   try {

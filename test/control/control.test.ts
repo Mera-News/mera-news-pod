@@ -61,7 +61,8 @@ test('reading is pausing while a run is in flight and paused once it ends', asyn
     await pod.ask('pause');
     assert.equal((await pod.ask('state')).reading, 'pausing');
     await pod.ask('hold', false);
-    assert.equal((await pod.ask('state')).reading, 'paused');
+    // The resume may have started a read or a job of its own; it ends, and nothing new starts.
+    assert.ok(await until(async () => (await pod.ask('state')).reading === 'paused', 15_000), 'paused once the run ended');
     await pod.ask('stop');
   } finally {
     await w.close();

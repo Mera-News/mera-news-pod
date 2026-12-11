@@ -16,7 +16,7 @@ If you try one of the untested apps, open an issue in [mera-news-pod-plugins](ht
 
 ## Connect an AI agent
 
-Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `mera-news` as the command and `mcp` as its argument. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [plugins' latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
+Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `~/.mera-news/mera-news` as the command (written out in full, since the installer does not add it to your `PATH`) and `mcp` as its argument. On Windows the command is `%LOCALAPPDATA%\Mera News\current\node\node.exe` with the arguments `%LOCALAPPDATA%\Mera News\current\server\server.cjs` and `mcp`. The website's Settings page, under Connect an AI agent, gives the exact line for each app, with the paths filled in. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [plugins' latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
 
 ## The Mera News plugin
 

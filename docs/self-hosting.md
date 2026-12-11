@@ -25,7 +25,7 @@ Where things live:
 - Your profile and picks: `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows).
 - The app files and the store for your own sources: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
 
-The `mera-news` command:
+The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOCALAPPDATA%\Mera News\mera-news.cmd` on Windows. The installer does not add it to your `PATH`, so type its full path, or add the folder to `PATH` yourself.
 
 | Command | What it does |
 |---|---|
@@ -36,9 +36,9 @@ The `mera-news` command:
 | `mera-news mcp` | Connects an AI agent, see [clients](clients.md#connect-an-ai-agent). |
 | `mera-news uninstall` | Removes the app. It keeps both folders above and prints where they are. Add `--delete-data` to remove them too. |
 
-For one person, the simplest pod is the Mera News extension for Claude Desktop, or the plugin for Claude Code: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). This guide is for a pod you install and run yourself, and for running everything yourself, the data server included.
+Without the installer, the Mera News extension for Claude Desktop, or the plugin for Claude Code, also runs a pod: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). The rest of this guide is for setting up the pod yourself, and for running everything yourself, the data server included.
 
-It needs Node 22.13 or newer (Node 24 also runs the one-computer news store), a Mera News data server, and, for picks made while you are away, an AI service with an OpenAI-compatible API. The AI service can run on your own machine. Without one, your assistant picks the news for you when you ask.
+Run by hand, the pod needs Node 22.13 or newer (Node 24 also runs the one-computer news store), a Mera News data server, and, for picks made while you are away, an AI service with an OpenAI-compatible API. The AI service can run on your own machine. Without one, your assistant picks the news for you when you ask.
 
 ## Choose where the news comes from
 
@@ -61,7 +61,7 @@ While the machine sleeps, the pod does nothing. After it wakes, the pod checks e
 
 ## Keep it running
 
-Restart on failure, and set `MERA_POD_HOME` if you do not use the default. Mera News has not run these two service files itself yet. The launchd file passes `plutil -lint`.
+Installed with the command above, Mera News can start when your computer starts: turn on Start when my computer starts in the website's Settings. The service files below are for a pod run by hand. Restart on failure, and set `MERA_POD_HOME` if you do not use the default. Mera News has not run these two service files itself yet. The launchd file passes `plutil -lint`.
 
 systemd, in `~/.config/systemd/user/mera-news-pod.service`:
 
@@ -126,11 +126,11 @@ A saved fact is never sent. Turning a notifier on later sends only picks that ar
 
 ## Where things live, and stopping and starting
 
-- The pod's code is the folder you cloned, `~/mera-news-pod` in the examples. The plugins' code is their own clone, such as `~/mera-news-pod-plugins`.
+- Installed with the command above, the code and the news store are in the app folder, see [install](#install). Run by hand, the pod's code is the folder you cloned, `~/mera-news-pod` in the examples. The plugins' code is their own clone, such as `~/mera-news-pod-plugins`.
 - Everything the pod keeps is in its home folder, `~/.mera-news-pod` (or `MERA_POD_HOME`): `pod.json`, `secrets.json`, and `data/` with the profile (`data/mera.db`), the pick list and one folder per plugin (`data/plugins/<name>`, where the mcp plugin keeps its token).
-- The one-computer news store keeps its files in its own folder, `~/.mera-news-local`.
+- The one-computer news store run by hand keeps its files in its own folder, `~/.mera-news-local`.
 
-Start the pod with `node build/cli.js start` in its folder, and stop it with Ctrl-C in that terminal or a stop signal. Run as a service, it is `systemctl --user stop mera-news-pod` and `systemctl --user start mera-news-pod`, or on macOS `launchctl bootout gui/$(id -u)/news.mera.pod` and `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/news.mera.pod.plist`. The news store's `mera-news-local serve` stops with Ctrl-C too. Start the news store before the pod.
+Installed with the command above, `mera-news stop` stops Mera News and `mera-news open` starts it again. Run by hand, start the pod with `node build/cli.js start` in its folder, and stop it with Ctrl-C in that terminal or a stop signal. Run as a service, it is `systemctl --user stop mera-news-pod` and `systemctl --user start mera-news-pod`, or on macOS `launchctl bootout gui/$(id -u)/news.mera.pod` and `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/news.mera.pod.plist`. The news store's `mera-news-local serve` stops with Ctrl-C too. Start the news store before the pod.
 
 ## Update
 

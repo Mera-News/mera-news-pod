@@ -54,7 +54,7 @@ The types are in `mera-news-pod/plugin-api`. Import types only: a plugin never i
 | `display`, `commands` | The tables the Mera News app shows, and the named changes it makes. |
 | `newsSource` | `get()` says where the news comes from: `{ kind, url, keySaved }`, with `kind` `mera`, `own` (a data server on this computer) or `other`. `set({ kind: 'mera', apiKey })` tests the key, then saves it and the address; `set({ kind: 'own', url })` takes a loopback `http` address. Neither restarts the pod; the change applies at the next start. The key is never returned. |
 | `onboarding` | The first-run steps: country, the stories to follow, the first facts and their topics, and the publishers to prefer. `state()` says where the person is, and the other methods take one step each. A failure is a pod error with a `code`. |
-| `events` | `on('changed', listener)` after a change to what the app's tables hold (the profile and the picks among them) or to the pick history, at most every two seconds. Returns a function that stops listening. `on('notify', listener)` is deprecated: it never fires. | |
+| `events` | `on('changed', listener)` after a change to what the app's tables hold (the profile and the picks among them) or to the pick history, at most every two seconds. Returns a function that stops listening. `on('notify', listener)` is deprecated: it never fires. |
 
 `aiService`, `stories`, `followed`, `newsSource`, `onboarding`, `display`, `commands`, `events`, `reading.readNow` and `profile.addTopics` are in version 2 only. A pod error carries a `code`, a `message` and a `next` step you can show as they are.
 

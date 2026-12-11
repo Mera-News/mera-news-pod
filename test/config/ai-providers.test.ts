@@ -15,12 +15,24 @@ test('each known model gets the reasoning switch it accepts, an unknown one gets
   assert.equal(modelsPath('http://127.0.0.1:11434'), '/models');
 });
 
-test('every known service has an https address and both suggested models or neither; only Other has no address', () => {
+test('every known service has an https address and both suggested models or neither; only Other has no address; local ones are http on 127.0.0.1', () => {
   const ids = AI_PROVIDERS.map((p) => p.id);
-  assert.deepEqual(ids, ['anthropic', 'openai', 'openrouter', 'gemini', 'mistral', 'groq', 'other']);
+  assert.deepEqual(ids, ['anthropic', 'openai', 'openrouter', 'gemini', 'mistral', 'groq', 'ollama', 'lmstudio', 'other']);
+  assert.equal(new Set(ids).size, ids.length);
   for (const p of AI_PROVIDERS) {
     if (p.id === 'other') assert.equal(p.baseUrl, null);
-    else assert.equal(new URL(p.baseUrl!).protocol, 'https:');
+    else if (p.local) {
+      assert.equal(new URL(p.baseUrl!).protocol, 'http:');
+      assert.equal(new URL(p.baseUrl!).hostname, '127.0.0.1');
+      assert.equal(p.keyUrl, null, p.id);
+      assert.equal(new URL(p.setupUrl!).protocol, 'https:');
+    } else if (p.baseUrl) assert.equal(new URL(p.baseUrl).protocol, 'https:');
     assert.equal(!!p.chatModel, !!p.relevanceModel, p.id);
+    for (const link of [p.keyUrl, p.termsUrl, p.pricingUrl]) if (link) assert.equal(new URL(link).protocol, 'https:', p.id);
+    if (!p.local && p.id !== 'other') assert.ok(p.keyUrl && p.termsUrl && p.pricingUrl, p.id);
   }
+});
+
+test('a local origin gets token headroom for a model that thinks inside max_tokens', () => {
+  assert.deepEqual(reasoningFor('http://127.0.0.1:11434', 'qwen3'), { headroomTokens: 1024 });
 });

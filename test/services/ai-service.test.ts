@@ -76,7 +76,7 @@ test('an AI service set on a news-only pod is tested, saved and in use at once: 
     const probe = w.model.requests[0];
     assert.equal(probe.path, '/v1/chat/completions');
     assert.equal((probe.body as any).model, 'small-model');
-    assert.equal((probe.body as any).max_tokens, 16);
+    assert.equal((probe.body as any).max_tokens, 16 + 1024, 'a local service gets headroom for a model that thinks');
 
     const status = await ok(pod, 'reading.status');
     assert.deepEqual(status.ai, { host: new URL(w.model.baseUrl).host, model: 'small-model', relevanceModel: 'small-model', reasons: true });
@@ -105,13 +105,31 @@ test('an AI service set on a news-only pod is tested, saved and in use at once: 
   }
 });
 
+test('a local service with no key is saved with no key', async () => {
+  const w = await world();
+  const local = await provider();
+  const f = files(w.home);
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'aiService.set', { baseUrl: local.baseUrl, model: 'm' });
+    assert.equal(f.pod().ai.baseUrl, local.baseUrl);
+    assert.equal(local.seen[0].auth, undefined);
+    assert.ok(!fs.existsSync(f.secretsFile) || f.secrets().aiApiKey === undefined);
+    await pod.ask('stop');
+  } finally {
+    await local.close();
+    await w.close();
+  }
+});
+
 test('two models: articles are rated by the relevance model, topics are made by the main one, and each was tested first', async () => {
   const w = await world({ articles: [{ _id: 'c1', title: 'Chess final goes to a tiebreak' }], topics: { chess: ['c1'] } });
   try {
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
     await ok(pod, 'aiService.set', { baseUrl: w.model.baseUrl, model: 'chat-m', relevanceModel: 'rel-m' });
-    const tested = w.model.bodies.filter((b) => b.max_tokens === 16).map((b) => b.model);
+    const tested = w.model.bodies.filter((b) => b.max_tokens === 16 + 1024).map((b) => b.model);
     assert.deepEqual(tested.sort(), ['chat-m', 'rel-m']);
     assert.equal(files(w.home).pod().ai.relevanceModel, 'rel-m');
     assert.equal((await ok(pod, 'reading.status')).ai.relevanceModel, 'rel-m');
@@ -327,7 +345,7 @@ test('with MERA_POD_AI_API_KEY set, the AI service is not set here: nothing is s
       assert.ok(reply.error!.next);
     }
     assert.equal(other.seen.length, 0, 'nothing was sent to the new address');
-    assert.ok(!w.model.bodies.some((b) => b.max_tokens === 16), 'no test request was sent');
+    assert.ok(!w.model.bodies.some((b) => b.max_tokens === 16 + 1024), 'no test request was sent');
     assert.equal(fs.readFileSync(path.join(w.home, 'pod.json'), 'utf8'), before);
     assert.ok(!fs.existsSync(f.secretsFile));
     noKeyInLogs(pod.logs);

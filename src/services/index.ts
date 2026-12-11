@@ -13,6 +13,7 @@ import { createLedger, PodError } from './ledger';
 import { readFeed } from './picks';
 import { createModelService } from './model';
 import { createNewsService } from './news';
+import { createNewsSource } from './news-source';
 import { createProfile, readSetup } from './profile';
 import { createStories } from './stories';
 import { buildStatus, fetchLimits, judge, takeSnapshot } from './status';
@@ -21,7 +22,8 @@ import { client } from './client';
 
 export { PodError } from './ledger';
 
-export function createServices(context: ServicesContext): { services: PodServices; stop(): void } {
+/** `meraNewsBase` replaces https://api.mera.news, for tests only. */
+export function createServices(context: ServicesContext & { meraNewsBase?: string }): { services: PodServices; stop(): void } {
   const { cfg, control, log } = context;
   // noAi is read at every snapshot: an AI service can be set while the pod runs.
   const snapshotInputs = {
@@ -140,6 +142,7 @@ export function createServices(context: ServicesContext): { services: PodService
     // Chat is the person's own action, so it is served while reading is paused.
     model: createModelService(cfg),
     news,
+    newsSource: createNewsSource({ paths: cfg.paths, fetch: context.aiFetch, base: context.meraNewsBase }),
     // Served while reading is paused, like the news: the assistant or the person asks for it.
     stories: stories.stories,
     followed: createFollowed({ hasAi: () => !!cfg.ai }),

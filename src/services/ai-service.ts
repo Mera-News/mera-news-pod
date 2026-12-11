@@ -13,7 +13,8 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 // Printable characters only, so a key cannot break a header or hide another value.
 const KEY = /^[\x21-\x7e]{1,2000}$/;
 const MODEL = /^[^\p{Cc}\p{Cf}]{1,200}$/u;
-const TEST_TIMEOUT_MS = 20_000;
+// A local model loads into memory on the first request, which can take a minute.
+const timeoutFor = (url: URL) => (LOOPBACK.has(url.hostname) ? 120_000 : 20_000);
 // Ids of models that do not chat, for a list that does not say what each model can do.
 const NOT_CHAT = /embed|tts|whisper|dall-e|image|audio|moderation|transcribe|realtime|rerank|search/i;
 // How a service says it does not know a model in a 400.
@@ -141,14 +142,14 @@ export function createAiService(deps: AiServiceDeps) {
         ...init,
         headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) },
         redirect: 'error',
-        signal: AbortSignal.timeout(TEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutFor(url)),
       });
       return { status: res.status, text: await res.text() };
     } catch (error) {
       const late = (error as Error).name === 'TimeoutError';
       throw new PodError(
         code,
-        late ? `${url.host} did not answer within ${TEST_TIMEOUT_MS / 1000} seconds.` : `The pod cannot reach ${url.host}.`,
+        late ? `${url.host} did not answer within ${timeoutFor(url) / 1000} seconds.` : `The pod cannot reach ${url.host}.`,
         'Check the address and that the service is running, then try again.',
       );
     }

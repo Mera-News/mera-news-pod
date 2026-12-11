@@ -5,13 +5,34 @@ import type { AiProvider } from './plugin-api';
 
 /** The services a person can pick on the pod's settings page, with the models suggested for each. */
 export const AI_PROVIDERS: readonly AiProvider[] = [
-  { id: 'anthropic', name: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', chatModel: 'claude-sonnet-5-5', relevanceModel: 'claude-haiku-5-5', listsModels: true },
-  { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', chatModel: 'gpt-6.2-astra', relevanceModel: 'gpt-6-luna', listsModels: true },
-  { id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', chatModel: 'anthropic/claude-sonnet-5.5', relevanceModel: 'anthropic/claude-haiku-5.5', listsModels: true },
-  { id: 'gemini', name: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', chatModel: 'gemini-4-hydrogen', relevanceModel: 'gemini-3.5-flash-lite', listsModels: true },
-  { id: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', chatModel: 'mistral-large-latest', relevanceModel: 'mistral-small-latest', listsModels: true },
-  { id: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', listsModels: true },
-  { id: 'other', name: 'Other', baseUrl: null, listsModels: true },
+  {
+    id: 'anthropic', name: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', chatModel: 'claude-sonnet-5-5', relevanceModel: 'claude-haiku-5-5', listsModels: true,
+    keyUrl: 'https://platform.claude.com/keys/api-keys', termsUrl: 'https://www.anthropic.com/legal/commercial-terms', pricingUrl: 'https://platform.claude.com/docs/en/about-claude/pricing',
+  },
+  {
+    id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', chatModel: 'gpt-6.2-astra', relevanceModel: 'gpt-6-luna', listsModels: true,
+    keyUrl: 'https://platform.openai.com/api-keys', termsUrl: 'https://openai.com/policies/terms-of-use/', pricingUrl: 'https://openai.com/business/pricing/',
+  },
+  {
+    id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', chatModel: 'anthropic/claude-sonnet-5.5', relevanceModel: 'anthropic/claude-haiku-5.5', listsModels: true,
+    keyUrl: 'https://openrouter.ai/keys', termsUrl: 'https://openrouter.ai/terms', pricingUrl: 'https://openrouter.ai/models',
+  },
+  {
+    id: 'gemini', name: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', chatModel: 'gemini-4-hydrogen', relevanceModel: 'gemini-3.5-flash-lite', listsModels: true,
+    keyUrl: 'https://aistudio.google.com/apikey', termsUrl: 'https://aistudio.google.com/docs/terms', pricingUrl: 'https://aistudio.google.com/docs/pricing',
+  },
+  {
+    id: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', chatModel: 'mistral-large-latest', relevanceModel: 'mistral-small-latest', listsModels: true,
+    keyUrl: 'https://console.mistral.ai/api-keys', termsUrl: 'https://legal.mistral.ai/terms/get-started/', pricingUrl: 'https://mistral.ai/pricing/',
+  },
+  {
+    id: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', listsModels: true,
+    keyUrl: 'https://console.groq.com/keys', termsUrl: 'https://groq.com/terms-of-use', pricingUrl: 'https://console.groq.com/docs/models',
+  },
+  // Models that run on this computer: no key, and the first request waits while the model loads.
+  { id: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', listsModels: true, local: true, setupUrl: 'https://ollama.com/download', keyUrl: null, termsUrl: null, pricingUrl: null },
+  { id: 'lmstudio', name: 'LM Studio', baseUrl: 'http://127.0.0.1:1234/v1', listsModels: true, local: true, setupUrl: 'https://lmstudio.ai/download', keyUrl: null, termsUrl: null, pricingUrl: null },
+  { id: 'other', name: 'Other', baseUrl: null, listsModels: true, keyUrl: null, termsUrl: null, pricingUrl: null },
 ];
 
 export interface Reasoning {
@@ -22,6 +43,7 @@ export interface Reasoning {
 }
 
 const ANTHROPIC = 'https://api.anthropic.com';
+const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 
 /** Where the endpoint lists its models: this one sends a short page unless asked for more. */
 export function modelsPath(origin: string): string {
@@ -39,6 +61,8 @@ export function endpointQuirks(origin: string): string[] {
  * none gets headroom instead.
  */
 export function reasoningFor(origin: string, model: string): Reasoning | undefined {
+  // A local reasoning model thinks inside max_tokens, and the connection test checks only the status.
+  if (LOOPBACK_ORIGIN.test(origin)) return { headroomTokens: 1024 };
   if (origin !== ANTHROPIC) return undefined;
   if (/^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
   if (/^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };

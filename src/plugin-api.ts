@@ -256,6 +256,16 @@ export interface AiProvider {
   relevanceModel?: string;
   /** True when the service answers GET /models, so `aiService.models` can fill a picker. */
   listsModels: boolean;
+  /** Where the person makes a key for this service; null when it needs none or the person names it. */
+  keyUrl: string | null;
+  /** The service's terms of use, or null. */
+  termsUrl: string | null;
+  /** The service's price list, or null. */
+  pricingUrl: string | null;
+  /** Where to get the program, for a service that runs on this computer. */
+  setupUrl?: string;
+  /** True for a service that runs on this computer: it needs no key and its first answer can take a minute. */
+  local?: true;
 }
 
 export interface PodStatus {
@@ -367,6 +377,20 @@ export interface PodServices {
     providers(): readonly AiProvider[];
     /** Turns the reason written for each pick on or off. Fails with `no_ai_service` while there is none. */
     setReasons(on: boolean): Promise<{ set: true }>;
+  };
+  /**
+   * Contract version 2 and later. Where the news comes from: Mera News with the person's key, or
+   * the store on this computer. Neither call restarts the pod; a change applies at the next start.
+   */
+  newsSource: {
+    /** `kind` is 'own' for http://127.0.0.1:<port>, 'mera' for https://api.mera.news and 'other' for any other address. `keySaved` says whether a key is stored; the key is never returned. */
+    get(): Promise<{ kind: 'mera' | 'own' | 'other'; url: string; keySaved: boolean }>;
+    /**
+     * 'mera': the key (16 to 200 characters) is tested against Mera News first; a refusal fails with
+     * `data_key_refused` and an unreachable server with `data_server_unreachable`, and nothing is
+     * saved. 'own': the url must be http://127.0.0.1:<port>, else `bad_input`; a saved key is kept.
+     */
+    set(change: { kind: 'mera'; apiKey: string } | { kind: 'own'; url: string }): Promise<{ set: true }>;
   };
   /** Contract version 2 and later. */
   stories: {

@@ -14,6 +14,7 @@ import { readFeed } from './picks';
 import { createModelService } from './model';
 import { createNewsService } from './news';
 import { createNewsSource } from './news-source';
+import { createOnboarding } from './onboarding';
 import { createProfile, readSetup } from './profile';
 import { createStories } from './stories';
 import { buildStatus, fetchLimits, judge, takeSnapshot } from './status';
@@ -127,7 +128,9 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
 
   // Served while reading is paused: it only reads what is already stored.
   const display = createDisplayService();
+  const onboarding = createOnboarding(news);
   const services: PodServices = {
+    onboarding: onboarding.onboarding,
     aiService: createAiService({
       paths: cfg.paths,
       fetch: context.aiFetch,
@@ -199,6 +202,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
       changes.stop();
       stopTopics();
       stopStories();
+      onboarding.stop();
       // A paired phone's mute and topic delete leave timers in the client; a stopped pod keeps none.
       client<{ cancelPendingPurges(): void }>('database/services/publication-pref-ui-actions').cancelPendingPurges();
       client<{ cancelPendingDeletes(): void }>('database/services/topic-decline-service').cancelPendingDeletes();

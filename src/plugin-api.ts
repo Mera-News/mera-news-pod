@@ -326,7 +326,136 @@ export interface Snapshot {
   tables: Record<string, SnapshotTable>;
 }
 
+/** What onboarding has saved so far, read from the tables the answers live in. */
+export interface OnboardingCounts {
+  /** Alpha-2 of the person's home country, null before the country step. */
+  country: string | null;
+  follows: number;
+  /** Facts the fact pages added: every fact but the country step's own. */
+  facts: number;
+  /** Publications starred as preferred. */
+  sources: number;
+}
+
+/** One card of an onboarding news group: a headline and a link out, never any article text. */
+export interface OnboardingCard {
+  key: string;
+  /** `headline`: a world or country top story. `row`: a story the pod found for a follow or a fact. */
+  kind: 'headline' | 'row';
+  /** The headline in the article's own language (`language`). */
+  title: string;
+  /** The English headline, when it differs from `title`. */
+  titleEn?: string;
+  link: string;
+  publisher: string;
+  publishedAt: string;
+  /** The publisher's image, https only. */
+  image?: string;
+  /** The article's language, `und` when unknown. */
+  language: string;
+}
+
+/** The news shown for one answer: the world, the country, a followed story or a fact. */
+export interface OnboardingGroup {
+  key: string;
+  kind: 'world' | 'country' | 'follow' | 'fact';
+  /** The country code, the story's label or the fact's statement. */
+  subject?: string;
+  storyId?: string;
+  factId?: string;
+  /** `loading` while a follow or fact still waits for its first read. */
+  status: 'loading' | 'ready' | 'empty' | 'offline' | 'error';
+  cards: OnboardingCard[];
+  createdAt: number;
+}
+
+/** How one option of a fact card lands: see `onboarding.factCard`. */
+export interface FactCardPlan {
+  questionnaireAttribute: string | null;
+  skillId: string | null;
+  /** Saving this option replaces the fact named in `replaces`. */
+  isReplace: boolean;
+  /** True while the fact it would replace could not be read: it cannot be saved. */
+  acceptBlocked: boolean;
+  /** Both facts can be true at once; picks the wording of Keep both. */
+  canKeepBoth: boolean;
+  /** Keep both may be passed as the mode. */
+  keepBothOffered: boolean;
+}
+
 export interface PodServices {
+  /**
+   * Contract version 2 and later. Onboarding as the Mera News app runs it, step by step, through the
+   * client's own onboarding modules, so the profile it makes is the one the app would make. Errors
+   * are `bad_input`, `unknown_fact`, `unknown_card`, `follow_failed` and `write_failed`, and never
+   * quote what was typed. With no AI service the model tasks fall back and send nothing anywhere.
+   */
+  onboarding: {
+    /**
+     * Where onboarding stands. `done` is true once it finished (or for a profile that had facts before
+     * onboarding existed). `step` is the stored step, else the first one whose answer is missing.
+     * `slots` names the follow and fact each page holds. `steps` lists the pages in order, without
+     * notifications. `samples` are example profile lines for an empty fact page.
+     */
+    state(): Promise<{ done: boolean; step: string; counts: OnboardingCounts; slots: Partial<Record<'follow1' | 'follow2' | 'fact1' | 'fact2', string>>; steps: string[]; dotCount: number; samples: string[] }>;
+    /** Marks onboarding as begun and starts the work behind it; answers `state()`. */
+    start(): ReturnType<PodServices['onboarding']['state']>;
+    /** Stores the page the person is on; an unknown step is `bad_input`. Answers `state()`. */
+    go(step: string): ReturnType<PodServices['onboarding']['state']>;
+    /** Marks onboarding done, forgets the stored step and starts a read. */
+    finish(): Promise<{ done: true }>;
+    /** Countries whose name starts with or contains `query`, in the pod's language. An empty query with a two-letter `region` gives that one country. */
+    countries(query: string, region?: string): Promise<{ countries: { alpha2: string; alpha3: string; name: string }[] }>;
+    /** Saves the home country (alpha-2) and its home fact, replacing an earlier country's. */
+    saveCountry(alpha2: string): Promise<{ counts: OnboardingCounts }>;
+    /** One group per answer, newest answer first and the world last, each with up to 20 cards. */
+    news(): Promise<{ groups: OnboardingGroup[] }>;
+    /**
+     * Stories to follow: Mera's pick from today's country and world headlines (`fromMera`), asked once
+     * per country and language, else example stories in English and none in another language. Rows
+     * once answered stay.
+     */
+    hotTopics(): Promise<{ rows: string[] | null; loading: boolean; fromMera: boolean }>;
+    /** Story options for what was typed (1 to 80 characters); the typed words lead (`own`) unless Mera has a row for them. */
+    completeFollow(typed: string): Promise<{ options: { label: string; search: string; own?: true }[] }>;
+    /** Follows a story for a follow page, replacing the one that page held. Fails with `follow_failed`. */
+    follow(slot: 'follow1' | 'follow2', choice: { label: string; search: string }): Promise<{ storyId: string }>;
+    /**
+     * A fact card for what was typed after "I" (1 to 300 characters): Mera's readings, then the words as
+     * written. `roles` and `plans` say per option how it lands; `replaces` is the home fact a home
+     * option would replace. The card is held by `cardId` for `addFact`; nothing is saved yet.
+     */
+    factCard(typed: string): Promise<{
+      cardId: string;
+      options: string[];
+      roles: { landing: boolean; skillId: string | null; asTyped: boolean }[];
+      topSkillId: string | null;
+      plans: FactCardPlan[];
+      replaces: { statement: string; topicCount: number; attribute: string | null } | null;
+    }>;
+    /** Saves option `option` of a held card. A card no longer held is `unknown_card`. Topics start being made. */
+    addFact(cardId: string, option: number, mode: 'replace-or-add' | 'keep-both'): Promise<{ outcome: 'added' | 'kept-both' | 'replaced'; factId: string; statement: string }>;
+    /** Deletes a fact `addFact` saved and puts back the home fact it replaced. */
+    takeBackFact(factId: string): Promise<{ removed: true }>;
+    /** Records the fact a fact page holds, deleting the one it held before. */
+    confirmFact(slot: 'fact1' | 'fact2', factId: string): Promise<{ confirmed: true }>;
+    /** A fact's topics and whether they are still being made. */
+    topics(factId: string): Promise<{ status: 'pending' | 'done' | 'error'; topics: { id: string; text: string }[] }>;
+    /** Removes a topic after a short undo window, and never makes it again. */
+    removeTopic(topicId: string): Promise<{ removed: true }>;
+    /** Takes back a `removeTopic` still inside its undo window. */
+    undoRemoveTopic(topicId: string): Promise<{ undone: boolean }>;
+    /** Makes more topics for a fact and answers once they are in. */
+    moreTopics(factId: string, skillId?: string): Promise<{ added: number }>;
+    /** Makes a fact's topics again after they failed. */
+    retryTopics(factId: string, skillId?: string): Promise<{ retrying: true }>;
+    /** Up to 12 publications to star: ones seen on the onboarding cards, then the home country's. Empty when the data server cannot say. */
+    outlets(): Promise<{ outlets: { id: string; name: string; countryCode: string; starred: boolean }[]; loading: boolean }>;
+    /** Publications matching `query` (2 to 200 characters). */
+    searchSources(query: string): Promise<{ publishers: { id: string; name: string; countryCode: string; countryName: string | null; starred: boolean }[] }>;
+    /** Stars a publication, or takes its star away. */
+    toggleSource(source: { publisherId: string; name: string; countryCode: string }): Promise<{ starred: boolean; counts: OnboardingCounts }>;
+  };
   profile: {
     get(options?: { offset?: number }): Promise<ProfileView>;
     addFacts(statements: string[]): Promise<AddFactsResult>;

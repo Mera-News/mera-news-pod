@@ -167,7 +167,7 @@ async function main() {
         case 'plantFact': { // a fact with the given topics status and topics, without any model call
           const { addFact } = client<{ addFact(s: string, m?: object, q?: object, o?: object): Promise<{ id: string }> }>('database/services/fact-service');
           const { createTopics } = client<{ createTopics(i: object[]): Promise<{ id: string }[]> }>('database/services/topic-service');
-          const fact = await addFact(msg.arg.statement, msg.arg.metadata, undefined, { topicsStatus: msg.arg.status });
+          const fact = await addFact(msg.arg.statement, msg.arg.metadata, msg.arg.attribute ? { attribute: msg.arg.attribute } : undefined, { topicsStatus: msg.arg.status });
           const topics = await createTopics((msg.arg.topics ?? []).map((t: { text: string; provenance?: string }) => ({ factId: fact.id, text: t.text, weight: 1, provenance: t.provenance ?? 'llm' })));
           return reply({ id: fact.id, topicIds: topics.map((t) => t.id) });
         }

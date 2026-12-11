@@ -460,7 +460,8 @@ export interface PodServices {
    * Contract version 2 and later. Chat with Mera, as the Mera News app runs it, through the pod's AI
    * service. There is one live conversation; it is kept across restarts. Chat never searches the web
    * and never checks facts on the web. Errors: `no_ai_service` with no AI service, `not_found` for an
-   * article the news server does not know, `bad_input`, `unknown_card` and `card_expired`. Message
+   * article the news server does not know, `bad_input`, `unknown_card`, `card_expired`, and
+   * `card_blocked` for a fact card whose fact to replace is gone or could not be read. Message
    * text is never logged.
    */
   chat: {

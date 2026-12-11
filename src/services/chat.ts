@@ -68,6 +68,11 @@ const resolution = () =>
     readPendingGroups(r: Rec): { index: number; options: string[]; questionnaireAttribute: string | null; replaces?: string | null; topicSkillId?: string | null }[];
     groupIdOf(g: unknown): string;
   }>('chat-tools/fact-choice-resolution');
+const plan = () =>
+  client<{
+    factCardPlan(i: object): { questionnaireAttribute: string | null; skillId: string | null; isReplace: boolean; acceptBlocked: boolean; keepBothOffered: boolean };
+    commitFactCard(i: object): Promise<{ savedFacts: unknown[]; conflicts: unknown[] }>;
+  }>('chat-session/cards/fact-card-plan');
 const trackOptions = () =>
   client<{ readTrackOutcomes(r: unknown): Record<string, 'following' | 'already' | 'failed'>; normaliseTrackText(s: string): string; trackCardStatus(i: object): 'pending' | 'followed' | 'addedToProfile' | 'dismissed' | 'expired' }>('chat-session/cards/track-options');
 
@@ -93,8 +98,11 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
   /** The persisted messages of the current conversation, read when it was opened. */
   let resume: Message[] = [];
   let resumedFor: string | null = null;
-  /** Set once the saved conversation has been looked for, so a later null id means "start a new one". */
+  /** Set once the saved conversation has been put back in the store, so a later null id means "start a new one". */
   let started = false;
+  /** The saved conversation being put back, and a conversation being made, so callers at once share one. */
+  let resuming: Promise<void> | null = null;
+  let creating: Promise<string> | null = null;
   let openedOn: ChatOpenedOn | null = null;
   const replaceTargets = new Map<string, Promise<{ statement: string } | null>>();
   const watchers = new Set<() => void>();
@@ -104,18 +112,42 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     if (!deps.hasAi()) throw new PodError('no_ai_service', 'No AI service is set, so Mera cannot chat.', "set an AI service in the pod's settings");
   };
 
-  /** The current conversation: the one saved at the last run, else a new one when the store asks for one. */
+  /**
+   * Puts the conversation saved at the last run back in the store, once, before any context switch, so
+   * the store's own rule decides whether a new context keeps it.
+   */
+  function resumeSaved(): Promise<void> {
+    resuming ??= (async () => {
+      const saved = await settings().getSetting(CONVERSATION_KEY);
+      const { floating } = stores();
+      if (saved && !floating.getState().conversationId) floating.getState().setConversationId(saved);
+      started = true;
+    })().catch((error) => {
+      resuming = null;
+      throw error;
+    });
+    return resuming;
+  }
+
+  /** The current conversation: the one in the store, else a new one when the store asks for one. */
   async function ensureConversation(): Promise<string> {
+    await resumeSaved();
     const { floating } = stores();
     let id = floating.getState().conversationId;
-    if (!id && !started) id = await settings().getSetting(CONVERSATION_KEY);
-    started = true;
     if (!id) {
-      session().resetChatSession();
-      id = await conversations().createConversation(await surface());
-      await settings().setSetting(CONVERSATION_KEY, id);
+      creating ??= (async () => {
+        try {
+          session().resetChatSession();
+          const made = await conversations().createConversation(await surface());
+          await settings().setSetting(CONVERSATION_KEY, made);
+          floating.getState().setConversationId(made);
+          return made;
+        } finally {
+          creating = null;
+        }
+      })();
+      id = await creating;
     }
-    if (floating.getState().conversationId !== id) floating.getState().setConversationId(id);
     if (resumedFor !== id) {
       resume = await conversations().fetchMessagesForConversation(id);
       resumedFor = id;
@@ -209,11 +241,13 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
             const groupId = groupIdOf(group);
             const done = resolutions?.[groupId];
             const replaces = group.replaces ? await replaceTarget(group.replaces) : null;
+            // Replace and Keep both show only where the client's own plan offers them, as the tap decides.
+            const p = plan().factCardPlan({ role: undefined, hostAttribute: group.questionnaireAttribute, topicSkillId: group.topicSkillId ?? null, replacesFactId: group.replaces ?? null, replaces });
             out.push({
               kind: 'facts',
               id: `${id}#${groupId}`,
               options: group.options,
-              replaces: group.replaces && replaces ? { id: group.replaces, statement: replaces.statement } : null,
+              replaces: group.replaces && replaces && p.isReplace && p.keepBothOffered ? { id: group.replaces, statement: replaces.statement } : null,
               status: done === undefined ? 'pending' : done.status === 'dismissed' ? 'skipped' : 'saved',
               saved: done?.status === 'saved' ? (done.statements ?? []) : [],
               stale: earlier,
@@ -346,6 +380,8 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     async open(on) {
       needAi();
       const { floating } = stores();
+      // The saved conversation goes back in the store first, so the switch below starts a new one when the context differs.
+      await resumeSaved();
       if (on && 'article' in on) {
         if (typeof on.article !== 'string' || !/^[\w.:-]{1,100}$/.test(on.article)) throw bad('article must be an article id.');
         const a = await resolveArticle(on.article);
@@ -398,9 +434,8 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
 
     async newChat() {
       needAi();
+      await resumeSaved();
       stores().floating.getState().requestNewChat();
-      // A new chat never resumes the saved one, even as the first call after a restart.
-      started = true;
       await engine();
       return views();
     },
@@ -464,16 +499,12 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
             break;
           }
           if (!Number.isInteger(action.option) || action.option < 0 || action.option >= group.options.length) throw bad('option must be the index of one of the card\'s readings.');
-          const plan = client<{
-            factCardPlan(i: object): { questionnaireAttribute: string | null; skillId: string | null; isReplace: boolean; acceptBlocked: boolean; keepBothOffered: boolean };
-            commitFactCard(i: object): Promise<{ savedFacts: unknown[]; conflicts: unknown[] }>;
-          }>('chat-session/cards/fact-card-plan');
           const replaces = group.replaces ? await replaceTarget(group.replaces) : null;
-          const p = plan.factCardPlan({ role: undefined, hostAttribute: group.questionnaireAttribute, topicSkillId: group.topicSkillId ?? null, replacesFactId: group.replaces ?? null, replaces });
-          if (p.acceptBlocked) throw new PodError('card_expired', 'The fact this would replace could not be read.', 'ask Mera again');
+          const p = plan().factCardPlan({ role: undefined, hostAttribute: group.questionnaireAttribute, topicSkillId: group.topicSkillId ?? null, replacesFactId: group.replaces ?? null, replaces });
+          if (p.acceptBlocked) throw new PodError('card_blocked', 'The fact this card would replace is gone or could not be read, so the card cannot save.', 'ask Mera again');
           if (action.keepBoth && !p.keepBothOffered) throw bad('Keep both is offered only on a card that replaces a fact.');
           const statement = group.options[action.option];
-          const { savedFacts, conflicts } = await plan.commitFactCard({
+          const { savedFacts, conflicts } = await plan().commitFactCard({
             statement,
             questionnaireAttribute: p.questionnaireAttribute,
             replacesFactId: group.replaces ?? null,

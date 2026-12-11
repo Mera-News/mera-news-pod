@@ -25,14 +25,21 @@ async function chatResponder(body: ChatRequestBody): Promise<string> {
   }
   // The person's own words: the first user turn the harness did not write.
   const said = body.messages.find((m) => m.role === 'user' && !HARNESS_LINES.test(m.content))?.content ?? '';
-  const fact = /\bI follow ([^.\n"]+)/i.exec(said)?.[1]?.trim();
+  const fact = /\bI follow ([^.,\n"]+)/i.exec(said)?.[1]?.trim();
+  // "I follow X, replacing <fact id> as <key>, ...": the model offers one fact per named fact it replaces.
+  const swaps = [...said.matchAll(/replacing (\S+) as (\w+)/g)];
   if (system.includes('## Skill index')) {
     if (fact) return toolCall('load_skill', { id: 'facts/interest' });
     if (/where does my chat go/i.test(said)) return toolCall('load_skill', { id: 'conversation/about-mera' });
     if (/talk at length/i.test(said)) return `Sure, one moment.\n${toolCall('load_skill', { id: 'conversation/question' })}`;
     return toolCall('load_skill', { id: 'conversation/question' });
   }
-  if (fact && !rest.includes('saveExtractedFacts:')) return toolCall('saveExtractedFacts', { extracted_user_information: [{ statement: `Follows ${fact}` }] });
+  if (fact && !rest.includes('saveExtractedFacts:')) {
+    const entries = swaps.length
+      ? swaps.map((m, i) => ({ statement: `Follows ${fact}${i ? ` (${i + 1})` : ''}`, replaces: m[1], questionnaire_attribute: m[2] }))
+      : [{ statement: `Follows ${fact}` }];
+    return toolCall('saveExtractedFacts', { extracted_user_information: entries });
+  }
   // A slow answer, so the test can stop the turn while its second leg is out.
   if (/talk at length/i.test(said)) return new Promise((r) => setTimeout(() => r('A very long answer.'), 4000));
   if (body.stream || system.includes('<tools>') || rest.includes('<state>')) return 'Noted, thank you.';
@@ -194,6 +201,77 @@ test('chat: with no AI service it refuses to open and sends nothing', async () =
     assert.equal(reply.error?.code, 'no_ai_service');
     assert.equal((await call(pod, 'chat.send', 'hello')).error?.code, 'no_ai_service');
     assert.equal(w.model.bodies.length, 0);
+  } finally {
+    await w.close();
+  }
+});
+
+test('chat: after a restart, Follow this story starts a new conversation and leaves the saved one as it was', async () => {
+  const articles = [{ _id: 'z1', title: 'Zelborg closes its old bridge', publication_name: 'Zelborg Courier', description_en: 'The bridge shuts for a year.', pubDate: new Date(Date.now() - 3_600_000).toISOString() }];
+  const w = await world({ articles, model: { responder: chatResponder } });
+  try {
+    let pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'chat.open', { page: 'feed' });
+    await ok(pod, 'chat.send', 'Hello there');
+    const old = await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.at(-1)?.role === 'assistant', 'the first reply');
+    await pod.ask('stop');
+
+    pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const opened = await ok(pod, 'chat.open', { article: 'z1', follow: true });
+    assert.notEqual(opened.conversationId, old.conversationId, 'Follow this story opens its own conversation');
+    const shown = await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.some((m: any) => m.cards.some((c: any) => c.kind === 'follow')), 'the follow card');
+    assert.equal(shown.messages[0].text, 'I want to follow this story.');
+    const earlier = (await ok(pod, 'chat.older')).messages;
+    assert.deepEqual(earlier.map((m: any) => m.text), old.messages.map((m: any) => m.text), 'the saved thread is untouched');
+  } finally {
+    await w.close();
+  }
+});
+
+test('chat: two opens at once share one new conversation', async () => {
+  const w = await world({ model: { responder: chatResponder } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const [a, b] = await Promise.all([ok(pod, 'chat.open', { page: 'feed' }), ok(pod, 'chat.open', { page: 'feed' })]);
+    assert.equal(a.conversationId, b.conversationId);
+    assert.equal(await pod.ask('rowCount', 'conversations'), 1, 'no second conversation was made');
+  } finally {
+    await w.close();
+  }
+});
+
+test('chat: a fact card offers Replace only where the client would replace, and a target it cannot read is card_blocked', async () => {
+  const w = await world({ model: { responder: chatResponder } });
+  try {
+    let pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const a = (await pod.ask('plantFact', { statement: 'Works as a chess coach', attribute: 'profession' })) as { id: string };
+    const b = (await pod.ask('plantFact', { statement: 'Works as a bus driver', attribute: 'profession' })) as { id: string };
+    await ok(pod, 'chat.open', { page: 'profile' });
+    await ok(pod, 'chat.send', `I follow Zelborg rowing, replacing ${a.id} as profession, replacing ${b.id} as profession`);
+    const cardsOf = (v: any) => v.messages.flatMap((m: any) => m.cards).filter((c: any) => c.kind === 'facts');
+    const staged = cardsOf(await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && cardsOf(v).length === 2, 'the two fact cards'));
+    assert.deepEqual(staged.map((c: any) => c.replaces), [{ id: a.id, statement: 'Works as a chess coach' }, { id: b.id, statement: 'Works as a bus driver' }]);
+    await pod.ask('stop');
+
+    // Before the cards are drawn again, one target becomes a home fact and the other is removed.
+    pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await pod.ask('patchRow', { table: 'facts', id: a.id, raw: { questionnaire_attribute: 'home' } });
+    await ok(pod, 'profile.removeFacts', [b.id]);
+    const [refused, gone] = cardsOf(await ok(pod, 'chat.view'));
+
+    // A home fact is only replaced by a home fact: the client makes this card an ordinary add, so no Replace is shown.
+    assert.equal(refused.replaces, null);
+    await ok(pod, 'chat.act', { type: 'saveFacts', card: refused.id, option: 0 });
+    assert.deepEqual((await ok(pod, 'profile.get')).facts.map((f: any) => f.statement).sort(), ['Follows Zelborg rowing', 'Works as a chess coach']);
+
+    // A target that cannot be read blocks the tap with its own code, never card_expired.
+    assert.equal(gone.replaces, null);
+    assert.equal((await call(pod, 'chat.act', { type: 'saveFacts', card: gone.id, option: 0 })).error?.code, 'card_blocked');
   } finally {
     await w.close();
   }

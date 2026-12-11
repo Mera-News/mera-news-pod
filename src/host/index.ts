@@ -37,7 +37,20 @@ const OPTIONAL_MEMBERS = [
   'isRequestTimeoutError', 'netInfo', 'applyLanguage', 'canTranslateIntoLanguage', 'clearTranslationFailuresFor',
   'setLateTranslationSink', 'bumpTranslationEpoch', 'showNotifiedToast', 'showDialog', 'hapticLight', 'onDeviceModel',
   'llmTransport', 'harness', 'recordForeground', 'runKeychainAccessibilityMigration', 'hydrateHostState', 'resetHostState',
+  'chatGoesToOwnAiService',
 ];
+
+const CHAT_LINES = {
+  chat: {
+    replyLeakFallback: 'Got it. Anything else you would like to add?',
+    replyProcessFallback: "Sorry, I didn't get to that. Could you say it again?",
+    turnNoAnswer: "I couldn't do that. Try asking another way.",
+    factRemovedLine: "I removed {{facts}} because I couldn't find news topics. What would you like me to save instead?",
+  },
+  trackedStories: {
+    followCardLine: 'This one is good to follow. Tick what you want and new articles land in Followed stories.',
+  },
+};
 
 export function assertHostShape(host: object): void {
   const keys = Object.keys(host);
@@ -71,7 +84,8 @@ export function createNodeHost(cfg: LoadedConfig, deps: HostDeps) {
   };
 
   const i18n = i18next.createInstance();
-  void i18n.init({ lng: 'en', fallbackLng: 'en', resources: {}, initAsync: false });
+  // The app's English for the few lines the chat engine writes itself, not HTML-escaped (as the app sets it): the text is shown as plain text.
+  void i18n.init({ lng: 'en', fallbackLng: 'en', resources: { en: { translation: CHAT_LINES } }, interpolation: { escapeValue: false }, initAsync: false });
 
   const host = {
     env: {
@@ -103,6 +117,8 @@ export function createNodeHost(cfg: LoadedConfig, deps: HostDeps) {
     },
     i18n,
     llmTransport: deps.llmTransport,
+    // Chat goes to the AI service the person set, so the explainer says so instead of naming Mera's confidential models.
+    chatGoesToOwnAiService: true,
     // The row is already in the inbox. Its text can name a fact, so the log gets its type only.
     showNotifiedToast: (_row: unknown, opts: { type: string }) => sentry.captureMessage(`inbox row: ${opts.type}`, { level: 'info' }),
   };

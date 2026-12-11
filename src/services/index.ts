@@ -12,6 +12,7 @@ import { createCommands } from './commands';
 import { createLedger, PodError } from './ledger';
 import { readFeed } from './picks';
 import { createModelService } from './model';
+import { createChat } from './chat';
 import { createNewsService } from './news';
 import { createNewsSource } from './news-source';
 import { createOnboarding } from './onboarding';
@@ -58,6 +59,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
   const news = createNewsService(cfg);
   // Before the first read of the Feed: a story the assistant left out is never a pick.
   const stories = createStories({ news, profile, file: cfg.paths.verdictsFile, onChange: changes.poke });
+  const chat = createChat({ hasAi: () => !!cfg.ai, news });
 
   /** Reads the Feed and numbers its new stories, inside the ledger's one chain. */
   const feed = () =>
@@ -142,6 +144,8 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
     }),
     commands: createCommands(log, display),
     profile,
+    // The person's own action, like model: served while reading is paused.
+    chat: chat.chat,
     // Chat is the person's own action, so it is served while reading is paused.
     model: createModelService(cfg),
     news,
@@ -203,6 +207,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
       stopTopics();
       stopStories();
       onboarding.stop();
+      chat.stop();
       // A paired phone's mute and topic delete leave timers in the client; a stopped pod keeps none.
       client<{ cancelPendingPurges(): void }>('database/services/publication-pref-ui-actions').cancelPendingPurges();
       client<{ cancelPendingDeletes(): void }>('database/services/topic-decline-service').cancelPendingDeletes();

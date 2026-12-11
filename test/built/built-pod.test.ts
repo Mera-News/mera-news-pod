@@ -82,7 +82,7 @@ test('the built pod, run with plain node, boots, reads, makes a pick with a reas
     const end = Date.now() + 90_000;
     while (Date.now() < end && pod.exitCode === null) {
       probe = fs.existsSync(probeFile) ? JSON.parse(fs.readFileSync(probeFile, 'utf8')) : undefined;
-      if (probe?.picks?.length && probe.changed > 0 && probe.command) break;
+      if (probe?.picks?.length && probe.changed > 0 && probe.command && probe.chatReplied) break;
       await new Promise((r) => setTimeout(r, 500));
     }
     const tail = `last pod lines:\n${output.slice(-15).join('\n')}`;
@@ -94,6 +94,7 @@ test('the built pod, run with plain node, boots, reads, makes a pick with a reas
     assert.ok(probe.command && 'ok' in probe.command, `the command ran: ${JSON.stringify(probe.command)}`);
     assert.deepEqual(probe.factsAfterCommand, ['Follows rowing', 'Follows sailing']);
     assert.ok(probe.changed > 0, 'the plugin heard a change');
+    assert.deepEqual([probe.chatSend, probe.chatReplied], [{ accepted: true }, true], `chat answered through the built code: ${JSON.stringify(probe)}`);
     assert.deepEqual(output.filter((l) => /ERR_MODULE_NOT_FOUND|Cannot find module|blocked request to/.test(l)), [], tail);
     assert.ok(output.some((l) => l === 'The pod is running and reads every 2 seconds (MERA_POD_INTERVAL_SECONDS).'), tail);
     pod.kill('SIGTERM');

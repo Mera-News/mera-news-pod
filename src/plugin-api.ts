@@ -383,7 +383,109 @@ export interface FactCardPlan {
   keepBothOffered: boolean;
 }
 
+/** The pages the chat can be opened from; each opens with that page's own chat. */
+export type ChatPage = 'feed' | 'interest' | 'stories' | 'world' | 'checks' | 'library' | 'profile' | 'facts' | 'sources' | 'settings';
+
+/** What the chat was opened on. `article` is the id of the article it is about. */
+export type ChatOpenedOn =
+  | { kind: 'page'; page: ChatPage; subject?: string }
+  | { kind: 'article'; article: string; title: string }
+  /** `draft`: the text to start the composer with, as `open` was given it; never sent. */
+  | { kind: 'followStory'; draft?: string };
+
+/** A card under one of Mera's messages. `id` names it to `chat.act`. */
+export type ChatCardView =
+  /** A question with answers to tap; `answered` once a later message exists. */
+  | { kind: 'choice'; id: string; question: string | null; options: string[]; answered: boolean }
+  /**
+   * Readings of something the person said, to save as a fact. `replaces` is the fact a save would
+   * replace. `stale` cards are from an earlier conversation and take no tap.
+   */
+  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean }
+  /** Facts saved, removed or changed. */
+  | { kind: 'factChange'; id: string; action: 'saved' | 'deleted' | 'deleteKept' | 'updated'; statements: string[] }
+  /** Facts Mera offers to remove; nothing is removed until `delete` with `remove`. */
+  | { kind: 'delete'; id: string; statements: string[]; status: 'pending' | 'removed' | 'kept'; stale: boolean }
+  /** Stories to follow. `outcome` per option once followed: following, already or failed. */
+  | { kind: 'follow'; id: string; options: { label: string; outcome?: 'following' | 'already' | 'failed' }[]; status: 'pending' | 'followed' | 'addedToProfile' | 'dismissed' | 'expired' }
+  /**
+   * Changes Mera proposes. `chooseOne`: the actions are alternatives and one is applied. Only the
+   * waiting proposal takes a tap; an older one is `expired`.
+   */
+  | { kind: 'proposal'; id: string; explanation: string; expectedEffects: string; actions: unknown[]; chooseOne: boolean; status: 'pending' | 'applied' | 'cancelled' | 'expired' };
+
+export interface ChatMessageView {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  /** The turn failed with this text on screen. */
+  failed?: true;
+  /** The person stopped the turn here. */
+  stopped?: true;
+  /** True for a message of an earlier conversation. */
+  earlier?: true;
+  cards: ChatCardView[];
+}
+
+export interface ChatView {
+  conversationId: string | null;
+  openedOn: ChatOpenedOn | null;
+  /** A turn is running: `send` is refused and `stop` ends it. */
+  busy: boolean;
+  /** What the running turn is doing, as a key such as `thinking`; null when nothing is shown. */
+  phase: string | null;
+  /** Why the last turn ended without an answer, such as `leg-cap` or `turn-failed`; null when it answered. */
+  terminal: string | null;
+  /** The last turn failed having changed nothing, so `retry` may send it again. */
+  canRetry: boolean;
+  /** The chat refuses new messages (a safety block). */
+  blocked: boolean;
+  /** The current conversation, oldest first. */
+  messages: ChatMessageView[];
+}
+
+/** What `chat.act` does to a card. */
+export type ChatAction = { card: string } & (
+  | { type: 'choice'; option: string }
+  | { type: 'follow'; labels: string[] }
+  | { type: 'dismissFollow' }
+  | { type: 'saveFacts'; option: number; keepBoth?: boolean }
+  | { type: 'skipFacts' }
+  | { type: 'delete'; choice: 'remove' | 'keep' }
+  | { type: 'proposal'; choice: 'apply' | 'cancel'; option?: number }
+);
+
 export interface PodServices {
+  /**
+   * Contract version 2 and later. Chat with Mera, as the Mera News app runs it, through the pod's AI
+   * service. There is one live conversation; it is kept across restarts. Chat never searches the web
+   * and never checks facts on the web. Errors: `no_ai_service` with no AI service, `not_found` for an
+   * article the news server does not know, `bad_input`, `unknown_card` and `card_expired`. Message
+   * text is never logged.
+   */
+  chat: {
+    /**
+     * Opens the chat on a page, on an article (by id; `follow` also asks Mera to follow its story),
+     * or on following a story. A turn still running keeps its conversation whatever is asked; else a
+     * different context starts a new conversation.
+     */
+    open(on: { page: ChatPage; subject?: string } | { article: string; follow?: true } | { followStory: true; draft?: string }): Promise<ChatView>;
+    /** Sends 1 to 2000 characters. Not accepted while a turn runs or the chat is blocked. */
+    send(text: string): Promise<{ accepted: boolean }>;
+    /** Ends the running turn; the text so far stays. */
+    stop(): void;
+    /** Sends the failed turn again when `canRetry`; answers whether it did. */
+    retry(): boolean;
+    /** Starts a new conversation. */
+    newChat(): Promise<ChatView>;
+    /** Messages of earlier conversations, newest page first; `before` is the `cursor` of the page before. */
+    older(before?: string): Promise<{ messages: ChatMessageView[]; more: boolean; cursor: string | null }>;
+    /** Acts on a card of the current conversation, as a tap in the app does. */
+    act(action: ChatAction): Promise<ChatView>;
+    view(): Promise<ChatView>;
+    /** Calls `listener` with a fresh view after any change, at most every 50 ms. Returns a function that stops it. */
+    watch(listener: (view: ChatView) => void): () => void;
+  };
   /**
    * Contract version 2 and later. Onboarding as the Mera News app runs it, step by step, through the
    * client's own onboarding modules, so the profile it makes is the one the app would make. Errors

@@ -14,7 +14,7 @@ const client = <T>(file: string) => require(`mera-news-client/dist/lib/${file}`)
 // The timers the client's delayed writes start (a mute's purge, a staged topic delete), told apart
 // by where they were made, so a test can ask about exactly those and not every timer in the process.
 const delayedWrites = new Set<unknown>();
-const DELAYED_WRITE = /publication-pref-ui-actions|topic-decline-service|notify[\\/]ntfy/; // a Windows stack has backslashes
+const DELAYED_WRITE = /publication-pref-ui-actions|topic-decline-service|notify[\\/]ntfy|services[\\/]chat/; // a Windows stack has backslashes
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;
 globalThis.setTimeout = ((fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
@@ -90,6 +90,8 @@ async function main() {
   // failNextApply makes the next control.apply throw once; queueStarts counts inferenceQueue.start calls.
   let failApply = false;
   let queueStarts = 0;
+  const chatViews: unknown[] = [];
+  let stopWatching: (() => void) | undefined;
   try {
     pod = await boot({
       sink: (_level, line) => send({ log: line }),
@@ -197,6 +199,15 @@ async function main() {
           await retryTopicGeneration(fact.id, fact.statement);
           return reply(null);
         }
+        case 'watchChat': // a chat.watch listener that keeps every view it is given, since a function cannot cross the channel
+          chatViews.length = 0;
+          stopWatching?.();
+          stopWatching = services.chat.watch((view) => chatViews.push(view));
+          return reply(null);
+        case 'chatViews': return reply(chatViews);
+        case 'setWebSearchInChat': // the app's web search switch, which a pod must ignore
+          client<{ useMeraProtocolStore: { getState(): { setWebSearchInChat(on: boolean): void } } }>('stores/mera-protocol-store').useMeraProtocolStore.getState().setWebSearchInChat(msg.arg);
+          return reply(null);
         case 'failNextApply': failApply = true; return reply(null);
         case 'queueStarts': return reply(queueStarts);
         case 'heap': global.gc?.(); return reply(process.memoryUsage().heapUsed);

@@ -28,6 +28,8 @@ export interface FakeModel {
 export interface FakeModelOptions {
   responder?: (body: ChatRequestBody) => string | Promise<string>;
   delayMs?: number;
+  /** Wait this long between streamed deltas, so a test can act while a reply is still arriving. */
+  chunkDelayMs?: number;
   /** Answer every chat request with this HTTP status instead, as an endpoint that refuses the key does with 401. */
   status?: number;
 }
@@ -92,7 +94,11 @@ export async function startFakeModel(options: FakeModelOptions = {}): Promise<Fa
       // The reply in a few deltas, as an OpenAI-compatible server streams it.
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const parts = content.match(/[\s\S]{1,16}/g) ?? [''];
-      for (const part of parts) res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: part }, finish_reason: null }] })}\n\n`);
+      for (const part of parts) {
+        if (options.chunkDelayMs) await new Promise((r) => setTimeout(r, options.chunkDelayMs));
+        if (res.destroyed) return;
+        res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: part }, finish_reason: null }] })}\n\n`);
+      }
       res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\n`);
       res.end('data: [DONE]\n\n');
       return;

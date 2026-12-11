@@ -11,7 +11,7 @@ import { loadConfig, type LoadedConfig } from '../../src/config';
 import { allowedOrigins } from '../../src/host';
 import { createNodeHost } from '../../src/host';
 import { removeDir } from '../remove-dir';
-import { closeAdapter } from './close-adapter';
+import { closeDatabases } from './close-databases';
 
 const dirs: string[] = [];
 const servers: http.Server[] = [];
@@ -114,7 +114,7 @@ test('the database adapter opens an absolute mera.db in the data directory and w
   try {
     const adapter = host.createDatabaseAdapter({ schema, dbName: 'relative-name', jsi: true });
     await new Promise((resolve, reject) => (adapter as { batch: (ops: unknown[], cb: (r: unknown) => void) => void }).batch([], (r) => ((r as { error?: Error }).error ? reject((r as { error: Error }).error) : resolve(r))));
-    closeAdapter(adapter);
+    closeDatabases();
   } finally {
     console.log = log;
   }

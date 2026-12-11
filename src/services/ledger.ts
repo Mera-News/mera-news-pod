@@ -83,7 +83,17 @@ async function save(file: string, state: State): Promise<void> {
   } finally {
     await handle.close();
   }
-  await fs.promises.rename(tmp, file);
+  // Windows refuses to replace a file another process has open at that moment (a reader, a backup
+  // or virus scan), so it tries again for about a second before the save fails.
+  for (let tries = 1; ; tries++) {
+    try {
+      return await fs.promises.rename(tmp, file);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (tries >= 50 || !['EPERM', 'EACCES', 'EBUSY'].includes(code ?? '')) throw error;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  }
 }
 
 export function createLedger(file: string) {

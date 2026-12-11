@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { databaseVersion, guardDatabaseVersion } from '../../src/host/db-version';
-import { closeAdapter } from './close-adapter';
+import { closeDatabases } from './close-databases';
 
 function make(version: number, wal: boolean): { dir: string; file: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-dbv-'));
@@ -108,7 +108,7 @@ test('a lower version is backed up with its WAL, and the old code opens the rest
   const db = new Database({ adapter, modelClasses: [T] });
   const rows = (await db.get('t').query(Q.unsafeSqlQuery('select a from t order by rowid')).unsafeFetchRaw()) as { a: string }[];
   assert.deepEqual(rows.map((r) => r.a), ['kept', 'in the wal']);
-  closeAdapter(adapter);
+  closeDatabases();
   assert.equal(databaseVersion(path.join(restored, 'mera.db')), 3);
   fs.rmSync(dir, { recursive: true });
   fs.rmSync(restored, { recursive: true });

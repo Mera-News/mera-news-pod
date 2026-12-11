@@ -202,9 +202,12 @@ test('a write is atomic: a reader never sees a half-written file while the ledge
       await new Promise((r) => setImmediate(r));
     }
   })();
-  for (let i = 0; i < 25; i++) await ledger.run((tx) => tx.register([[`extra-${i}`]], all));
-  stop = true;
-  await watcher;
+  try {
+    for (let i = 0; i < 25; i++) await ledger.run((tx) => tx.register([[`extra-${i}`]], all));
+  } finally {
+    stop = true; // a failed write must still end the reader, or the file never finishes
+    await watcher;
+  }
   assert.ok(reads > 25, 'the reader ran during the writes');
   assert.equal(bad, 0);
 });

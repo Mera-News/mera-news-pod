@@ -1,6 +1,40 @@
 # Running your own pod
 
-The pod keeps your news profile on your machine, reads the news on a schedule and keeps the stories that matter to you, each with a one-line reason. You reach it through a plugin, see [clients](clients.md).
+The pod keeps your news profile on your computer, reads the news on a schedule and keeps the stories that matter to you, each with a one-line reason. You reach it through the Mera News website, or an AI agent.
+
+## Install
+
+Paste one command in a terminal.
+
+macOS and Linux:
+
+```
+curl -fsSL https://mera.news/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```
+irm https://mera.news/install.ps1 | iex
+```
+
+The page then opens, and you set up your news there. Day 2 is the Mera News icon, or `mera-news open`.
+
+Where things live:
+
+- Your profile and picks: `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows).
+- The app files and the store for your own sources: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
+
+The `mera-news` command:
+
+| Command | What it does |
+|---|---|
+| `mera-news open` | Opens the website, starting Mera News first when it is not running. |
+| `mera-news status` | Says whether it runs, which version, and where the news comes from. |
+| `mera-news stop` | Stops it and waits until it has stopped. |
+| `mera-news update` | Installs the newest version. |
+| `mera-news mcp` | Connects an AI agent, see [clients](clients.md#connect-an-ai-agent). |
+| `mera-news uninstall` | Removes the app. It keeps both folders above and prints where they are. Add `--delete-data` to remove them too. |
 
 For one person, the simplest pod is the Mera News extension for Claude Desktop, or the plugin for Claude Code: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). This guide is for a pod you install and run yourself, and for running everything yourself, the data server included.
 
@@ -14,91 +48,6 @@ It needs Node 22.13 or newer (Node 24 also runs the one-computer news store), a 
 
 Picks the pod makes on its own, while you are away, need an AI service, and they cover articles published in the last 48 hours. Without an AI service, leave `ai` out of `pod.json`: the pod then makes no picks of its own, and when you ask, your assistant writes the topics and picks for you from your profile with the MCP tools `news_for_profile` and `rate_stories`, or `search_news` and `latest_news`. `get_status` says `no_ai_service` and tells the assistant to do that. No AI key is needed for it.
 
-## Install
-
-```
-git clone https://github.com/Mera-News/mera-news-pod
-cd mera-news-pod
-npm install
-```
-
-`npm install` builds the pod into `build/`. It runs under plain `node`, with no loader.
-
-## Set up
-
-```
-node build/cli.js init
-```
-
-This writes `pod.json` and `secrets.json` in `~/.mera-news-pod`. Set `MERA_POD_HOME` to use another folder. The folder and both files are readable by you only. `init` never overwrites an existing `pod.json`.
-
-Edit `pod.json`:
-
-```json
-{
-  "dataServer": { "url": "http://127.0.0.1:3002" },
-  "ai": { "baseUrl": "http://127.0.0.1:11434/v1", "model": "your-model-name", "relevanceModel": "your-smaller-model" },
-  "reading": { "everyMinutes": 15 },
-  "language": "en",
-  "region": "NL",
-  "notify": { "ntfy": { "enabled": false, "url": "https://ntfy.sh/your-topic" } },
-  "plugins": []
-}
-```
-
-| Key | Meaning |
-|---|---|
-| `dataServer.url` | The data server. `/graphql` is added when missing. |
-| `ai.baseUrl`, `ai.model` | The AI service and the model for chat, your profile and topics. Both are needed for picks made while you are away; leave the whole `ai` block out and your assistant picks when you ask. You can also set the AI service from the website, see [below](#set-the-ai-service-from-the-website). |
-| `ai.relevanceModel` | The model that decides which stories are for you, many times per read, so a smaller, faster one fits. Default: `ai.model`. |
-| `ai.concurrency` | Requests in flight at once, 1 to 16, for each model. Default 2. |
-| `ai.callTimeoutSeconds` | How long one request may take, 10 to 3600. Default 300. |
-| `reading.everyMinutes` | How often the pod reads, 5 to 1440. Default 15. |
-| `reading.runTimeoutMinutes` | How long one read may take, 1 to 240. Default 30. |
-| `language`, `region` | Taken from your machine by `init`. Change them if they are wrong. |
-| `notify` | See [notifiers](#notifiers). |
-| `plugins` | The plugins to run, see [clients](clients.md) and [writing a plugin](plugins.md). |
-
-Keys go in `secrets.json`, which must not be readable by other users (`chmod 600`):
-
-```json
-{ "aiApiKey": "...", "dataApiKey": "..." }
-```
-
-`dataApiKey` is the data server's `MERA_NEWS_API_KEY`; leave it out for the one-computer setup. `MERA_POD_AI_API_KEY` and `MERA_POD_DATA_API_KEY` override them. Leave `aiApiKey` out when your AI service needs none. While `MERA_POD_AI_API_KEY` is set, the AI service cannot be set from a plugin or the website.
-
-The settings are read when the pod starts. After an edit, restart it. An AI service set from the website applies at once.
-
-### Set the AI service from the website
-
-With the `web` plugin running (the Mera News plugin runs it for you), open the website and go to You > AI service:
-
-1. Pick a provider from the list, or Other for any service with an OpenAI-compatible API.
-2. Paste the key. It is kept in `secrets.json` on this computer.
-3. Choose a chat model (chat, your profile and topics) and a relevance model (which stories are for you; a smaller, faster model works well), from the provider's own list or by name. Picking a provider fills in suggested models.
-4. Choose whether to write a reason for each story.
-
-Save tests both models first. If one fails, it says why and nothing changes. Once saved, it applies at once, with no restart, and writes `ai.baseUrl` and `ai.model` to `pod.json`, `ai.relevanceModel` when it differs, and the key to `secrets.json`. Only this computer can change the AI service, not a paired phone. It cannot be set this way while `MERA_POD_AI_API_KEY` is set.
-
-## Check and start
-
-```
-node build/cli.js check
-node build/cli.js start
-```
-
-`check` sends one request to the data server and, when `ai` is set, one to the model, loads the plugins and says in one sentence what to fix. `start` runs the same check, then runs the pod and prints how often it reads. Stop it with Ctrl-C or a stop signal. Only one pod can run on a home folder at a time.
-
-The pod also says what is wrong while it runs. Ask your assistant for the status, or see [limits](limits.md). Problems you fix yourself:
-
-| Problem | What to do |
-|---|---|
-| `ai_key_refused` | The AI service refuses the key. Enter a working key in the AI service settings, or set `aiApiKey` and restart, or remove the `ai` block and let your assistant pick. |
-| `data_key_refused` | The data server refuses the key. Set `dataApiKey`, restart. |
-| `read_failing` | The last read failed. Check that both servers run, then run `check`. |
-| `picks_history_reset` | The pick list could not be read. It was moved to `data/picks.json.unreadable` and some picks may arrive a second time. |
-
-`no_topics` and `topics_failed` are for the assistant: adding the fact again retries it.
 
 ## How reading works
 
@@ -112,7 +61,7 @@ While the machine sleeps, the pod does nothing. After it wakes, the pod checks e
 
 ## Keep it running
 
-Restart on failure, and set `MERA_POD_HOME` if you do not use the default. We have not run these two service files ourselves yet. The launchd file passes `plutil -lint`.
+Restart on failure, and set `MERA_POD_HOME` if you do not use the default. Mera News has not run these two service files itself yet. The launchd file passes `plutil -lint`.
 
 systemd, in `~/.config/systemd/user/mera-news-pod.service`:
 
@@ -166,17 +115,14 @@ The Mera News extension for Claude Desktop and the plugin for Claude Code run th
 - Updates still arrive through your AI app's extension or plugin install. After one, a pod that keeps running carries on with the old code until it restarts.
 - A `news.mera.pod.plist` you wrote yourself, such as the one above, or one for another home folder, is left as it is, and the setting is not offered.
 
-The pod reads and answers your phone (see [the website on your phone](clients.md#the-mera-news-website)) only while the Mac is awake. To keep it awake, change the Mac's energy settings.
-
 ## Notifiers
 
-All three are off by default and are set in `notify` in `pod.json`. Each sends new picks at the levels `emergency` and `high`, and nothing else.
+Both are off by default and are set in `notify` in `pod.json`. Each sends new picks at the levels `emergency` and `high`, and nothing else.
 
 - `ntfy`: `{ "enabled": true, "url": "https://ntfy.sh/<topic>" }`. It gets the headline, the level and the link. Anyone who knows an ntfy topic name can read it, so `init` makes a long random name and the message carries no reason.
 - `webhook`: `{ "enabled": true, "url": "https://..." }`. It gets one request with every new pick, `{ "picks": [{ "title", "url", "level", "reason" }] }`: the headline, link, level and the one-line reason.
-- `meraNewsApp`: not available yet. `{ "enabled": true, "url": "https://..." }`. It would show a new top story on the phone paired through the sync plugin, through Mera's sign-in service: the headline and the story's id, at most one every 15 minutes, emergency stories at once. See [notifications on the phone](sync.md#notifications-on-the-phone) for what Mera, Expo and Apple or Google receive.
 
-A saved fact is never sent. Turning a notifier on later sends only picks that arrive after that. A send to ntfy or the webhook that fails is tried again; a notification to the phone is tried at most twice.
+A saved fact is never sent. Turning a notifier on later sends only picks that arrive after that. A send to ntfy or the webhook that fails is tried again.
 
 ## Where things live, and stopping and starting
 
@@ -188,7 +134,7 @@ Start the pod with `node build/cli.js start` in its folder, and stop it with Ctr
 
 ## Update
 
-Stop the pod, then:
+Run `mera-news update`. For a pod run by hand, stop it, then:
 
 ```
 git pull
@@ -204,3 +150,93 @@ Stop the pod first, then copy the whole home folder (`~/.mera-news-pod`). It hol
 ## Wipe
 
 Stop the pod and delete `~/.mera-news-pod/data`. That removes the profile, the pick list and the plugin token. Delete the whole folder to remove the config and keys too.
+
+## Running the pod by hand
+
+The installer above is the way for most people. This appendix is for running the pod from a git clone with plain Node.
+
+### Install from source
+
+```
+git clone https://github.com/Mera-News/mera-news-pod
+cd mera-news-pod
+npm install
+```
+
+`npm install` builds the pod into `build/`. It runs under plain `node`, with no loader.
+
+### Set up
+
+```
+node build/cli.js init
+```
+
+This writes `pod.json` and `secrets.json` in `~/.mera-news-pod`. Set `MERA_POD_HOME` to use another folder. The folder and both files are readable by you only. `init` never overwrites an existing `pod.json`.
+
+Edit `pod.json`:
+
+```json
+{
+  "dataServer": { "url": "http://127.0.0.1:3002" },
+  "ai": { "baseUrl": "http://127.0.0.1:11434/v1", "model": "your-model-name", "relevanceModel": "your-smaller-model" },
+  "reading": { "everyMinutes": 15 },
+  "language": "en",
+  "region": "NL",
+  "notify": { "ntfy": { "enabled": false, "url": "https://ntfy.sh/your-topic" } },
+  "plugins": []
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `dataServer.url` | The data server. `/graphql` is added when missing. |
+| `ai.baseUrl`, `ai.model` | The AI service and the model for chat, your profile and topics. Both are needed for picks made while you are away; leave the whole `ai` block out and your assistant picks when you ask. You can also set the AI service from the website, see [below](#set-the-ai-service-from-the-website). |
+| `ai.relevanceModel` | The model that decides which stories are for you, many times per read, so a smaller, faster one fits. Default: `ai.model`. |
+| `ai.concurrency` | Requests in flight at once, 1 to 16, for each model. Default 2. |
+| `ai.callTimeoutSeconds` | How long one request may take, 10 to 3600. Default 300. |
+| `reading.everyMinutes` | How often the pod reads, 5 to 1440. Default 15. |
+| `reading.runTimeoutMinutes` | How long one read may take, 1 to 240. Default 30. |
+| `language`, `region` | Taken from your machine by `init`. Change them if they are wrong. |
+| `notify` | See [notifiers](#notifiers). |
+| `plugins` | The plugins to run, see [clients](clients.md) and [writing a plugin](plugins.md). |
+
+Keys go in `secrets.json`, which must not be readable by other users (`chmod 600`):
+
+```json
+{ "aiApiKey": "...", "dataApiKey": "..." }
+```
+
+`dataApiKey` is the data server's `MERA_NEWS_API_KEY`; leave it out for the one-computer setup. `MERA_POD_AI_API_KEY` and `MERA_POD_DATA_API_KEY` override them. Leave `aiApiKey` out when your AI service needs none. While `MERA_POD_AI_API_KEY` is set, the AI service cannot be set from a plugin or the website.
+
+The settings are read when the pod starts. After an edit, restart it. An AI service set from the website applies at once.
+
+#### Set the AI service from the website
+
+With the `web` plugin running (the Mera News plugin runs it for you), open the website and go to You > AI service:
+
+1. Pick a provider from the list, or Other for any service with an OpenAI-compatible API.
+2. Paste the key. It is kept in `secrets.json` on this computer.
+3. Choose a chat model (chat, your profile and topics) and a relevance model (which stories are for you; a smaller, faster model works well), from the provider's own list or by name. Picking a provider fills in suggested models.
+4. Choose whether to write a reason for each story.
+
+Save tests both models first. If one fails, it says why and nothing changes. Once saved, it applies at once, with no restart, and writes `ai.baseUrl` and `ai.model` to `pod.json`, `ai.relevanceModel` when it differs, and the key to `secrets.json`. Only this computer can change the AI service. It cannot be set this way while `MERA_POD_AI_API_KEY` is set.
+
+### Check and start
+
+```
+node build/cli.js check
+node build/cli.js start
+```
+
+`check` sends one request to the data server and, when `ai` is set, one to the model, loads the plugins and says in one sentence what to fix. `start` runs the same check, then runs the pod and prints how often it reads. Stop it with Ctrl-C or a stop signal. Only one pod can run on a home folder at a time.
+
+The pod also says what is wrong while it runs. Ask your assistant for the status, or see [limits](limits.md). Problems you fix yourself:
+
+| Problem | What to do |
+|---|---|
+| `ai_key_refused` | The AI service refuses the key. Enter a working key in the AI service settings, or set `aiApiKey` and restart, or remove the `ai` block and let your assistant pick. |
+| `data_key_refused` | The data server refuses the key. Set `dataApiKey`, restart. |
+| `read_failing` | The last read failed. Check that both servers run, then run `check`. |
+| `picks_history_reset` | The pick list could not be read. It was moved to `data/picks.json.unreadable` and some picks may arrive a second time. |
+
+`no_topics` and `topics_failed` are for the assistant: adding the fact again retries it.

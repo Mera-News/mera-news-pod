@@ -2,15 +2,27 @@
 
 Mera News on your own machine. The pod keeps your news profile (the facts you give it and the topics made from them), reads the news for you on a schedule, and picks the stories that matter to your life, each with a short reason. A pick is a headline and a link to the publisher. The pod never summarises an article.
 
-## The quickest way: Claude Desktop
+## Install
 
-For one person, the pod comes ready to run as the Mera News extension for Claude Desktop on macOS. Download `mera-news.mcpb` from the [plugins' latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest) and open it. Claude Desktop shows an install dialog. First choose where the news comes from: from Mera News, paste a key into "News key" (ask for one with the form at https://mera.news/en/api-key; it arrives by email, and never paste the key into a chat); from a [news data server](https://github.com/Mera-News/mera-news-data-server/blob/main/docs/self-host.md) you run, put its address in "News server address", and its key if you set one, with no key from Mera Labs. The dialog also asks whether to run the Mera News website (on by default). In Claude Code, add `Mera-News/mera-news-pod-plugins` as a plugin marketplace and install `mera-news`. The pod runs while the app is open, unless you turn on Keep running.
+One pasted command. On macOS and Linux:
 
-Then tell Claude about your life. Mera asks you to confirm each fact before it saves it. Ask Claude to "open Mera News" for the website: your Feed, the World's top stories, the stories you follow, and your profile and settings on You. See [connecting a client](docs/clients.md) for which apps work.
+```
+curl -fsSL https://mera.news/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```
+irm https://mera.news/install.ps1 | iex
+```
+
+The page then opens and you set up your news there. Your profile and picks live in `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows). The app files and the store for your own sources live in `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows). Day 2 is the Mera News icon, or `mera-news open`. `mera-news status` shows whether it runs, `mera-news stop` stops it, and `mera-news uninstall` removes the app and keeps your data, printing where it is.
+
+To connect an AI agent such as Claude Code, Codex, Gemini CLI or Cursor, add `mera-news mcp` as its MCP server. Claude Desktop takes the `mera-news.mcpb` from the [plugins' latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest). See [connecting a client](docs/clients.md). To run the pod from a git clone with plain Node, see [running the pod by hand](docs/self-hosting.md#running-the-pod-by-hand).
 
 ## How it works
 
-You reach the pod through plugins: the MCP server for your AI app, the Mera News website, or one you write yourself.
+You reach the pod through plugins: the MCP server for your AI app, the Mera News website, or one you write yourself. The installer sets up the first two.
 
 The pod gets its news from a Mera News data server, which reads publishers' published RSS feeds. For picks made while you are away it uses an AI service you choose on the website, or any service with an OpenAI-compatible API, including one on your own machine. Without one, your assistant writes the topics and picks the news for you through the tools. Your profile stays on the machine that runs the pod. An AI service you choose sees your profile and the articles it scores.
 
@@ -18,10 +30,9 @@ This project is in development.
 
 ## Docs
 
-- [Running your own pod](docs/self-hosting.md): the extension, or a pod you install yourself: set up, check, start, keep it running, update, back up.
+- [Running your own pod](docs/self-hosting.md): the installer, where the news comes from, keep it running, update, back up, and running the pod by hand.
 - [Connecting a client](docs/clients.md): which AI apps work, the website, the MCP plugin and its token, and setups for Claude Code, Claude Desktop and claude.ai.
 - [Writing a plugin](docs/plugins.md): build your own page, tool or app on top of the pod, starting from the starter plugin.
-- [Pairing the Mera News app](docs/sync.md): not available yet.
 - [Privacy](docs/privacy.md): where information goes.
 - [Choosing a model](docs/models.md) and [changing the prompts](docs/harness.md).
 - [Limits](docs/limits.md): why a read can find nothing, and what a data server may lack.

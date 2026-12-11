@@ -14,6 +14,10 @@
 
 If you try one of the untested apps, open an issue in [mera-news-pod-plugins](https://github.com/Mera-News/mera-news-pod-plugins/issues) with what you find.
 
+## Connect an AI agent
+
+Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `mera-news` as the command and `mcp` as its argument. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [plugins' latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
+
 ## The Mera News plugin
 
 The plugin is the pod, the MCP plugin and the website in one program that your AI app starts and stops. It needs no clone and no terminal. It writes `~/.mera-news-pod/pod.json` on its first run, pointed at Mera News (`https://api.mera.news`) or at the news server in its "News server address" setting, and connects to a pod already running for that folder instead of starting another. The pod runs while the app is open, unless you turn on Keep running (see [running your own pod](self-hosting.md#from-the-mera-news-plugin-on-macos)).
@@ -39,11 +43,10 @@ The website is how you see your news. The MCP plugin only hands data to your ass
 - **Feed:** one lane per fact, each loading and scrolling on its own. It shows the picks and the stories left out, each with its reason and level, and the totals at the top.
 - **World:** the top stories by country, each with its full coverage.
 - **Following:** the stories you follow and their timelines.
-- **You:** your facts and their topics, your digest times, the AI service, Mera News on this computer, Appearance (light, dark or system), Keep running, Your phone, and Sign out.
+- **You:** your facts and their topics, your digest times, the AI service, Mera News on this computer, Appearance (light, dark or system), Keep running, and Sign out.
 
 A headline opens the article page with the story's other reports. Read on the publisher's site from there. Every headline shows in English, marked as translated when it is, with the original under it. Open tabs stay signed in when the pod restarts; Sign out on You ends every one.
 
-**On your phone:** reach the same website through [Tailscale](https://tailscale.com) (`tailscale serve`) or another HTTPS tunnel, and pair the phone with the QR code under You > Your phone. The website itself listens on `127.0.0.1` only. A phone cannot change the AI service.
 
 **Your digest:** tell your assistant when you want your news, any number of times a day. Two or three suit most people. A digest missed while the app was closed runs once when it opens.
 

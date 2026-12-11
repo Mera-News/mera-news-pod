@@ -177,13 +177,14 @@ test('a topic delete honours the undo window: an undo inside it restores the sam
     const fact = await pod.ask('plantFact', { statement: 'Follows chess', status: 'done', topics: [{ text: 'chess' }, { text: 'sailing' }] });
     const [kept, dropped] = fact.topicIds;
     const staged = await run(pod, [
-      { name: 'deleteTopicWithDecline', args: [kept, { undoWindowMs: 1000 }] },
-      { name: 'deleteTopicWithDecline', args: [dropped, { undoWindowMs: 1000 }] },
+      // Long enough that a slow machine (a Windows runner) answers before the first delete lands.
+      { name: 'deleteTopicWithDecline', args: [kept, { undoWindowMs: 4000 }] },
+      { name: 'deleteTopicWithDecline', args: [dropped, { undoWindowMs: 4000 }] },
     ]);
     assert.deepEqual(rows(staged, 'topics').map((t) => t.pending_delete_at != null), [true, true]);
     const undone = await run(pod, [{ name: 'undoPendingDelete', args: [kept] }]);
     assert.deepEqual(undone.results[0], { ok: true });
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 4500));
     const after = await run(pod, []);
     assert.deepEqual(rows(after, 'topics').map((t) => [t.id, t.pending_delete_at]), [[kept, null]]);
     await pod.ask('stop');

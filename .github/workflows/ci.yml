@@ -8,10 +8,10 @@ on:
 
 env:
   # The data server commit whose schema the fake data server in the tests serves.
-  DATA_SERVER_REV: 7564123947c21b71653a1e2ce2b9b00dbbde8147
+  DATA_SERVER_REV: fd9116215e637771ff576a9a0f4d5366a3895645
   # The data server commit whose one-computer store the local-store job runs, and the plugins commit
   # whose mcp plugin it loads into the pod.
-  LOCAL_STORE_REV: 7564123947c21b71653a1e2ce2b9b00dbbde8147
+  LOCAL_STORE_REV: fd9116215e637771ff576a9a0f4d5366a3895645
   PLUGINS_REV: c5a335331094c2f2f2f10ba1a3627db9e9beb59b
 
 jobs:

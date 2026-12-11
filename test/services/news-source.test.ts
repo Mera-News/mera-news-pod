@@ -47,6 +47,28 @@ test('a refused key throws data_key_refused and changes no file', async () => {
   }
 });
 
+test('a key the real server refuses with HTTP 200 and UNAUTHENTICATED is refused, though introspection answers without a key', async () => {
+  const s = await setup();
+  try {
+    // The real data server's key guard runs on resolvers only: introspection answers any key, and a
+    // resolver refuses a wrong one with HTTP 200 and an UNAUTHENTICATED error.
+    const realServer = (async (_url: string, init: RequestInit) => {
+      const { query } = JSON.parse(String(init.body)) as { query: string };
+      const body = /__type|__schema/.test(query)
+        ? { data: { __type: { fields: [] } } }
+        : { data: null, errors: [{ message: 'Invalid API key', extensions: { code: 'UNAUTHENTICATED' } }] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const service = createNewsSource({ paths: s.paths, fetch: realServer, base: 'https://data.example' });
+    const before = s.read(s.paths.configFile);
+    await assert.rejects(service.set({ kind: 'mera', apiKey: 'wrong-key-0123456789' }), (e: any) => e.code === 'data_key_refused');
+    assert.equal(s.read(s.paths.configFile), before);
+    assert.ok(!fs.existsSync(s.paths.secretsFile));
+  } finally {
+    await s.close();
+  }
+});
+
 test('an accepted key is saved at 0600 with the address, the other pod.json keys kept, and is never logged', async () => {
   const s = await setup();
   try {
@@ -60,6 +82,24 @@ test('an accepted key is saved at 0600 with the address, the other pod.json keys
     }
     assert.deepEqual(await s.service.get(), { kind: 'mera', url: 'https://api.mera.news', keySaved: true });
     assert.ok(!s.out.join('').includes(KEY), 'the key is never printed');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a change saved to pod.json while the key is checked is kept', async () => {
+  const s = await setup();
+  try {
+    const slow = (async () => {
+      // The AI service is saved while the key check is in flight.
+      const config = JSON.parse(s.read(s.paths.configFile));
+      fs.writeFileSync(s.paths.configFile, JSON.stringify({ ...config, ai: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'm' } }));
+      return new Response(JSON.stringify({ data: { recentArticleCount: 0 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    await createNewsSource({ paths: s.paths, fetch: slow, base: 'https://data.example' }).set({ kind: 'mera', apiKey: KEY });
+    const config = JSON.parse(s.read(s.paths.configFile));
+    assert.deepEqual(config.ai, { baseUrl: 'http://127.0.0.1:11434/v1', model: 'm' });
+    assert.equal(config.dataServer.url, 'https://api.mera.news');
   } finally {
     await s.close();
   }

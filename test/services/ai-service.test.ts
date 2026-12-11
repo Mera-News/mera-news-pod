@@ -123,6 +123,32 @@ test('a local service with no key is saved with no key', async () => {
   }
 });
 
+test('a news source saved while the AI service is tested is kept', async () => {
+  const w = await world();
+  const f = files(w.home);
+  const local = await provider((req) => {
+    // The news source is saved while the test request is in flight.
+    const secrets = fs.existsSync(f.secretsFile) ? f.secrets() : {};
+    fs.writeFileSync(f.secretsFile, JSON.stringify({ ...secrets, dataApiKey: 'saved-meanwhile-0123456789' }), { mode: 0o600 });
+    fs.chmodSync(f.secretsFile, 0o600);
+    const pod = f.pod();
+    fs.writeFileSync(path.join(w.home, 'pod.json'), JSON.stringify({ ...pod, dataServer: { ...pod.dataServer, url: 'http://127.0.0.1:8787' } }));
+    return { status: 200, body: req.path.endsWith('/models') ? { data: [] } : { choices: [{ message: { content: 'ok' } }] } };
+  });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'aiService.set', { baseUrl: local.baseUrl, model: 'm' });
+    assert.equal(f.secrets().dataApiKey, 'saved-meanwhile-0123456789');
+    assert.equal(f.pod().dataServer.url, 'http://127.0.0.1:8787');
+    assert.equal(f.pod().ai.baseUrl, local.baseUrl);
+    await pod.ask('stop');
+  } finally {
+    await local.close();
+    await w.close();
+  }
+});
+
 test('two models: articles are rated by the relevance model, topics are made by the main one, and each was tested first', async () => {
   const w = await world({ articles: [{ _id: 'c1', title: 'Chess final goes to a tiebreak' }], topics: { chess: ['c1'] } });
   try {

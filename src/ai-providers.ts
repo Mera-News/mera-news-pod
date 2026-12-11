@@ -30,8 +30,15 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     keyUrl: 'https://console.groq.com/keys', termsUrl: 'https://groq.com/terms-of-use', pricingUrl: 'https://console.groq.com/docs/models',
   },
   // Models that run on this computer: no key, and the first request waits while the model loads.
-  { id: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', listsModels: true, local: true, setupUrl: 'https://ollama.com/download', keyUrl: null, termsUrl: null, pricingUrl: null },
-  { id: 'lmstudio', name: 'LM Studio', baseUrl: 'http://127.0.0.1:1234/v1', listsModels: true, local: true, setupUrl: 'https://lmstudio.ai/download', keyUrl: null, termsUrl: null, pricingUrl: null },
+  // One model for both lanes, so only one is held in memory; it needs about 32 GB of memory.
+  {
+    id: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', chatModel: 'qwen3.8:27b', relevanceModel: 'qwen3.8:27b', listsModels: true,
+    local: true, setupUrl: 'https://ollama.com/download', keyUrl: null, termsUrl: null, pricingUrl: null,
+  },
+  {
+    id: 'lmstudio', name: 'LM Studio', baseUrl: 'http://127.0.0.1:1234/v1', chatModel: 'qwen/qwen3.8-27b', relevanceModel: 'qwen/qwen3.8-27b', listsModels: true,
+    local: true, setupUrl: 'https://lmstudio.ai/download', keyUrl: null, termsUrl: null, pricingUrl: null,
+  },
   { id: 'other', name: 'Other', baseUrl: null, listsModels: true, keyUrl: null, termsUrl: null, pricingUrl: null },
 ];
 

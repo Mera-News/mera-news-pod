@@ -33,6 +33,12 @@ test('every known service has an https address and both suggested models or neit
   }
 });
 
+test("the local services suggest the Qwen3.8 27B model by each catalogue's own name", () => {
+  const model = (id: string) => AI_PROVIDERS.find((p) => p.id === id)?.chatModel;
+  assert.equal(model('ollama'), 'qwen3.8:27b');
+  assert.equal(model('lmstudio'), 'qwen/qwen3.8-27b');
+});
+
 test('a local origin gets token headroom for a model that thinks inside max_tokens', () => {
   assert.deepEqual(reasoningFor('http://127.0.0.1:11434', 'qwen3'), { headroomTokens: 1024 });
 });

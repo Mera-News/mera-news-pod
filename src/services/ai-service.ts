@@ -201,6 +201,8 @@ export function createAiService(deps: AiServiceDeps) {
         const key = keyFor(url, typed, config, secrets);
 
         for (const m of new Set([model, relevanceModel])) await test(url, m, key);
+        // Read again: the news source may have been saved while the test ran, and the writes below are synchronous.
+        ({ config, secrets } = readFiles());
 
         // The old key is gone before the address changes, so a failure between the two writes
         // leaves no key rather than a key at the wrong service.

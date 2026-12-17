@@ -83,12 +83,6 @@ test('chat: a fact turn shows in several views, offers a fact card that does not
     assert.deepEqual((await ok(pod, 'profile.get')).facts.map((f: any) => f.statement), ['Follows Zelborg rowing']);
     assert.equal((await call(pod, 'chat.act', { type: 'saveFacts', card: card.id, option: 0 })).error?.code, 'card_expired');
 
-    // The explainer and the about-Mera skill say chat goes to the person's own AI service.
-    await ok(pod, 'chat.send', 'Where does my chat go?');
-    await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.at(-1).role === 'assistant', 'the privacy reply');
-    const sent = JSON.stringify(w.model.bodies);
-    assert.match(sent, /the AI service they chose/);
-    assert.doesNotMatch(sent, /goes out encrypted for the AI/);
     // Owner rule: no web search and no fact check on a pod, whatever the switch says.
     const offered = new Set(w.model.bodies.flatMap((b) => [...JSON.stringify(b).matchAll(/<function>\\n<name>(\w+)<\/name>/g)].map((m) => m[1])));
     assert.ok(offered.has('saveExtractedFacts'), `the tools are read from the request: ${[...offered]}`);

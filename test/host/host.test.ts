@@ -50,8 +50,7 @@ test('the three client addresses, the transport and the fixed session', async ()
   assert.deepEqual(await host.netInfo.fetch(), { isConnected: true, isInternetReachable: true, type: 'other' });
   assert.equal(host.appState.currentState, 'active');
   assert.equal(cfg.paths.kvFile.endsWith('kv.json'), true);
-  // Chat goes to the person's own AI service, and the lines the chat engine writes itself are English, never a key.
-  assert.equal(host.chatGoesToOwnAiService, true);
+  // The lines the chat engine writes itself are English, never a key.
   for (const key of ['chat.replyLeakFallback', 'chat.replyProcessFallback', 'chat.turnNoAnswer', 'trackedStories.followCardLine']) assert.notEqual(host.i18n.t(key), key);
   assert.equal(host.i18n.t('chat.factRemovedLine', { facts: '"Follows rowing"' }), 'I removed "Follows rowing" because I couldn\'t find news topics. What would you like me to save instead?');
 });

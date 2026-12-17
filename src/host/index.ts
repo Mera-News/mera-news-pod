@@ -37,7 +37,6 @@ const OPTIONAL_MEMBERS = [
   'isRequestTimeoutError', 'netInfo', 'applyLanguage', 'canTranslateIntoLanguage', 'clearTranslationFailuresFor',
   'setLateTranslationSink', 'bumpTranslationEpoch', 'showNotifiedToast', 'showDialog', 'hapticLight', 'onDeviceModel',
   'llmTransport', 'harness', 'recordForeground', 'runKeychainAccessibilityMigration', 'hydrateHostState', 'resetHostState',
-  'chatGoesToOwnAiService',
 ];
 
 const CHAT_LINES = {
@@ -117,8 +116,6 @@ export function createNodeHost(cfg: LoadedConfig, deps: HostDeps) {
     },
     i18n,
     llmTransport: deps.llmTransport,
-    // Chat goes to the AI service the person set, so the explainer says so instead of naming Mera's confidential models.
-    chatGoesToOwnAiService: true,
     // The row is already in the inbox. Its text can name a fact, so the log gets its type only.
     showNotifiedToast: (_row: unknown, opts: { type: string }) => sentry.captureMessage(`inbox row: ${opts.type}`, { level: 'info' }),
   };

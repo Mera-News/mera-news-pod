@@ -55,7 +55,7 @@ export const unavailableServices: PodServices = {
   aiService: { set: unavailable, models: unavailable, providers: () => AI_PROVIDERS, setReasons: unavailable },
   newsSource: { get: unavailable, set: unavailable },
   stories: { forProfile: unavailable, judge: unavailable },
-  followed: { list: unavailable, get: unavailable, follow: unavailable, unfollow: unavailable, removeArticle: unavailable },
+  followed: { list: unavailable, get: unavailable, follow: unavailable, unfollow: unavailable, removeArticle: unavailable, setKeepFor: unavailable },
   commands: { run: unavailable },
   model: { chatCompletions: unavailable },
   news: { graphql: unavailable },

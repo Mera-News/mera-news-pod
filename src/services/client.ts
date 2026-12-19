@@ -30,6 +30,7 @@ const MODULES = {
   'sync/commands': () => require('mera-news-client/dist/lib/sync/commands'),
   'sync/snapshot': () => require('mera-news-client/dist/lib/sync/snapshot'),
   'sync/tables': () => require('mera-news-client/dist/lib/sync/tables'),
+  'tracking/story-keep': () => require('mera-news-client/dist/lib/tracking/story-keep'),
   'tracking/story-fold-key': () => require('mera-news-client/dist/lib/tracking/story-fold-key'),
   'tracking/track-actions': () => require('mera-news-client/dist/lib/tracking/track-actions'),
   'user-context/user-geo-language-context': () => require('mera-news-client/dist/lib/user-context/user-geo-language-context'),

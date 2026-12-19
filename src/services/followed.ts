@@ -1,7 +1,7 @@
 // The stories the person follows, read and changed the way the Mera News app does: the client's
 // tracked_stories rows and its own follow, unfollow and remove writers, so a paired phone sees the
 // same. The timeline fold (copies of one event shown once) is the app's display rule, lifted here.
-import type { FollowedArticle, FollowedStoryView, PodServices } from '../plugin-api';
+import type { FollowedArticle, FollowedStoryView, PodServices, StoryKeepFor } from '../plugin-api';
 import { client } from './client';
 import { PodError } from './ledger';
 import { MAX_TOPIC } from './profile';
@@ -35,6 +35,8 @@ interface Row {
   status: 'active' | 'ended';
   memberArticleIds: string[];
   memberSnapshots: Snapshot[];
+  keepFor: string | null;
+  checkGaps: { fromMs: number; toMs: number }[];
 }
 interface Suggestion {
   title_en: string | null;
@@ -65,7 +67,9 @@ const actions = () =>
     trackStoryWithProposal(subject: object, scope: { label: string; searchText: string }): Promise<'followed' | 'already' | 'skipped'>;
     deleteTrackedStoryById(id: string): Promise<boolean>;
     disownStoryMember(id: string, articleId: string): Promise<boolean>;
+    setStoryKeepFor(id: string, keepFor: StoryKeepFor): Promise<boolean>;
   }>('tracking/track-actions');
+const keep = () => client<{ readKeepFor(raw: string | null): StoryKeepFor; isStoryKeepFor(raw: unknown): raw is StoryKeepFor }>('tracking/story-keep');
 const localRow = (id: string) => client<{ getSuggestionByArticleId(id: string): Promise<Suggestion | null> }>('database/services/article-suggestion-reads').getSuggestionByArticleId(id);
 const database = () => client<{ default: { get(t: string): { query(): { fetch(): Promise<Row[]> }; find(id: string): Promise<{ articleUrl: string | null; imageUrl: string | null }> } } }>('database/index').default;
 
@@ -108,6 +112,8 @@ async function view(r: Row): Promise<FollowedStoryView> {
     updatedAt: iso(r.lastUpdateAt ?? r.createdAt),
     followedAt: iso(r.createdAt),
     status: r.status === 'ended' ? 'ended' : 'active',
+    keepFor: keep().readKeepFor(r.keepFor),
+    gaps: (r.checkGaps ?? []).map((g) => ({ from: iso(new Date(g.fromMs)), to: iso(new Date(g.toMs)) })),
   };
 }
 
@@ -279,6 +285,14 @@ export function createFollowed(deps: { hasAi(): boolean }): PodServices['followe
       const row = await story(id);
       if (!(await actions().deleteTrackedStoryById(row.id))) throw failed();
       return { removed: true };
+    },
+
+    async setKeepFor(id, keepFor) {
+      if (!keep().isStoryKeepFor(keepFor)) throw bad("keepFor must be '2d', '1w', '1m' or 'always'.");
+      const row = await story(id);
+      // A shorter keep deletes the older articles at once, as in the app; bookmarked ones stay.
+      if (!(await actions().setStoryKeepFor(row.id, keepFor))) throw failed();
+      return { keepFor };
     },
 
     async removeArticle(id, articleId) {

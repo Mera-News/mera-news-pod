@@ -93,7 +93,7 @@ test('followed stories: follow by text, grow with reads, fold copies, page, mark
     assert.equal((await call(pod, 'followed.get', followed.id)).error?.code, 'unknown_story');
     assert.equal((await call(pod, 'followed.unfollow', followed.id)).error?.code, 'unknown_story');
     // Its search stops: the next read asks for the other story's search only.
-    const searched = () => w.data.requests.slice(asked).filter((r: any) => r.body?.operationName === 'GetArticleIdsForPersona').flatMap((r: any) => r.body.variables.query.topics.map((t: any) => t.text));
+    const searched = () => w.data.requests.slice(asked).filter((r: any) => String(r.body?.operationName).startsWith('GetArticleIdsForPersona')).flatMap((r: any) => r.body.variables.query.topics.map((t: any) => t.text));
     await until(async () => (await pod.ask('trigger'), searched()), (t) => t.length > 0, 'a read after the unfollow');
     assert.deepEqual([...new Set(searched())], ['Nurse strikes']);
 
@@ -128,6 +128,53 @@ test('followed stories without an AI service: the follow is saved and the hint s
     // Persian keeps its zero-width non-joiner, as a topic does.
     assert.equal((await ok(pod, 'followed.follow', { text: '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u0645\u0633\u06a9\u0646' })).state, 'followed');
     assert.equal((await ok(pod, 'followed.list')).stories.length, 3);
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
+test('keep articles for: a new follow keeps 2 days, a shorter setting deletes older articles at once, gaps show', async () => {
+  const w = await world({ config: { ai: undefined } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const { id } = await ok(pod, 'followed.follow', { text: 'Rent cap' });
+    const listed = async () => (await ok(pod, 'followed.list')).stories.find((s: any) => s.id === id);
+    assert.deepEqual([(await listed()).keepFor, (await listed()).gaps], ['2d', []]);
+
+    // A follow made before the setting existed (no value) keeps everything.
+    await pod.ask('patchRow', { table: 'tracked_stories', id, raw: { keep_for: null } });
+    assert.equal((await listed()).keepFor, 'always');
+
+    const day = 24 * 3600_000;
+    const snap = (articleId: string, ageMs: number) => ({ articleId, title: `Rent cap ${articleId}`, pubDateMs: ageMs < 0 ? 0 : Date.now() - ageMs, publicationName: 'Pub' });
+    const gap = { fromMs: Date.now() - 5 * day, toMs: Date.now() - 4 * day };
+    await pod.ask('patchRow', {
+      table: 'tracked_stories',
+      id,
+      raw: {
+        member_article_ids_json: JSON.stringify(['new', 'week', 'old', 'undated']),
+        member_snapshots_json: JSON.stringify([snap('new', 3600_000), snap('week', 4 * day), snap('old', 20 * day), snap('undated', -1)]),
+        check_gaps_json: JSON.stringify([gap]),
+      },
+    });
+    assert.deepEqual((await listed()).gaps, [{ from: new Date(gap.fromMs).toISOString(), to: new Date(gap.toMs).toISOString() }]);
+    const heads = async () => (await ok(pod, 'followed.get', id)).entries.map((e: any) => e.head.id).sort();
+    assert.deepEqual(await heads(), ['new', 'old', 'undated', 'week']);
+
+    assert.equal((await call(pod, 'followed.setKeepFor', id, '3d')).error?.code, 'bad_input');
+    assert.equal((await call(pod, 'followed.setKeepFor', 'nope', '1w')).error?.code, 'unknown_story');
+    assert.deepEqual(await heads(), ['new', 'old', 'undated', 'week'], 'a refused setting deletes nothing');
+
+    assert.deepEqual(await ok(pod, 'followed.setKeepFor', id, '1w'), { keepFor: '1w' });
+    assert.deepEqual(await heads(), ['new', 'undated', 'week'], 'older than a week goes; an unknown date stays');
+    assert.equal((await listed()).gaps.length, 1, 'a gap inside the keep stays');
+    assert.deepEqual(await ok(pod, 'followed.setKeepFor', id, '2d'), { keepFor: '2d' });
+    assert.deepEqual(await heads(), ['new', 'undated']);
+    assert.deepEqual((await listed()).gaps, [], 'a gap that ended before the keep goes');
+    assert.deepEqual(await ok(pod, 'followed.setKeepFor', id, 'always'), { keepFor: 'always' });
+    assert.equal((await listed()).keepFor, 'always');
     await pod.ask('stop');
   } finally {
     await w.close();

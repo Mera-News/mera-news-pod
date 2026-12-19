@@ -5,7 +5,7 @@ import { call, killAll, ok, startServicesPod, until, world } from './helpers';
 after(killAll);
 type Pod = Parameters<typeof ok>[0];
 
-const REGISTRY = 3;
+const REGISTRY = 5;
 const SCHEMA = (require('mera-news-client/dist/lib/database/schema') as { default: { version: number } }).default.version;
 const run = (pod: Pod, commands: { name: string; args?: unknown[] }[], extra: object = {}) =>
   ok(pod, 'commands.run', { schemaVersion: SCHEMA, registry: REGISTRY, hashes: {}, commands, ...extra });

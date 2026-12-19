@@ -204,6 +204,9 @@ export interface FollowedArticle {
   publishedAt: string | null;
 }
 
+/** How long a followed story keeps its articles, counted from each article's publication. */
+export type StoryKeepFor = '2d' | '1w' | '1m' | 'always';
+
 /** A story the person follows: it grows with every read that finds more of it. */
 export interface FollowedStoryView {
   id: string;
@@ -220,6 +223,10 @@ export interface FollowedStoryView {
   updatedAt: string;
   followedAt: string;
   status: 'active' | 'ended';
+  /** How long it keeps its articles; a new follow keeps 2 days, a story followed before the setting existed keeps all. */
+  keepFor: StoryKeepFor;
+  /** ISO stretches, oldest first, the pod could not check the story: articles published then may be missing. */
+  gaps: { from: string; to: string }[];
 }
 
 export type SuggestionsState = 'ok' | 'no_facts' | 'topics_pending' | 'first_read_pending' | 'paused' | 'problem';
@@ -415,6 +422,11 @@ export interface PodServices {
     unfollow(id: string): Promise<{ removed: true }>;
     /** Takes an article, with the copies folded with it, off the story's timeline for good. */
     removeArticle(id: string, articleId: string): Promise<{ removed: true }>;
+    /**
+     * Sets how long the story keeps its articles. A shorter setting deletes the older articles at
+     * once, except bookmarked ones and those with no known date, also on a paired phone.
+     */
+    setKeepFor(id: string, keepFor: StoryKeepFor): Promise<{ keepFor: StoryKeepFor }>;
   };
   /** Contract version 2 and later. */
   commands: {

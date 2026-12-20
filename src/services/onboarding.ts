@@ -64,6 +64,7 @@ const progress = () =>
 const answers = () =>
   client<{
     saveOnboardingCountry(alpha2: string): Promise<void>;
+    saveCountryFact(alpha2?: string, previousCode?: string | null): Promise<void>;
     factChoiceFor(statement: string, facts: { id: string; statement: string; attribute: string | null }[], reading: { typed: string; skillId?: string | null }): { attribute: string | null; replacesFactId: string | null };
     pickOnboardingFollow(slot: Slot, choice: { label: string; search: string }, previous: { label: string; search: string | null } | undefined): Promise<void>;
     followedStoryId(search: string): Promise<string | null>;
@@ -303,8 +304,11 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
     async saveCountry(alpha2) {
       const code = typeof alpha2 === 'string' ? alpha2.trim().toUpperCase() : '';
       if (!/^[A-Z]{2}$/.test(code) || !progress().countryFactStatement(code)) throw bad('That is not a country code.');
+      const previous = (await counts()).country;
       try {
         await answers().saveOnboardingCountry(code);
+        // The client leaves the home fact to the host once Mera AI access begins; a pod always has it.
+        await answers().saveCountryFact(code, previous);
       } catch {
         throw writeFailed();
       }

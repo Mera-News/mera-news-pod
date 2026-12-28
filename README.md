@@ -1,10 +1,12 @@
 # mera-news-pod
 
-Mera News on your own machine. The pod keeps your news profile (the facts you give it and the topics made from them), reads the news for you on a schedule, and picks the stories that matter to your life, each with a short reason. A pick is a headline and a link to the publisher. The pod never summarises an article.
+![The Mera News website on a computer: one column of picked stories for each fact, each with a short reason and a link to the publisher](assets/pod-website.png)
 
-## Install
+*This is the website, one of the plugins that come with the pod. You can use it, use another plugin, or build your own.*
 
-One pasted command. On macOS and Linux:
+**Run Mera News on your own computer: it reads the news for you and picks the stories that matter to your life. You choose how to see them.**
+
+On macOS and Linux:
 
 ```
 curl -fsSL https://mera.news/install.sh | sh
@@ -16,43 +18,101 @@ On Windows, in PowerShell:
 irm https://mera.news/install.ps1 | iex
 ```
 
-The page then opens and you set up your news there. Your profile and picks live in `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows). The app files and the store for your own sources live in `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows). Day 2 is the Mera News icon, or `mera-news open`. The `mera-news` command is in the app folder (`~/.mera-news/mera-news`, or `%LOCALAPPDATA%\Mera News\mera-news.cmd` on Windows) and is not added to your `PATH`, so type its full path. `mera-news status` shows whether it runs, `mera-news stop` stops it, and `mera-news uninstall` removes the app and keeps your data, printing where it is.
+Linux and Windows need a 64-bit Intel or AMD processor.
 
-To connect an AI agent such as Claude Code, Codex, Gemini CLI or Cursor, add `mera-news mcp` as its MCP server. The website's Settings page, under Connect an AI agent, gives the exact line for each app. Claude Desktop takes the `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest). See [connecting a client](docs/clients.md). To run the pod from a git clone with plain Node, see [running the pod by hand](docs/self-hosting.md#running-the-pod-by-hand).
+A pod is for one person. A pick is a headline and a link to the publisher, with a short reason. The pod never summarises an article. This project is in development.
 
-## How it works
+## Choose how you see your news
 
-You reach the pod through plugins: the MCP server for your AI app, the Mera News website, or one you write yourself. The installer sets up the first two.
+The pod does the reading and the picking. Plugins are how you reach it. They are all in this repository, in [`plugins/`](plugins/README.md). The command above installs the first two, and you can use both at once.
 
-The pod gets its news from a Mera News data server, which reads publishers' published RSS feeds. For picks made while you are away it uses an AI service you choose on the website, or any service with an OpenAI-compatible API, including one on your own machine. Without one, your assistant writes the topics and picks the news for you through the tools. Your profile stays on the machine that runs the pod. An AI service you choose sees your profile and the articles it scores.
+| Plugin | What you get |
+|---|---|
+| [Website](plugins/web) | Mera News in your browser, as in the picture: a column for each of your facts, top stories by country, the stories you follow, and your profile |
+| [MCP server](plugins/mcp) | Mera News inside your AI app: ask for your news, add facts, search headlines, see the most reported stories, or get a digest at the times you choose |
+| [Starter](plugins/starter) | A small page and three JSON routes with your picks, in one file, for you to copy and change |
+| Your own | Any interface you want: another page, a bot, a widget, a screen on the wall |
 
-This project is in development.
+**To use the MCP server,** open the website's Settings page. **Connect an AI agent** gives the exact line for Claude Code, Codex, Gemini CLI or Cursor. For Claude Desktop, open `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest). [Connecting a client](docs/clients.md) says which apps Mera Labs has tested.
+
+**To build your own,** copy the starter and read [writing a plugin](docs/plugins.md). A plugin can use your profile, your picks, the news search, the stories you follow and the chat with Mera. You choose its licence. To share it, add it to `plugins/` or keep it in your own repository and [ask for a line in the list](CONTRIBUTING.md#submitting-a-plugin). Plugins run inside the pod with full access to your profile, so only run ones you trust.
+
+The pod can also send important picks to [ntfy or a webhook](docs/self-hosting.md) without any plugin.
+
+## What happens next
+
+1. The command downloads the latest release from GitHub, checks it and installs it for your user. Then the Mera News page opens in your browser.
+2. You choose where the news comes from.
+3. You add an AI service, or skip it. Without one, your AI app picks the news when you ask.
+4. With an AI service, you say what matters to you, and picks start to arrive.
+
+Open it again later with the Mera News icon. [Running your own pod](docs/self-hosting.md) covers the commands to stop, update and remove it.
+
+## Choose where the news comes from
+
+- **Mera News, with a key:** news from thousands of publishers in many languages. [Ask for a key](https://mera.news/en/api-key) and it arrives by email. It is a test key for your own use, with 2,000 requests a day, and it may be turned off without notice.
+- **Your own news server:** you choose the feeds, and need no key from Mera Labs. Pick **My own sources** on the Mera News page (not on an Intel Mac), or set up [mera-news-data-server](https://github.com/Mera-News/mera-news-data-server).
+
+Both read the RSS feeds that publishers publish. The sources come from [mera-news-rss-feeds](https://github.com/Mera-News/mera-news-rss-feeds), a public list sorted by country. If you run your own server you pick from that list or add any feed address you know. If a source is missing, you can add it to the list for everyone.
+
+The one-command setup doesn't group stories yet. Help is welcome. Several reports of one event can show up as separate headlines. If you run the full news server, you can add [mera-news-clustering](https://github.com/Mera-News/mera-news-clustering), which groups them.
+
+## Your data and where it lives
+
+| What | macOS and Linux | Windows |
+|---|---|---|
+| Your profile and picks | `~/.mera-news-pod` | `%USERPROFILE%\.mera-news-pod` |
+| The app, and the store for your own sources | `~/.mera-news` | `%LOCALAPPDATA%\Mera News` |
+
+Your profile is on the computer that runs the pod. Some information does leave it: your topics go to the news server you chose, an AI service you choose sees your profile and the articles it rates, and an AI app sees what it reads from the pod. [Privacy](docs/privacy.md) lists every case.
+
+## Where this fits
+
+- **Run it yourself, or write a plugin:** you are in the right repository. The pod and its plugins are both here.
+- **The phone app:** [mera-app](https://github.com/Mera-News/mera-app). The app cannot connect to a pod today.
+- **Change how news is picked:** [mera-news-client](https://github.com/Mera-News/mera-news-client), the logic the pod shares with the app.
 
 ## Docs
 
-- [Running your own pod](docs/self-hosting.md): the installer, where the news comes from, keep it running, update, back up, and running the pod by hand.
-- [Connecting a client](docs/clients.md): which AI apps work, the website, the MCP plugin and its token, and setups for Claude Code, Claude Desktop and claude.ai.
-- [Writing a plugin](docs/plugins.md): build your own page, tool or app on top of the pod, starting from the starter plugin.
-- [The plugins in this repository](plugins/README.md): the MCP server, the website, the starter, and how to build them.
-- [Privacy](docs/privacy.md): where information goes.
-- [Choosing a model](docs/models.md) and [changing the prompts](docs/harness.md).
-- [Limits](docs/limits.md): why a read can find nothing, and what a data server may lack.
+- [Running your own pod](docs/self-hosting.md): install, keep it running, update, back up, run it from source
+- [Connecting a client](docs/clients.md): AI apps, the website, the token
+- [Writing a plugin](docs/plugins.md), and [the plugins in this repository](plugins/README.md)
+- [Privacy](docs/privacy.md)
+- [Choosing a model](docs/models.md) and [changing the prompts](docs/harness.md)
+- [Limits](docs/limits.md): why a read can find nothing
 
-## Licence
+## Change the code
+
+You need Node.js 22.13 or newer. The tests read the news server's schema, so clone that repository too. Build the pod first, then the plugins:
+
+```
+git clone https://github.com/Mera-News/mera-news-data-server.git
+git clone https://github.com/Mera-News/mera-news-pod.git
+export MERA_DATA_SERVER_SCHEMA="$PWD/mera-news-data-server/apps/mera-server-news-api/src/schema.gql"
+cd mera-news-pod
+npm install
+npm test
+cd plugins
+npm ci
+npm run build
+npm run typecheck
+npm test
+```
+
+After a change to the pod, run `npm run build` at the root again: the plugins use the built pod.
+
+**A first change:** the starter's page lists each pick as a headline and a publication. Each pick also has a `reason`. Show it under the headline, in [`plugins/starter/src/index.ts`](plugins/starter/src/index.ts).
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Questions go to [GitHub Discussions](https://github.com/orgs/Mera-News/discussions). Report a security problem by email to contact@mera.news, not in a public issue.
+
+Follow Mera News on [LinkedIn](https://www.linkedin.com/company/mera-labs-b-v/), [Instagram](https://www.instagram.com/mera_news_nl), [X](https://x.com/meranewsnl), [YouTube](https://www.youtube.com/@MeraLabsBV) and [Reddit](https://www.reddit.com/r/MeraNews/). It is made by [Abhijeet Chakraborty](https://www.linkedin.com/in/abhijeet1403/) in Amsterdam.
+
+## Licence and name
 
 Copyright Mera Labs B.V.
 
-This code is open source under the GNU Affero General Public License v3.0 (AGPL-3.0-only). See `LICENSE`.
+This code is open source under the GNU Affero General Public License v3.0 (AGPL-3.0-only). See [LICENSE](LICENSE). You may run it, change it, share it and sell it. If you pass it on, or let people use a changed version over a network, you must offer them the source code under the same licence. This summary is not the licence.
 
-In short: you may run it, change it, share it and sell it. If you pass it on, changed or not, you
-must offer the people who get it the source code under the same licence. If you change it and let
-people use your version over a network, you must offer them its source code too. Running an unchanged
-copy as a service does not require that. This summary is not the licence. The `LICENSE` file is.
-
-`LICENSE-EXCEPTIONS.md` adds permissions for closed platform components and Mera News Pod plugins.
-
-`plugins/starter` is under MIT-0, so plugins that start from it can use any licence.
-
-The licence does not cover the Mera News and Mera Protocol names and logos. See `TRADEMARK.md`.
-To use the code without sharing your own, see `COMMERCIAL.md`.
-To contribute, see `CONTRIBUTING.md`.
+[LICENSE-EXCEPTIONS.md](LICENSE-EXCEPTIONS.md) adds permissions for closed platform components and Mera News Pod plugins. The starter plugin is under MIT-0, so a plugin that starts from it can use any licence. To use the code without sharing your own, see [COMMERCIAL.md](COMMERCIAL.md). The licence does not cover names or logos; "Mera News" is filed as an EU trademark and is not registered. See [TRADEMARK.md](TRADEMARK.md).

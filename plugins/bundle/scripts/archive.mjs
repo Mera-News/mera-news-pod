@@ -200,6 +200,8 @@ function freePort() {
 /** Serves files under root by URL path: release assets and the GitHub API answers the updater reads. */
 async function fileServer(root) {
   const server = http.createServer((req, res) => {
+    // GitHub answers a renamed repository's old addresses this way.
+    if (req.url.startsWith('/renamed/')) return res.writeHead(301, { location: req.url.slice('/renamed'.length) }).end();
     const file = path.join(root, ...decodeURIComponent(new URL(req.url, 'http://x').pathname).split('/').filter((p) => p && p !== '..'));
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
     res.writeHead(200, { 'content-length': fs.statSync(file).size });
@@ -221,7 +223,7 @@ async function smoke() {
   const releases = path.join(root, 'releases');
   const files = await fileServer(releases);
   // The updater asks this origin, never GitHub; no browser opens (a missing opener prints the link).
-  env.MERA_NEWS_RELEASES_URL = `${files.origin}/api`;
+  env.MERA_NEWS_RELEASES_URL = `${files.origin}/renamed/api`;
   env.MERA_NEWS_OPEN_CMD = path.join(root, 'no-browser');
 
   // A fake data server, the same one the launcher tests use as a store, and a pod.json naming it.
@@ -243,11 +245,11 @@ async function smoke() {
     else fs.copyFileSync(archive, path.join(to, name));
     fs.writeFileSync(path.join(to, 'SHA256SUMS'), `${sha256(path.join(to, name))}  ${name}\n`);
     const api = path.join(releases, 'api', 'repos', 'Mera-News', 'mera-news-pod-plugins', 'releases');
-    const release = JSON.stringify({ tag_name: `v${v}`, assets: [name, 'SHA256SUMS'].map((n) => ({ name: n, browser_download_url: `${files.origin}/dl/${v}/${n}` })) });
+    const release = JSON.stringify({ tag_name: `v${v}`, assets: [name, 'SHA256SUMS'].map((n) => ({ name: n, browser_download_url: `${files.origin}/renamed/dl/${v}/${n}` })) });
     fs.mkdirSync(path.join(api, 'tags'), { recursive: true });
     fs.writeFileSync(path.join(api, 'tags', `v${v}`), release);
     fs.writeFileSync(path.join(api, 'latest'), release);
-    return `${files.origin}/dl/${v}`;
+    return `${files.origin}/renamed/dl/${v}`;
   };
 
   const current = () => path.join(app, 'current');

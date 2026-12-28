@@ -149,6 +149,9 @@ test('a reply with picks is ok even while more news is still being rated', async
   try {
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
+    // A read would clear the unscored row planted below, one already running included.
+    await pod.ask('holdReads', true);
+    await until(() => pod.ask('readsRunning'), (r) => r === false, 'no read running');
     await pod.ask('plantFact', { statement: 'Follows sailing', status: 'done', topics: [{ text: 'sailing races' }] });
     await pod.ask('plant', [{ id: 'rated', relevance: 0.9, publishedHoursAgo: 2 }, { id: 'waiting', status: 'unscored', relevance: 0, publishedHoursAgo: 1 }]);
     const reply = await get(pod);

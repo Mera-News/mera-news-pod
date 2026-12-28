@@ -114,7 +114,7 @@ const serverDir = path.join(pluginDir, 'server');
 fs.mkdirSync(serverDir, { recursive: true });
 copyAll(serverDir);
 // The marketplaces install this folder alone, so the licence texts travel in it.
-for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) fs.copyFileSync(path.join(repo, f), path.join(pluginDir, f));
+for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) for (const dir of [pluginDir, path.join(repo, 'plugins/mera-news-remote')]) fs.copyFileSync(path.join(repo, f), path.join(dir, f));
 
 // The extension: manifest.json at the root, the two files under server/, the icon.
 const stage = path.join(dist, 'mcpb');

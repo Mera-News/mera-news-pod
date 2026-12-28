@@ -1,0 +1,20 @@
+{
+  "name": "mera-news-remote",
+  "displayName": "Mera News",
+  "version": "0.1.0",
+  "description": "Headlines from thousands of publishers in many languages, with links to the publishers' own sites. Ask for top stories, the latest news or a search, or have Claude build your own news page. Needs a Mera News key: https://mera.news/en/api-key.",
+  "author": {
+    "name": "Mera Labs B.V.",
+    "email": "support@mera.news",
+    "url": "https://mera.news"
+  },
+  "homepage": "https://mera.news/self-host",
+  "repository": "https://github.com/Mera-News/mera-news-pod",
+  "license": "AGPL-3.0-only",
+  "keywords": ["news", "headlines", "current events", "mera news"],
+  "icon": "assets/icon.png",
+  "documentationUrl": "https://github.com/Mera-News/mera-news-pod/blob/main/plugins/mera-news-remote/README.md",
+  "supportUrl": "https://github.com/Mera-News/mera-news-pod/issues",
+  "privacyPolicyUrl": "https://mera.news/privacy",
+  "termsOfServiceUrl": "https://mera.news/terms"
+}

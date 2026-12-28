@@ -145,6 +145,29 @@ app's extension install for now; after one, the next time your AI app starts it 
 once, so it runs the new version. Details:
 [keep it running](https://github.com/Mera-News/mera-news-pod/blob/main/docs/self-hosting.md#from-the-mera-news-plugin-on-macos).
 
+## Example prompts
+
+- "Set up my Mera News profile."
+- "What's my news today, and why did you pick each story?"
+- "What are the top stories in the Netherlands, and how do other publishers report the first one?"
+
+## Privacy Policy
+
+The policy is at https://mera.news/privacy. For this plugin:
+
+- **On this computer:** your facts, topics and picks, in `~/.mera-news-pod`. Mera Labs keeps no copy of them.
+- **To the news server:** your topics and searches, the name of a place you add, and your news key. With Mera News that server is Mera Labs'; with your own, they stay with you. The text of a fact is never sent.
+- **To the company behind your AI app:** whatever your assistant reads from the pod.
+- **To your AI service, if you add one:** your profile and the stories it rates.
+
+Details: [docs/privacy.md](https://github.com/Mera-News/mera-news-pod/blob/main/docs/privacy.md).
+
+## Support
+
+Write to support@mera.news or open an [issue](https://github.com/Mera-News/mera-news-pod/issues).
+
+## Source and licence
+
 Open source under the GNU Affero General Public License v3.0 (AGPL-3.0-only), see `LICENSE` and
 `LICENSE-EXCEPTIONS.md` in this folder. The `server/` files are built by `plugins/bundle`; do not
 edit them by hand. The source code for these built files is at

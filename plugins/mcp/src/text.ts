@@ -118,6 +118,24 @@ export const instructions = [
   siteLine,
 ].join(' ');
 
+/** The names people see in an app's list of tools. */
+export const titles = {
+  get_profile: 'Show your news profile',
+  add_facts: 'Add facts to your profile',
+  remove_facts: 'Remove facts from your profile',
+  edit_topics: 'Edit your topics',
+  get_suggestions: 'Get your picks',
+  top_stories: 'Top stories',
+  news_for_profile: 'News for your profile',
+  rate_stories: 'Save picks',
+  search_news: 'Search the news',
+  latest_news: 'Latest news',
+  get_status: 'Check Mera News',
+  set_reading: 'Change when news is read',
+  digest_done: 'Mark the digest as shown',
+  open_news_site: 'Open the Mera News website',
+} as const;
+
 export const descriptions = {
   get_profile: `Mera News: the facts saved about the person, each with the news topics made from it, and setup: whether setting up the profile is finished, which facts are still finding topics, which wait for the person to review their topics, and which have none. Pass waitSeconds (up to 45) to wait until no fact is still finding topics. ${reviewLine}`,
   add_facts: `Save short facts about the person, one idea each, such as "Lives in Utrecht" or "Works as a nurse". ${setupLine} Each item is the statement, or { statement, topics } with 4 to 8 short news topics you wrote for it; pass topics when get_status lists no_ai_service, because that pod makes none itself. Topics given for a fact already saved are added to it. A fact that contradicts one already saved is not added; the reply says which fact to remove first.`,

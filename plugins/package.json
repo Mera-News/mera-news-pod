@@ -10,6 +10,7 @@
   },
   "workspaces": [
     "mcp",
+    "hosted",
     "starter",
     "web",
     "bundle"

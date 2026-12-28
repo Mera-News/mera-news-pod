@@ -1,0 +1,16 @@
+{
+  "name": "mera-news-hosted-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The hosted Mera News MCP server: read-only news tools over Streamable HTTP, signed in with a Mera News key.",
+  "license": "AGPL-3.0-only",
+  "author": "Mera Labs B.V.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild src/main.ts --bundle --platform=node --target=node22 --outfile=dist/main.cjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.2.0"
+  }
+}

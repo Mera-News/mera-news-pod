@@ -404,11 +404,10 @@ describe('the bundle, run as an AI app runs it', () => {
 
   it('the plugin folder carries this build', () => {
     // The marketplaces install from git, so the built files are committed; CI rebuilds and compares.
-    for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) {
-      // Both as committed: a Windows checkout changes the line endings on disk.
-      const [copy, own] = [`plugins/mera-news/${f}`, f].map((p) => execFileSync('git', ['show', `HEAD:${p}`], { cwd: repo }));
-      assert.ok(copy.equals(own), `plugins/mera-news/${f} is stale: run npm run build and commit it`);
-    }
+    // Both as committed: a Windows checkout changes the line endings on disk.
+    const shown = (p: string) => execFileSync('git', ['show', `HEAD:${p}`], { cwd: repo });
+    for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md'])
+      for (const dir of ['plugins/mera-news', 'plugins/mera-news-remote']) assert.ok(shown(`${dir}/${f}`).equals(shown(f)), `${dir}/${f} is stale: run npm run build and commit it`);
     const fresh = [...['server.cjs', 'mcp-plugin.cjs', 'web-plugin.cjs', 'THIRD-PARTY-NOTICES.txt'], ...files(path.join(dist, 'web')).map((f) => path.relative(dist, f).split(path.sep).join('/'))].sort(); // git names use /, Windows paths use \
     const committed = execFileSync('git', ['ls-tree', '-r', '--name-only', 'HEAD', 'plugins/mera-news/server/'], { cwd: repo, encoding: 'utf8' })
       .trim()

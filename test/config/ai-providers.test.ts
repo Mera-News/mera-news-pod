@@ -8,7 +8,9 @@ test('each known model gets the reasoning switch it accepts, an unknown one gets
   assert.deepEqual(reasoningFor(A, 'claude-haiku-5-5'), { off: { thinking: { type: 'disabled' } } });
   assert.deepEqual(reasoningFor(A, 'claude-sonnet-5-5'), { off: { thinking: { type: 'between_tools' } } });
   assert.deepEqual(reasoningFor(A, 'claude-opus-5-5'), { headroomTokens: 2048 });
-  assert.equal(reasoningFor('https://api.openai.com', 'gpt-6-luna'), undefined);
+  assert.deepEqual(reasoningFor('https://api.openai.com', 'gpt-6-luna'), { off: { reasoning_effort: 'none' } });
+  assert.equal(reasoningFor('https://api.openai.com', 'gpt-6.2-astra'), undefined, 'this one refuses that switch');
+  assert.deepEqual(endpointQuirks('https://api.openai.com'), ['no-sampling']);
   assert.deepEqual(endpointQuirks(A), ['no-sampling']);
   assert.deepEqual(endpointQuirks('http://127.0.0.1:11434'), []);
   assert.equal(modelsPath(A), '/models?limit=1000');

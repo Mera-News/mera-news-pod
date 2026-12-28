@@ -50,6 +50,7 @@ export interface Reasoning {
 }
 
 const ANTHROPIC = 'https://api.anthropic.com';
+const OPENAI = 'https://api.openai.com';
 const OPENROUTER = 'https://openrouter.ai';
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 
@@ -58,9 +59,9 @@ export function modelsPath(origin: string): string {
   return origin === ANTHROPIC ? '/models?limit=1000' : '/models';
 }
 
-/** Request changes an endpoint needs whatever the model: this one refuses temperature and top_p with a 400. */
+/** Request changes an endpoint needs whatever the model: these refuse temperature and top_p with a 400, OpenAI's for models that reason. */
 export function endpointQuirks(origin: string): string[] {
-  return origin === ANTHROPIC ? ['no-sampling'] : [];
+  return origin === ANTHROPIC || origin === OPENAI ? ['no-sampling'] : [];
 }
 
 /**
@@ -73,6 +74,8 @@ export function reasoningFor(origin: string, model: string): Reasoning | undefin
   if (LOOPBACK_ORIGIN.test(origin)) return { headroomTokens: 1024 };
   // Haiku reasons by default here too, and OpenRouter has its own switch. Sonnet and Opus refuse the switch with a 400.
   if (origin === OPENROUTER && /^anthropic\/claude-haiku-/.test(model)) return { off: { reasoning: { enabled: false } } };
+  // Luna reasons by default and takes this switch. The Astra models refuse it.
+  if (origin === OPENAI && /^gpt-6-luna/.test(model)) return { off: { reasoning_effort: 'none' } };
   if (origin !== ANTHROPIC) return undefined;
   if (/^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
   if (/^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };

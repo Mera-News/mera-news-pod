@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { removeIcon, setup } from '../src/launcher/setup';
+
+const run = promisify(execFile);
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-setup-')));
+const posix = process.platform !== 'win32';
+// 1x1 PNG; sips scales it to every icon size.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+function homes() {
+  const root = tmp();
+  const home = path.join(root, 'home');
+  const app = path.join(root, 'app with space');
+  const versionDir = path.join(app, 'versions', '1.2.3');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(versionDir, { recursive: true });
+  fs.writeFileSync(path.join(versionDir, 'icon.png'), PNG);
+  // The Start Menu lives under APPDATA, so a Windows run points it into the temp folder.
+  if (!posix) process.env.APPDATA = path.join(root, 'roaming');
+  return { home, app, versionDir };
+}
+
+test('setup writes the launcher, the current link, launcher.json and the icon; removeIcon takes the icon away', async () => {
+  const { home, app, versionDir } = homes();
+  await setup({ appHome: app, versionDir, platform: process.platform, home, icon: true });
+
+  if (posix) {
+    const launcher = path.join(app, 'mera-news');
+    assert.equal(fs.statSync(launcher).mode & 0o777, 0o755);
+    assert.match(fs.readFileSync(launcher, 'utf8'), /^#!\/bin\/sh\n/);
+    assert.equal(fs.readlinkSync(path.join(app, 'current')), versionDir);
+  } else {
+    assert.ok(fs.existsSync(path.join(app, 'mera-news.cmd')));
+    assert.match(fs.readFileSync(path.join(app, 'mera-news.vbs'), 'utf8'), /shortcut: VBScript launcher/);
+    assert.equal(fs.realpathSync(path.join(app, 'current')), fs.realpathSync(versionDir));
+  }
+  const { storePort } = JSON.parse(fs.readFileSync(path.join(app, 'launcher.json'), 'utf8'));
+  assert.ok(Number.isInteger(storePort) && storePort > 0);
+  assert.deepEqual(fs.readdirSync(app).filter((f) => f.includes('.tmp-')), []);
+
+  let icon: string;
+  if (process.platform === 'darwin') {
+    icon = path.join(home, 'Applications', 'Mera News.app');
+    const plist = fs.readFileSync(path.join(icon, 'Contents', 'Info.plist'), 'utf8');
+    for (const s of ['<string>news.mera.app</string>', '<key>LSUIElement</key><true/>', '<key>CFBundleExecutable</key><string>Mera News</string>']) assert.ok(plist.includes(s), s);
+    const exe = path.join(icon, 'Contents', 'MacOS', 'Mera News');
+    assert.equal(fs.statSync(exe).mode & 0o777, 0o755);
+    assert.equal(fs.readFileSync(exe, 'utf8'), `#!/bin/sh\nexec '${app}/mera-news' "\${@:-open}"\n`);
+    assert.ok(fs.statSync(path.join(icon, 'Contents', 'Resources', 'icon.icns')).size > 0);
+  } else if (process.platform === 'linux') {
+    icon = path.join(home, '.local', 'share', 'applications', 'mera-news.desktop');
+    const desktop = fs.readFileSync(icon, 'utf8');
+    assert.ok(desktop.includes(`Exec="${app}/mera-news" open\n`));
+    assert.ok(desktop.includes(`Icon=${app}/current/icon.png\n`));
+  } else {
+    icon = path.join(process.env.APPDATA!, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Mera News.lnk');
+  }
+  assert.ok(fs.existsSync(icon));
+  removeIcon({ appHome: app, platform: process.platform, home });
+  assert.equal(fs.existsSync(icon), false);
+});
+
+test('a second setup keeps the store port and moves current to the new version', async () => {
+  const { home, app, versionDir } = homes();
+  await setup({ appHome: app, versionDir, platform: process.platform, home, icon: false });
+  const before = fs.readFileSync(path.join(app, 'launcher.json'), 'utf8');
+  const next = path.join(app, 'versions', '1.2.4');
+  fs.mkdirSync(next);
+  await setup({ appHome: app, versionDir: next, platform: process.platform, home, icon: false });
+  assert.equal(fs.readFileSync(path.join(app, 'launcher.json'), 'utf8'), before);
+  assert.equal(fs.realpathSync(path.join(app, 'current')), fs.realpathSync(next));
+  assert.equal(fs.existsSync(path.join(home, 'Applications')) || fs.existsSync(path.join(home, '.local')), false);
+});
+
+test('setup stops a running Mera News and waits for it to exit', async () => {
+  const { home, app, versionDir } = homes();
+  const child = spawn(
+    process.execPath,
+    [
+      '-e',
+      `const s = require('node:http').createServer((req, res) => {
+        if (req.method !== 'POST' || req.url !== '/stop' || req.headers.authorization !== 'Bearer tok') { res.statusCode = 401; return res.end(); }
+        res.setHeader('content-type', 'application/json');
+        res.end('{"stopping":true}');
+        setTimeout(() => process.exit(0), 300);
+      });
+      s.listen(0, '127.0.0.1', () => console.log(s.address().port));`,
+    ],
+    { stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const port = await new Promise<number>((resolve) => child.stdout!.once('data', (d) => resolve(Number(String(d).trim()))));
+  fs.mkdirSync(app, { recursive: true });
+  fs.writeFileSync(path.join(app, 'run.json'), JSON.stringify({ pid: child.pid, version: '1.2.2', controlPort: port, token: 'tok', storePid: null }));
+  const exited = new Promise<number | null>((r) => child.once('exit', r));
+  await setup({ appHome: app, versionDir, platform: process.platform, home, icon: false });
+  assert.equal(await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running'), 50))]), 0);
+});
+
+test('the launcher runs again on exit 75 and puts the previous version back when a trial fails', { skip: !posix }, async () => {
+  const { home, app } = homes();
+  const stub = (v: string, body: string) => {
+    const bin = path.join(app, 'versions', v, 'node', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\necho "${v} $2" >> "$LOG"\n${body}\n`, { mode: 0o755 });
+  };
+  // Version 1 asks to run again once, then ends well; version 2 always fails.
+  stub('1', 'n=$(cat "$COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$COUNT"; [ "$n" -eq 0 ] && exit 75; exit 0');
+  stub('2', 'exit 3');
+  await setup({ appHome: app, versionDir: path.join(app, 'versions', '2'), platform: process.platform, home, icon: false });
+  fs.writeFileSync(path.join(app, 'previous'), '1\n');
+  fs.writeFileSync(path.join(app, 'pending-update'), '2\n');
+  const log = path.join(app, 'log');
+  const env = { ...process.env, LOG: log, COUNT: path.join(app, 'count') };
+
+  await run(path.join(app, 'mera-news'), ['run'], { env });
+  assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['2 run', '1 run', '1 run']);
+  assert.equal(fs.readlinkSync(path.join(app, 'current')), path.join(app, 'versions', '1'));
+  assert.equal(fs.existsSync(path.join(app, 'pending-update')), false);
+
+  // With no update on trial a failure is the launcher's exit code.
+  fs.rmSync(log);
+  await setup({ appHome: app, versionDir: path.join(app, 'versions', '2'), platform: process.platform, home, icon: false });
+  await assert.rejects(run(path.join(app, 'mera-news'), ['status'], { env }), (e: { code: number }) => e.code === 3);
+  assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['2 status']);
+});

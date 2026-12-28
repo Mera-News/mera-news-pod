@@ -1,0 +1,279 @@
+// The `mera-news` commands a person (or an AI app) runs: open, status, stop, mcp, update, uninstall
+// and setup. They talk to the supervisor through its control server and start it when it is not
+// running. Standard output carries only what a command answers (the MCP messages, for mcp).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type * as Embed from 'mera-news-pod/embed';
+import { runBridge } from '../../../mcp/src/bin/bridge';
+import { appPaths, controlRequest, installed, readLauncherState, readRun } from '../../../web/src/app-home';
+import { createKeepRunning, systemDeps } from '../../../web/src/keep-running';
+import { siteLink } from '../../../web/src/link';
+import { isMcp } from '../config';
+import { removeIcon, setup } from './setup';
+
+const START_WAIT_MS = 60_000;
+const STOP_WAIT_MS = 60_000;
+export const MAX_LOG_BYTES = 5 * 1024 * 1024;
+
+export type SourceKind = 'mera' | 'own' | 'other';
+
+export interface LauncherStatus {
+  running: boolean;
+  version: string | null;
+  source: SourceKind | null;
+  pod: string | null;
+  store: string | null;
+  update: ReturnType<typeof readLauncherState>['update'];
+  ownSources: boolean;
+}
+
+/** Writes and waits: a pipe on macOS is asynchronous, and the command exits right after. */
+const out = (text: string) => new Promise<void>((r) => process.stdout.write(text, () => r()));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export const podHomeDir = (env: NodeJS.ProcessEnv = process.env) => env.MERA_POD_HOME || path.join(os.homedir(), '.mera-news-pod');
+
+export function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Opens a log for appending, emptied first once it is over 5 MB. */
+export function openLog(file: string): number {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    if (fs.statSync(file).size > MAX_LOG_BYTES) fs.truncateSync(file, 0);
+  } catch {
+    // No log yet.
+  }
+  return fs.openSync(file, 'a');
+}
+
+function readPodJson(home: string): { dataServer?: { url?: unknown }; plugins?: { package: string; config?: { port?: number } }[] } | null {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(home, 'pod.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** pod.json dataServer.url, the one truth about where news comes from. */
+export function dataServerUrl(home: string): string | null {
+  const url = readPodJson(home)?.dataServer?.url;
+  return typeof url === 'string' ? url.replace(/\/+$/, '') : null;
+}
+
+export function sourceKind(url: string | null): SourceKind | null {
+  if (!url) return null;
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)) return 'own';
+  try {
+    if (new URL(url).origin === 'https://api.mera.news') return 'mera';
+  } catch {
+    // Not a web address: someone else's.
+  }
+  return 'other';
+}
+
+async function launcherStatus(app: string): Promise<LauncherStatus | null> {
+  try {
+    return (await controlRequest(app, 'GET', '/status')) as LauncherStatus;
+  } catch {
+    return null;
+  }
+}
+
+function spawnLauncher(app: string): void {
+  const p = appPaths(app);
+  const log = openLog(path.join(p.logs, 'launcher.log'));
+  const env = { ...process.env };
+  delete env.NODE_OPTIONS;
+  const win = process.platform === 'win32';
+  // Node will not start a .cmd without a shell; /s keeps the quoted path as it is.
+  const [command, args] = win ? [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `""${p.launcher}" run"`]] : [p.launcher, ['run']];
+  spawn(command, args, { detached: true, stdio: ['ignore', log, log], windowsHide: true, windowsVerbatimArguments: win, env }).unref();
+  fs.closeSync(log);
+}
+
+class Blocked extends Error {}
+const blocked = (app: string) =>
+  new Blocked(`Mera News is installed, and it is already open in another app, such as an AI app's Mera News extension. Quit that app and Mera News starts here by itself. Then open it with: ${appPaths(app).launcher} open`);
+
+/** Starts Mera News when it is not running, and waits until the pod is ready. */
+export async function ensureRunning(app: string): Promise<void> {
+  if (!(await launcherStatus(app))) {
+    if (!installed(app)) throw new Error(`Mera News is not installed in ${app}.`);
+    spawnLauncher(app);
+  }
+  const until = Date.now() + START_WAIT_MS;
+  while (Date.now() < until) {
+    const pod = (await launcherStatus(app))?.pod;
+    if (pod === 'ready') return;
+    if (pod === 'blocked') throw blocked(app);
+    await sleep(500);
+  }
+  throw new Error(`Mera News did not start in a minute. Look at ${path.join(appPaths(app).logs, 'launcher.log')} and pod.log beside it.`);
+}
+
+/** Opens the website signed in. MERA_NEWS_OPEN_CMD replaces the browser opener (tests). */
+export async function open(app: string): Promise<void> {
+  await ensureRunning(app);
+  const url = siteLink(path.join(podHomeDir(), 'data', 'plugins', 'web'));
+  const given = process.env.MERA_NEWS_OPEN_CMD;
+  const [command, args] = given
+    ? [given, [url]]
+    : process.platform === 'darwin'
+      ? ['open', [url]]
+      : process.platform === 'win32'
+        ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+        : ['xdg-open', [url]];
+  const opened = await new Promise<boolean>((resolve) => {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
+    child.once('error', () => resolve(false));
+    child.once('spawn', () => (child.unref(), resolve(true)));
+  });
+  // The link signs in once and expires in ten minutes, so it is printed only when no browser could take it.
+  await out(opened ? 'Mera News is open in your browser.\n' : `Open this link in your browser: ${url}\n`);
+}
+
+export async function status(app: string, json: boolean): Promise<void> {
+  const s: LauncherStatus = (await launcherStatus(app)) ?? {
+    running: false,
+    version: null,
+    source: sourceKind(dataServerUrl(podHomeDir())),
+    pod: null,
+    store: null,
+    update: readLauncherState(app).update,
+    ownSources: readLauncherState(app).ownSources,
+  };
+  if (json) return out(`${JSON.stringify(s)}\n`);
+  const lines = [s.running ? `Mera News ${s.version} is ${s.pod === 'ready' ? 'running' : 'starting'}.` : 'Mera News is not running. Start it with: mera-news open'];
+  if (s.source === 'mera') lines.push('News comes from Mera News.');
+  else if (s.source === 'own') {
+    lines.push('News comes from your own sources.');
+    if (s.store === 'failed') lines.push(`Your own sources are not running. Look at ${path.join(appPaths(app).logs, 'store.log')}.`);
+  } else if (s.source === 'other') lines.push(`News comes from ${dataServerUrl(podHomeDir())}.`);
+  if (s.update?.latest) lines.push(`Mera News ${s.update.latest} is ready to install. Run: mera-news update`);
+  return out(`${lines.join('\n')}\n`);
+}
+
+/** Asks the supervisor to stop and waits for it to exit. Returns false when it was not running. */
+async function stopRunning(app: string): Promise<boolean> {
+  const run = readRun(app);
+  if (!run) return false;
+  try {
+    await controlRequest(app, 'POST', '/stop');
+  } catch {
+    // A run.json whose pid now names another process: nothing of ours to stop.
+    return false;
+  }
+  const until = Date.now() + STOP_WAIT_MS;
+  while (alive(run.pid)) {
+    if (Date.now() > until) throw new Error('Mera News did not stop in a minute.');
+    await sleep(100);
+  }
+  return true;
+}
+
+export async function stop(app: string): Promise<void> {
+  await out((await stopRunning(app)) ? 'Mera News stopped.\n' : 'Mera News is not running.\n');
+}
+
+/** The stdio MCP server an AI app starts: a bridge to the running pod's mcp plugin. */
+export async function mcp(app: string): Promise<void> {
+  // The real fetch, in case anything in this process replaces it later.
+  const direct = globalThis.fetch;
+  await ensureRunning(app);
+  const home = podHomeDir();
+  const port = readPodJson(home)?.plugins?.find(isMcp)?.config?.port;
+  if (!Number.isInteger(port)) throw new Error(`${path.join(home, 'pod.json')} names no port for the assistant tools.`);
+  await runBridge({ url: `http://127.0.0.1:${port}/mcp`, home, fetchImpl: direct });
+}
+
+export async function update(app: string): Promise<void> {
+  if (!readRun(app)) return out('Mera News is not running. Start it with mera-news open, then try again.\n');
+  const r = (await controlRequest(app, 'POST', '/update')) as { updating: boolean; version?: string };
+  await out(r.updating ? `Mera News is updating to ${r.version}. It starts again by itself.\n` : 'Mera News is up to date.\n');
+}
+
+/** Holds the pod home's lock for a moment: false when another app runs a pod on it. */
+function podHomeFree(home: string): boolean {
+  const file = path.join(home, 'data', 'pod.lock.db');
+  if (!fs.existsSync(file)) return true;
+  const pod = require('mera-news-pod/embed') as typeof Embed;
+  try {
+    pod.acquireLock(file).release();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes the install once nothing runs: the login entry, the icon, the versions and the launcher's
+ * files. The pod home (profile and settings) and the store home (own sources) stay unless deleteData.
+ * The supervisor calls this too, after it stopped its children and let go of its lock.
+ */
+export async function removeInstall(app: string, deleteData: boolean): Promise<void> {
+  const home = podHomeDir();
+  const p = appPaths(app);
+  if (deleteData && !podHomeFree(home)) throw new Error(`Another app is using ${home}. Quit it, then run the uninstall again.`);
+  try {
+    await createKeepRunning(systemDeps(home, path.join(__dirname, 'server.cjs'))).turnOff();
+  } catch {
+    // The login entry runs a launcher that is about to be gone, so it starts nothing.
+  }
+  removeIcon({ appHome: app, platform: process.platform, home: os.homedir() });
+  for (const f of [p.current, p.previous, p.pendingUpdate, p.launcher, p.hidden, p.runFile, p.updateFile, p.launcherFile]) fs.rmSync(f, { force: true });
+  // Windows will not delete the folder of a running node.exe: a detached shell removes it once this process is gone.
+  const running = path.relative(fs.realpathSync(p.versions), fs.realpathSync(process.execPath)).split(path.sep)[0];
+  const inUse = process.platform === 'win32' && running && !running.startsWith('..') && fs.existsSync(p.versions) ? path.join(p.versions, running) : null;
+  if (inUse) {
+    for (const v of fs.readdirSync(p.versions)) if (path.join(p.versions, v) !== inUse) fs.rmSync(path.join(p.versions, v), { recursive: true, force: true });
+  } else fs.rmSync(p.versions, { recursive: true, force: true });
+  if (deleteData) {
+    for (const d of [home, p.storeHome, p.logs, p.lock]) fs.rmSync(d, { recursive: true, force: true });
+    try {
+      if (!inUse) fs.rmdirSync(app);
+    } catch {
+      // Something of the person's own is in there: leave it.
+    }
+  }
+  if (inUse) {
+    const target = deleteData ? app : inUse;
+    spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"ping -n 3 127.0.0.1 >nul & rmdir /s /q "${target}""`], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+    }).unref();
+  }
+  await out(
+    deleteData
+      ? 'Mera News is removed, with its profile, settings and sources.\n'
+      : `Mera News is removed. Your profile and settings are kept in ${home}, and your own sources in ${p.storeHome}. Delete those folders to remove them too.\n`,
+  );
+}
+
+export async function uninstall(app: string, deleteData: boolean): Promise<void> {
+  await stopRunning(app);
+  await removeInstall(app, deleteData);
+}
+
+/** The installer's last step: this version, already unpacked under versions/, becomes the current one. */
+export async function runSetup(app: string, args: string[]): Promise<void> {
+  await setup({ appHome: app, versionDir: path.dirname(__dirname), platform: process.platform, home: os.homedir(), icon: !args.includes('--no-icon') });
+  if (!args.includes('--no-open')) {
+    try {
+      await open(app);
+    } catch (e) {
+      if (!(e instanceof Blocked)) throw e;
+      await out(`${e.message}\n`); // installed fine; only the first open waits on the other app
+    }
+  } else await out('Mera News is installed. Open it with: mera-news open\n');
+}

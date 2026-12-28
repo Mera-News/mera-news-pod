@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+/* dark: follows the same choice as the tokens below. */
+@custom-variant dark {
+  &:where([data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/* Mera News colours: emerald on near-black, with a light theme. */
+:root {
+  color-scheme: light;
+  --background: #f7f7f7;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --muted: #ececec;
+  --muted-foreground: #5c5c5c;
+  --border: #e0e0e0;
+  --primary: #10b981;
+  --primary-foreground: #000000;
+  --accent: #10b98124;
+  --accent-foreground: #047857;
+  --ring: #10b981;
+  --radius: 12px;
+  /* The box behind a reason. */
+  --note: #0000000d;
+  /* Used only by the phone version; defined here so every token resolves. */
+  --read: #15803d;
+  --tabbar: #fffffff5;
+  --tab-active: #e78a5324;
+  --header: #f7f7f7d9;
+}
+
+/* Dark follows the computer unless You > Appearance says otherwise (data-theme, set before first paint). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #0a0a0a;
+    --foreground: #e5e5e5;
+    --card: #141414;
+    --muted: #1c1c1c;
+    --muted-foreground: #8a8a8a;
+    --border: #262626;
+    --accent: #10b98122;
+    --accent-foreground: #34d399;
+    --note: #ffffff0d;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #e5e5e5;
+  --card: #141414;
+  --muted: #1c1c1c;
+  --muted-foreground: #8a8a8a;
+  --border: #262626;
+  --accent: #10b98122;
+  --accent-foreground: #34d399;
+  --note: #ffffff0d;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-note: var(--note);
+  --color-read: var(--read);
+  --color-tabbar: var(--tabbar);
+  --color-tab-active: var(--tab-active);
+  --color-header: var(--header);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    background: var(--background);
+    scrollbar-color: var(--border) transparent;
+  }
+  body {
+    font-size: 14px;
+    line-height: 1.45;
+    caret-color: var(--primary);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 32%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.92em;
+  }
+}
+
+/*
+ * The phone version: the Mera News app's world. A warm-to-teal gradient ground, frosted cards and
+ * the app's orange, scoped below 768px so the desktop keeps its own look. Light follows the phone.
+ */
+@media (max-width: 767.98px) {
+  :root {
+    --background: #f7ece6;
+    --foreground: #1c1416;
+    --card: #ffffffa8;
+    --muted: #3c281e12;
+    --muted-foreground: #66574f;
+    --border: #3c1e141a;
+    --primary: #e78a53;
+    --primary-foreground: #1a0e07;
+    --accent: #e78a5329;
+    --accent-foreground: #9c4416;
+    --ring: #d9733a;
+    --note: #3c1e140f;
+    --read: #15803d;
+    /* Nearly opaque: where a phone draws no blur, text scrolled under the bar must not read through. */
+    --tabbar: #fffffff5;
+    --tab-active: #e78a5324;
+    --header: #f7ece6f2;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: transparent;
+    font-size: 16px;
+  }
+  /* Fixed to the screen, so the ground stays put while the page scrolls, as in the app. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(120% 55% at 0% 0%, #f2cdb8 0%, transparent 62%),
+      radial-gradient(95% 55% at 100% 100%, #c9e3ea 0%, transparent 66%),
+      var(--background);
+  }
+  /* Safari zooms into any field under 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 767.98px) and (prefers-color-scheme: dark) {
+  /* The app's ground: warm at the top right, rose down the left, a teal pool low in the middle. */
+  :root:not([data-theme="light"]) {
+    --background: #1d1a1c;
+    --foreground: #f3eeef;
+    --card: #ffffff1c;
+    --muted: #ffffff14;
+    --muted-foreground: #b5aaac;
+    --border: #ffffff1a;
+    --accent: #e78a5329;
+    --accent-foreground: #f2a77a;
+    --ring: #e78a53;
+    --note: #00000047;
+    --read: #4ade80;
+    --tabbar: #2a2628f5;
+    --tab-active: #ffffff1a;
+    --header: #413f40f2;
+  }
+  :root:not([data-theme="light"]) body::before {
+    background:
+      radial-gradient(90% 45% at 100% 6%, #4c2c1a 0%, transparent 72%),
+      radial-gradient(85% 50% at 0% 42%, #3d1c24 0%, transparent 72%),
+      radial-gradient(90% 45% at 50% 82%, #0e3242 0%, transparent 72%),
+      var(--background);
+  }
+}
+
+@media (max-width: 767.98px) {
+  :root[data-theme="dark"] {
+    --background: #1d1a1c;
+    --foreground: #f3eeef;
+    --card: #ffffff1c;
+    --muted: #ffffff14;
+    --muted-foreground: #b5aaac;
+    --border: #ffffff1a;
+    --accent: #e78a5329;
+    --accent-foreground: #f2a77a;
+    --ring: #e78a53;
+    --note: #00000047;
+    --read: #4ade80;
+    --tabbar: #2a2628f5;
+    --tab-active: #ffffff1a;
+    --header: #413f40f2;
+  }
+  :root[data-theme="dark"] body::before {
+    background:
+      radial-gradient(90% 45% at 100% 6%, #4c2c1a 0%, transparent 72%),
+      radial-gradient(85% 50% at 0% 42%, #3d1c24 0%, transparent 72%),
+      radial-gradient(90% 45% at 50% 82%, #0e3242 0%, transparent 72%),
+      var(--background);
+  }
+}

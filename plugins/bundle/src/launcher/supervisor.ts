@@ -1,0 +1,382 @@
+// `mera-news run`, the supervisor: one per app home (launcher.lock.db). It runs the pod as a child
+// (server.cjs serve), runs the store as a second child while pod.json points at it, restarts a
+// crashed child, answers the control server, and checks for updates. Exit 75 asks the fixed
+// launcher to run it again (after an update switch or a failed trial).
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type * as Embed from 'mera-news-pod/embed';
+import { appHome, appPaths, readLauncherState } from '../../../web/src/app-home';
+import { alive, dataServerUrl, openLog, podHomeDir, removeInstall, sourceKind } from './cli';
+import { startControl } from './control';
+import { checkForUpdate, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from './update';
+
+declare const __MERA_NEWS_VERSION__: string;
+/** Set by the build from manifest.json. */
+export const VERSION = typeof __MERA_NEWS_VERSION__ === 'string' ? __MERA_NEWS_VERSION__ : '0.0.0';
+
+const RESTART_BACKOFF_MS = [5_000, 30_000, 60_000];
+const TRIAL_MS = 90_000;
+const STORE_READY_MS = 30_000;
+const POD_STOP_MS = 30_000;
+const STORE_STOP_MS = 10_000;
+const FIRST_CHECK_MS = 60_000;
+const CHECK_EVERY_MS = 24 * 60 * 60_000;
+export const RELAUNCH = 75;
+
+type PodState = 'starting' | 'ready' | 'blocked' | 'waiting' | 'stopped';
+type StoreState = 'off' | 'starting' | 'ready' | 'failed';
+
+const log = (line: string) => console.error(`${new Date().toISOString()} ${line}`);
+const oneLine = (e: unknown) => String((e as Error)?.message ?? e).split('\n')[0];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function writePrivate(file: string, text: string): void {
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, text, { mode: 0o600 });
+  fs.chmodSync(tmp, 0o600);
+  fs.renameSync(tmp, file);
+}
+
+/** Resolves true once the child exits, false when it is still running after ms. */
+function exited(child: ChildProcess, ms: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(false), ms);
+    child.once('exit', () => (clearTimeout(t), resolve(true)));
+  });
+}
+
+/** A store left by a supervisor that died (its own IPC drop normally ends it). Only a run.json from since this boot: an older pid may name anything now. */
+function killStaleStore(runFile: string): void {
+  try {
+    const stat = fs.statSync(runFile);
+    if (stat.mtimeMs < Date.now() - os.uptime() * 1000) return;
+    const r = JSON.parse(fs.readFileSync(runFile, 'utf8')) as { pid?: unknown; storePid?: unknown };
+    const pidDead = !Number.isInteger(r.pid) || r.pid === process.pid || !alive(r.pid as number);
+    if (pidDead && Number.isInteger(r.storePid) && (r.storePid as number) > 0 && alive(r.storePid as number)) {
+      process.kill(r.storePid as number, 'SIGKILL');
+      log('Stopped the sources store a previous run left behind.');
+    }
+  } catch {
+    // No run.json, or one that names nothing.
+  }
+}
+
+export async function run(): Promise<void> {
+  const app = appHome();
+  const paths = appPaths(app);
+  const platform = process.platform;
+  fs.mkdirSync(paths.logs, { recursive: true });
+  const pod = require('mera-news-pod/embed') as typeof Embed;
+  let lock: { release(): void };
+  try {
+    lock = pod.acquireLock(paths.lock);
+  } catch (error) {
+    if (!/another pod is running/.test(oneLine(error))) throw error;
+    console.error('Mera News is already running.');
+    process.exit(0);
+  }
+  killStaleStore(paths.runFile);
+  const podHome = podHomeDir();
+  const token = randomBytes(32).toString('hex');
+  const env = (extra: NodeJS.ProcessEnv = {}) => {
+    const e: NodeJS.ProcessEnv = { ...process.env, ...extra };
+    delete e.NODE_OPTIONS;
+    return e;
+  };
+
+  let podChild: ChildProcess | null = null;
+  let storeChild: ChildProcess | null = null;
+  let podState: PodState = 'stopped';
+  let storeState: StoreState = 'off';
+  let podFails = 0;
+  let storeFails = 0;
+  let stopping = false;
+  const stoppedOnPurpose = new WeakSet<ChildProcess>();
+  const timers = new Set<NodeJS.Timeout>();
+  const later = (ms: number, fn: () => void) => {
+    const t = setTimeout(() => (timers.delete(t), fn()), ms);
+    timers.add(t);
+  };
+  let readyWaiters: (() => void)[] = [];
+  // Starts, restarts and the update run one at a time.
+  let chain: Promise<void> = Promise.resolve();
+  const queue = (fn: () => Promise<void>) =>
+    (chain = chain.then(() => (stopping ? undefined : fn())).catch((e) => log(`Mera News hit a problem: ${oneLine(e)}`)));
+
+  let controlPort = 0;
+  const writeRun = () =>
+    writePrivate(paths.runFile, `${JSON.stringify({ pid: process.pid, version: VERSION, controlPort, token, storePid: storeChild?.pid ?? null })}\n`);
+
+  // --- The store: runs while pod.json points at http://127.0.0.1:<storePort>.
+
+  const storeWanted = () => {
+    const port = readLauncherState(app).storePort;
+    return port !== null && dataServerUrl(podHome) === `http://127.0.0.1:${port}`;
+  };
+
+  async function storeReady(port: number, child: ChildProcess): Promise<boolean> {
+    const until = Date.now() + STORE_READY_MS;
+    while (Date.now() < until && !stopping && child.exitCode === null && child.signalCode === null) {
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/health/ready`, { redirect: 'error', signal: AbortSignal.timeout(2000) });
+        await res.body?.cancel();
+        if (res.ok) return true;
+      } catch {
+        // Not listening yet.
+      }
+      await sleep(250);
+    }
+    return false;
+  }
+
+  async function startStore(): Promise<void> {
+    if (storeChild) return;
+    const port = readLauncherState(app).storePort!;
+    const cli = path.join(paths.current, 'store', 'local', 'dist', 'cli.mjs');
+    if (!fs.existsSync(cli)) {
+      storeState = 'failed';
+      log('This version of Mera News has no own sources, so news cannot come from them.');
+      return;
+    }
+    const fd = openLog(path.join(paths.logs, 'store.log'));
+    try {
+      // A new store home gets the small embedding model; the hand-run store keeps its own default.
+      if (!fs.existsSync(paths.storeHome) || fs.readdirSync(paths.storeHome).length === 0) {
+        try {
+          await promisify(execFile)(process.execPath, [cli, 'config', 'set', 'embedder.model', 'e5-small', '--home', paths.storeHome], { env: env(), windowsHide: true });
+        } catch (e) {
+          // The pod still starts: its website is where the person changes the source back.
+          storeState = 'failed';
+          log(`Your own sources could not be set up: ${oneLine(e)}`);
+          return;
+        }
+      }
+      if (stopping) return;
+      const child = spawn(process.execPath, [cli, 'serve', '--home', paths.storeHome, '--port', String(port), '--every', '30'], {
+        stdio: ['ignore', fd, fd, 'ipc'],
+        env: env(),
+        windowsHide: true,
+      });
+      storeChild = child;
+      storeState = 'starting';
+      writeRun();
+      child.once('exit', (code, signal) => {
+        if (storeChild === child) storeChild = null;
+        if (stoppedOnPurpose.has(child) || stopping) return;
+        storeState = 'failed';
+        writeRun();
+        const wait = RESTART_BACKOFF_MS[Math.min(storeFails++, RESTART_BACKOFF_MS.length - 1)];
+        log(`Your own sources stopped (${signal ?? code}); starting them again in ${wait / 1000} s.`);
+        later(wait, () => queue(async () => (storeWanted() ? startStore() : undefined)));
+      });
+      if (await storeReady(port, child)) {
+        storeState = 'ready';
+        storeFails = 0;
+      } else if (storeChild === child) log(`Your own sources did not answer in ${STORE_READY_MS / 1000} s. Look at ${path.join(paths.logs, 'store.log')}.`);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  async function stopStore(): Promise<void> {
+    const child = storeChild;
+    storeState = 'off';
+    if (!child) return;
+    stoppedOnPurpose.add(child);
+    // The store finishes its running fetch and exits when its channel closes.
+    if (child.connected) child.disconnect();
+    if (!(await exited(child, STORE_STOP_MS))) {
+      child.kill('SIGKILL');
+      await exited(child, 5_000);
+    }
+    if (storeChild === child) storeChild = null;
+    if (!stopping) writeRun();
+  }
+
+  // --- The pod.
+
+  function spawnPod(): void {
+    const fd = openLog(path.join(paths.logs, 'pod.log'));
+    const child = spawn(process.execPath, [path.join(paths.current, 'server', 'server.cjs'), 'serve'], {
+      stdio: ['ignore', fd, fd, 'ipc'],
+      env: env({ MERA_NEWS_LAUNCHER: '1', MERA_NEWS_APP_HOME: app, MERA_POD_WEB: 'true' }),
+      windowsHide: true,
+    });
+    fs.closeSync(fd);
+    podChild = child;
+    podState = 'starting';
+    child.on('message', (m: unknown) => onPodMessage(m));
+    // A send on a channel the child closed emits 'error'; the exit handler deals with the child.
+    child.on('error', (e) => log(`The pod: ${oneLine(e)}`));
+    child.once('exit', (code, signal) => {
+      if (podChild === child) {
+        podChild = null;
+        podState = 'stopped';
+      }
+      if (stoppedOnPurpose.has(child) || stopping) return;
+      podState = 'waiting';
+      const wait = RESTART_BACKOFF_MS[Math.min(podFails++, RESTART_BACKOFF_MS.length - 1)];
+      log(`Mera News stopped (${signal ?? code}); starting it again in ${wait / 1000} s. Look at ${path.join(paths.logs, 'pod.log')}.`);
+      later(wait, () => queue(startPod));
+    });
+  }
+
+  /** Reads pod.json, starts or stops the store to match it, then starts the pod. */
+  async function startPod(): Promise<void> {
+    if (podChild) return;
+    if (storeWanted()) await startStore();
+    else await stopStore();
+    if (!stopping) spawnPod();
+  }
+
+  async function stopPod(): Promise<void> {
+    const child = podChild;
+    if (!child) return;
+    stoppedOnPurpose.add(child);
+    if (child.connected) child.send({ meraNews: 'stop' }, () => {});
+    if (!(await exited(child, POD_STOP_MS))) {
+      child.kill('SIGKILL');
+      await exited(child, 5_000);
+    }
+    if (podChild === child) {
+      podChild = null;
+      podState = 'stopped';
+    }
+  }
+
+  const restart = () =>
+    queue(async () => {
+      await stopPod();
+      await startPod();
+    });
+
+  function podReady(ms: number): Promise<boolean> {
+    if (podState === 'ready') return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const t = setTimeout(() => resolve(false), ms);
+      readyWaiters.push(() => (clearTimeout(t), resolve(true)));
+    });
+  }
+
+  // --- Leaving.
+
+  /** Stops everything this process runs and lets go of the lock. */
+  async function halt(): Promise<void> {
+    stopping = true;
+    for (const t of timers) clearTimeout(t);
+    timers.clear();
+    clearInterval(checkTimer);
+    await control.close();
+    await stopPod();
+    await stopStore();
+    lock.release();
+    fs.rmSync(paths.runFile, { force: true });
+  }
+
+  let leaving = false;
+  async function shutdown(code: number): Promise<void> {
+    if (leaving) return;
+    leaving = true;
+    await halt();
+    process.exit(code);
+  }
+
+  async function uninstall(deleteData: boolean): Promise<void> {
+    if (leaving) return;
+    leaving = true;
+    await halt();
+    try {
+      await removeInstall(app, deleteData);
+    } catch (e) {
+      log(`Mera News could not be removed: ${oneLine(e)}`);
+    }
+    process.exit(0);
+  }
+
+  // --- Updates.
+
+  const latest = () => readLauncherState(app).update?.latest ?? null;
+
+  async function applyUpdate(): Promise<void> {
+    const v = latest();
+    if (!v) return;
+    try {
+      await downloadVersion({ appHome: app, version: v, platform, fetchImpl: fetch });
+    } catch (e) {
+      log(`The update to Mera News ${v} could not be downloaded: ${oneLine(e)}`);
+      return;
+    }
+    if (leaving) return;
+    leaving = true;
+    await halt();
+    switchTo(app, v, platform);
+    log(`Starting Mera News ${v}.`);
+    process.exit(RELAUNCH);
+  }
+
+  const check = () => checkForUpdate({ appHome: app, version: VERSION, platform, fetchImpl: fetch }).catch((e) => log(`The update check failed: ${oneLine(e)}`));
+  let checkTimer: NodeJS.Timeout | undefined;
+  later(FIRST_CHECK_MS, () => {
+    void check();
+    checkTimer = setInterval(check, CHECK_EVERY_MS);
+  });
+
+  function onPodMessage(m: unknown): void {
+    const msg = (m ?? {}) as { meraNews?: unknown; deleteData?: unknown };
+    switch (msg.meraNews) {
+      case 'ready':
+        podState = 'ready';
+        podFails = 0;
+        for (const w of readyWaiters) w();
+        readyWaiters = [];
+        return;
+      case 'blocked': // another app (an AI app's extension) holds the pod home; the pod takes over when it quits
+        podState = 'blocked';
+        return;
+      case 'restart':
+        return void restart();
+      case 'update':
+        return void queue(applyUpdate);
+      case 'uninstall':
+        return void uninstall(msg.deleteData === true);
+    }
+  }
+
+  const control = await startControl(token, {
+    status: () => {
+      const state = readLauncherState(app);
+      return { running: true, version: VERSION, source: sourceKind(dataServerUrl(podHome)), pod: podState, store: storeState, update: state.update, ownSources: state.ownSources };
+    },
+    stop: () => void shutdown(0),
+    restart: () => void restart(),
+    update: () => {
+      const v = latest();
+      if (v) void queue(applyUpdate);
+      return v ? { updating: true, version: v } : { updating: false };
+    },
+    uninstall: (deleteData) => void uninstall(deleteData),
+  });
+  controlPort = control.port;
+  writeRun();
+  process.once('SIGTERM', () => void shutdown(0));
+  process.once('SIGINT', () => void shutdown(0));
+  log(`Mera News ${VERSION} is starting.`);
+
+  void queue(startPod);
+  const trial = trialPending(app);
+  if (trial) {
+    if (await podReady(TRIAL_MS)) {
+      trialPassed(app);
+      log(`Mera News ${trial} started, so it stays.`);
+    } else if (!leaving) {
+      log(`Mera News ${trial} did not start in ${TRIAL_MS / 1000} s, so the previous version comes back.`);
+      trialFailed(app, platform);
+      await shutdown(RELAUNCH);
+    }
+  }
+}

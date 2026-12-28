@@ -126,7 +126,7 @@ A saved fact is never sent. Turning a notifier on later sends only picks that ar
 
 ## Where things live, and stopping and starting
 
-- Installed with the command above, the code and the news store are in the app folder, see [install](#install). Run by hand, the pod's code is the folder you cloned, `~/mera-news-pod` in the examples. The plugins' code is their own clone, such as `~/mera-news-pod-plugins`.
+- Installed with the command above, the code and the news store are in the app folder, see [install](#install). Run by hand, the pod's code is the folder you cloned, `~/mera-news-pod` in the examples. The plugins' code is in its `plugins` folder.
 - Everything the pod keeps is in its home folder, `~/.mera-news-pod` (or `MERA_POD_HOME`): `pod.json`, `secrets.json`, and `data/` with the profile (`data/mera.db`), the pick list and one folder per plugin (`data/plugins/<name>`, where the mcp plugin keeps its token).
 - The one-computer news store run by hand keeps its files in its own folder, `~/.mera-news-local`.
 
@@ -141,7 +141,7 @@ git pull
 npm install
 ```
 
-and start it again. A pod refuses to start on a database written by a newer version, so do not go back to an older version after updating.
+and start it again. If you built the plugins too, run `npm install` and `npm run build` in `plugins/` before you start it. The plugins used to have their own repository: if `pod.json` still names a folder ending in `packages/mcp` or `packages/web`, change it to `plugins/mcp` or `plugins/web` in this one. A pod refuses to start on a database written by a newer version, so do not go back to an older version after updating.
 
 ## Back up
 

@@ -5,7 +5,15 @@ Bug reports, ideas and pull requests are welcome.
 - Open an issue first for anything larger than a small fix, so the direction is agreed before you
   write code.
 - Pull requests go to the `main` branch.
-- Run the checks in the README before you open one.
+- Before you open one, run `npm install`, `npm run typecheck` and `npm test` at the root, then
+  `npm install`, `npm run build`, `npm run typecheck` and `npm test` in `plugins/`.
+
+## Submitting a plugin
+
+There are two ways to share a plugin you wrote.
+
+1. **Add it to this repository.** Open a pull request that adds it as a package under `plugins/`, with its own README and tests that run under `npm test` there. It is reviewed before it is merged, and the contribution terms below apply.
+2. **Keep it in your own repository.** Open a pull request that adds one line to "Community plugins" in [`plugins/README.md`](plugins/README.md): its name, one line on what it does, and a link. It is not reviewed by Mera Labs; the list says so, and that people should only run plugins they trust.
 
 ## Contribution terms
 

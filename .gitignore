@@ -4,3 +4,7 @@ coverage/
 *.tsbuildinfo
 .env*
 .DS_Store
+plugins/bundle/dist/
+plugins/web/site/.next/
+plugins/web/site/out/
+plugins/web/site/next-env.d.ts

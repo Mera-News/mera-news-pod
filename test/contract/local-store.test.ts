@@ -2,8 +2,8 @@
 // from loopback with its test embedder and serves them; first-picks makes a pick from it, and a pod
 // with no AI service answers search_news and latest_news through the mcp plugin. A recording proxy
 // between the pod and the store checks that the store accepts every news document the pod sends.
-// Runs only when MERA_LOCAL_STORE_CLI (the store's dist/cli.mjs) and MERA_MCP_PLUGIN (a built
-// packages/mcp folder) are set; CI's local-store job sets both.
+// Runs only when MERA_LOCAL_STORE_CLI (the store's dist/cli.mjs) is set, and needs plugins/mcp built;
+// CI's local-store job does both.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -15,8 +15,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const STORE = process.env.MERA_LOCAL_STORE_CLI;
-const MCP = process.env.MERA_MCP_PLUGIN;
 const ROOT = path.resolve(__dirname, '../..');
+const MCP = path.join(ROOT, 'plugins/mcp');
 const POD_CLI = path.join(ROOT, 'build', 'cli.js');
 const FACT = 'I live in Brightwater and follow its new electric buses.';
 // The one document the public server does not answer, refused with its validation error.
@@ -65,7 +65,7 @@ interface Seen {
   codes: string[];
 }
 
-test('the pod reads the one-computer store: first picks, the read tools, and every document it sends', { skip: !STORE || !MCP ? 'set MERA_LOCAL_STORE_CLI and MERA_MCP_PLUGIN' : false }, async () => {
+test('the pod reads the one-computer store: first picks, the read tools, and every document it sends', { skip: !STORE ? 'set MERA_LOCAL_STORE_CLI' : false }, async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-local-store-'));
   const procs: ChildProcess[] = [];
   const servers: http.Server[] = [];

@@ -1,0 +1,25 @@
+{
+  "shipped": [
+    "@base-ui/react",
+    "@base-ui/utils",
+    "@floating-ui/utils",
+    "@swc/helpers",
+    "altcha-lib",
+    "class-variance-authority",
+    "clsx",
+    "cn",
+    "lucide-react",
+    "next",
+    "next/dist/compiled/process",
+    "react",
+    "react-dom",
+    "scheduler",
+    "tailwindcss",
+    "use-stick-to-bottom"
+  ],
+  "buildOnly": [
+    "@tailwindcss/postcss",
+    "@types/react",
+    "@types/react-dom"
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "name": "mera-news",
+  "displayName": "Mera News",
+  "version": "0.4.21",
+  "description": "News picked for what you follow, from thousands of publishers in many languages. Mera Labs keeps no copy of your interests. Runs on a news server you run yourself, or on Mera News with a key you ask for at https://mera.news/en/api-key.",
+  "author": {
+    "name": "Mera Labs B.V.",
+    "url": "https://mera.news"
+  },
+  "homepage": "https://mera.news/self-host",
+  "repository": "https://github.com/Mera-News/mera-news-pod-plugins",
+  "license": "PolyForm-Shield-1.0.0",
+  "keywords": [
+    "news",
+    "headlines",
+    "current events",
+    "mera news"
+  ],
+  "icon": "assets/icon.png",
+  "documentationUrl": "https://github.com/Mera-News/mera-news-pod/blob/main/docs/clients.md",
+  "supportUrl": "https://github.com/Mera-News/mera-news-pod-plugins/issues",
+  "privacyPolicyUrl": "https://mera.news/privacy",
+  "termsOfServiceUrl": "https://mera.news/terms",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "network": {
+    "hosts": [
+      "api.mera.news"
+    ]
+  },
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "News key",
+      "description": "For Mera News: a key from the form at https://mera.news/en/api-key (test key, 2,000 requests a day, for your own use). For your own news server: the key you set on it, or nothing if it runs open.",
+      "sensitive": true,
+      "required": false
+    },
+    "data_server_url": {
+      "type": "string",
+      "title": "News server address",
+      "description": "Leave empty to use Mera News. To use a news server you run yourself, give its address, such as http://127.0.0.1:3002. Mera Labs then needs no key from you.",
+      "default": "",
+      "required": false
+    },
+    "web": {
+      "type": "boolean",
+      "title": "Also run the Mera News website on this computer",
+      "description": "Shows your news, top stories and profile in your browser, on this computer, and on your phone if you connect it.",
+      "default": true,
+      "required": false
+    }
+  },
+  "mcpServers": {
+    "mera-news": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/server.cjs"
+      ],
+      "env": {
+        "MERA_POD_DATA_API_KEY": "${user_config.api_key}",
+        "MERA_POD_WEB": "${user_config.web}",
+        "MERA_NEWS_DATA_SERVER_URL": "${user_config.data_server_url}"
+      }
+    }
+  }
+}

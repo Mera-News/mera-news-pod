@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { pointCurrent } from '../../web/src/app-home';
+import { assetName, checkForUpdate, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from '../src/launcher/update';
+
+const platform = process.platform;
+const tmp = (p: string) => fs.mkdtempSync(path.join(os.tmpdir(), p));
+
+/** A release archive as the release job packs it: the version folder's contents at the root. */
+function archive(v: string): Buffer {
+  const dir = tmp('update-src-');
+  fs.mkdirSync(path.join(dir, 'server'));
+  fs.writeFileSync(path.join(dir, 'server', 'server.cjs'), '');
+  fs.writeFileSync(path.join(dir, 'VERSION'), `${v}\n`);
+  const file = path.join(tmp('update-pack-'), assetName(v, platform));
+  if (platform === 'win32') execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-cf', file, '-C', dir, '.']);
+  else execFileSync('tar', ['-czf', file, '-C', dir, '.']);
+  return fs.readFileSync(file);
+}
+
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+
+// 1.2.0 is good; 1.3.0's SHA256SUMS names a sum its archive does not have.
+const files = new Map<string, Buffer>();
+let latest = '1.2.0';
+const seen: http.IncomingHttpHeaders[] = [];
+let server: http.Server;
+let base = '';
+
+before(async () => {
+  for (const [v, broken] of [['1.2.0', false], ['1.3.0', true]] as const) {
+    const a = archive(v);
+    files.set(`${v}/${assetName(v, platform)}`, a);
+    files.set(`${v}/SHA256SUMS`, Buffer.from(`${sha(broken ? Buffer.from('other') : a)}  ${assetName(v, platform)}\n`));
+  }
+  server = http.createServer((req, res) => {
+    seen.push(req.headers);
+    const url = req.url ?? '';
+    const release = (v: string) => ({
+      tag_name: `v${v}`,
+      assets: [assetName(v, platform), 'SHA256SUMS'].map((name) => ({ name, browser_download_url: `${base}/dl/${v}/${name}` })),
+    });
+    const tag = /\/releases\/(?:latest|tags\/v(.+))$/.exec(url);
+    if (url.startsWith('/repos/Mera-News/mera-news-pod-plugins/releases/') && tag) {
+      res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify(release(tag[1] ?? latest)));
+    }
+    // GitHub answers an asset download with a redirect to its file host.
+    if (url.startsWith('/dl/')) {
+      res.writeHead(302, { location: `/files/${url.slice(4)}` });
+      return res.end();
+    }
+    const body = files.get(url.slice('/files/'.length));
+    if (!body) return res.writeHead(404).end();
+    res.end(body);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(() => server.close());
+
+const sent: Headers[] = [];
+const fetchImpl: typeof fetch = (input, init) => {
+  sent.push(new Headers(init?.headers));
+  return fetch(input, init);
+};
+
+/** An app home already running 1.1.0, with an older 1.0.0 left over. */
+function home(): string {
+  const app = tmp('update-app-');
+  for (const v of ['1.0.0', '1.1.0']) {
+    fs.mkdirSync(path.join(app, 'versions', v), { recursive: true });
+    fs.writeFileSync(path.join(app, 'versions', v, 'VERSION'), v);
+  }
+  pointCurrent(app, path.join(app, 'versions', '1.1.0'), platform);
+  return app;
+}
+
+const current = (app: string) => path.basename(fs.realpathSync(path.join(app, 'current')));
+const update = (app: string) => JSON.parse(fs.readFileSync(path.join(app, 'update.json'), 'utf8'));
+const opts = (app: string, version: string) => ({ appHome: app, version, platform, fetchImpl, base });
+
+test('a newer release with this computer\'s asset is offered and recorded', async () => {
+  const app = home();
+  const u = await checkForUpdate(opts(app, '1.1.0'));
+  assert.equal(u.current, '1.1.0');
+  assert.equal(u.latest, '1.2.0');
+  assert.equal(u.failed, null);
+  assert.deepEqual(update(app), u);
+  assert.equal((await checkForUpdate(opts(app, '1.2.0'))).latest, null);
+  assert.equal((await checkForUpdate({ ...opts(app, '1.1.0'), arch: 'riscv64' })).latest, null);
+});
+
+test('the update check and downloads send only User-Agent and Accept', async () => {
+  sent.length = 0;
+  seen.length = 0;
+  const app = home();
+  await checkForUpdate(opts(app, '1.1.0'));
+  await downloadVersion(opts(app, '1.2.0'));
+  assert.ok(sent.length >= 3);
+  for (const h of sent) {
+    assert.deepEqual([...h.keys()].sort(), ['accept', 'user-agent']);
+    assert.equal(h.get('user-agent'), 'mera-news');
+  }
+  for (const h of seen) {
+    assert.equal(h['user-agent'], 'mera-news');
+    assert.equal(h.authorization, undefined);
+    assert.equal(h.cookie, undefined);
+  }
+});
+
+test('a verified download switches current, and a passed trial keeps only current and previous', async () => {
+  const app = home();
+  const dir = await downloadVersion(opts(app, '1.2.0'));
+  assert.equal(dir, path.join(app, 'versions', '1.2.0'));
+  assert.equal(fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim(), '1.2.0');
+  assert.ok(fs.existsSync(path.join(dir, 'server', 'server.cjs')));
+  assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0', '1.1.0', '1.2.0']);
+
+  switchTo(app, '1.2.0', platform);
+  assert.equal(current(app), '1.2.0');
+  assert.equal(fs.readFileSync(path.join(app, 'previous'), 'utf8').trim(), '1.1.0');
+  assert.equal(trialPending(app), '1.2.0');
+
+  trialPassed(app);
+  assert.equal(trialPending(app), null);
+  assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.1.0', '1.2.0']);
+  assert.equal(current(app), '1.2.0');
+});
+
+test('a download whose sum does not match is refused and leaves nothing behind', async () => {
+  const app = home();
+  await assert.rejects(downloadVersion(opts(app, '1.3.0')), /SHA-256/);
+  assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0', '1.1.0']);
+  assert.equal(current(app), '1.1.0');
+});
+
+test('a failed trial points current back, records the version, and it is never offered again', async () => {
+  const app = home();
+  await checkForUpdate(opts(app, '1.1.0'));
+  await downloadVersion(opts(app, '1.2.0'));
+  switchTo(app, '1.2.0', platform);
+  trialFailed(app, platform);
+  assert.equal(current(app), '1.1.0');
+  assert.equal(trialPending(app), null);
+  assert.deepEqual({ ...update(app), checkedAt: null }, { current: '1.1.0', latest: null, failed: '1.2.0', checkedAt: null });
+
+  const u = await checkForUpdate(opts(app, '1.1.0'));
+  assert.equal(u.latest, null);
+  assert.equal(u.failed, '1.2.0');
+
+  // A later release is offered again.
+  latest = '1.3.0';
+  try {
+    assert.equal((await checkForUpdate(opts(app, '1.1.0'))).latest, '1.3.0');
+  } finally {
+    latest = '1.2.0';
+  }
+});
+
+test('a version that is not plain is never used as a path', async () => {
+  const app = home();
+  await assert.rejects(downloadVersion(opts(app, '../x')), /Not a version/);
+  await assert.rejects(downloadVersion(opts(app, 'v1.2.0')), /Not a version/);
+});
+
+// Windows cannot delete a running node.exe, and an AI app's agent keeps an old version's running.
+test('a passed trial settles even when an old version cannot be deleted', { skip: platform === 'win32' || process.getuid?.() === 0 }, () => {
+  const app = home();
+  for (const v of ['1.0.5', '1.2.0']) fs.mkdirSync(path.join(app, 'versions', v));
+  const locked = path.join(app, 'versions', '1.0.0', 'node');
+  fs.mkdirSync(locked);
+  fs.writeFileSync(path.join(locked, 'node'), '');
+  fs.chmodSync(locked, 0o500);
+  try {
+    switchTo(app, '1.2.0', platform);
+    trialPassed(app);
+    assert.equal(trialPending(app), null);
+    assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0', '1.1.0', '1.2.0']);
+  } finally {
+    fs.chmodSync(locked, 0o700);
+  }
+});
+
+test('a passed trial deletes nothing when current cannot be read', () => {
+  const app = home();
+  fs.writeFileSync(path.join(app, 'previous'), '1.0.0\n');
+  fs.rmSync(path.join(app, 'current'));
+  trialPassed(app);
+  assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0', '1.1.0']);
+});

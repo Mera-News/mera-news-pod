@@ -1,5 +1,5 @@
 {
-  "name": "mera-news-pod-plugins",
+  "name": "mera-news-plugins",
   "version": "0.1.0",
   "private": true,
   "description": "Plugins for mera-news-pod, one package each.",

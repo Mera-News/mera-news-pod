@@ -11,10 +11,10 @@ on:
 
 env:
   # The data server commit whose schema the fake data server in the tests serves.
-  DATA_SERVER_REV: fd9116215e637771ff576a9a0f4d5366a3895645
+  DATA_SERVER_REV: 1f030ae704861fef49b08b3c173d308f2dd87feb
   # The data server commit whose one-computer store (local/) the local-store job runs and the
   # install archives carry.
-  LOCAL_STORE_REV: c7bd8ebde2d348113c04f24eca08185938c31967
+  LOCAL_STORE_REV: 1f030ae704861fef49b08b3c173d308f2dd87feb
 
 jobs:
   test:

@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { appPaths, pointCurrent } from '../../../web/src/app-home';
 
-const REPO = 'Mera-News/mera-news-pod-plugins';
+const REPO = 'Mera-News/mera-news-pod';
 const HEADERS = { 'User-Agent': 'mera-news', Accept: 'application/vnd.github+json' };
 const API_TIMEOUT_MS = 10_000;
 // shortcut: one whole-download limit, not a stall timer; upgrade if slow links fail inside it.

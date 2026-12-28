@@ -8,7 +8,7 @@
     "url": "https://mera.news"
   },
   "homepage": "https://mera.news/self-host",
-  "repository": "https://github.com/Mera-News/mera-news-pod-plugins",
+  "repository": "https://github.com/Mera-News/mera-news-pod",
   "license": "PolyForm-Shield-1.0.0",
   "keywords": [
     "news",
@@ -18,7 +18,7 @@
   ],
   "icon": "assets/icon.png",
   "documentationUrl": "https://github.com/Mera-News/mera-news-pod/blob/main/docs/clients.md",
-  "supportUrl": "https://github.com/Mera-News/mera-news-pod-plugins/issues",
+  "supportUrl": "https://github.com/Mera-News/mera-news-pod/issues",
   "privacyPolicyUrl": "https://mera.news/privacy",
   "termsOfServiceUrl": "https://mera.news/terms",
   "engines": {

@@ -37,7 +37,7 @@ Build the package (`npm install` at the root of this repository, then `npm ci` a
 
 ```json
 "plugins": [
-  { "package": "/home/you/mera-news-pod-plugins/plugins/mcp", "config": {} }
+  { "package": "/home/you/mera-news-pod/plugins/mcp", "config": {} }
 ]
 ```
 

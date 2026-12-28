@@ -6,7 +6,7 @@ import { agentCommand, appHome, installed } from './app-home';
 import { readPrivate } from './link';
 import { NewsError } from './news';
 
-export const MCPB_URL = 'https://github.com/Mera-News/mera-news-pod-plugins/releases/latest/download/mera-news.mcpb';
+export const MCPB_URL = 'https://github.com/Mera-News/mera-news-pod/releases/latest/download/mera-news.mcpb';
 
 /** The mcp plugin's port from pod.json (its own default when the entry names none), or null when it is not listed. */
 function mcpPort(home: string): number | null {

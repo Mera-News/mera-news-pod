@@ -8,7 +8,7 @@
     "url": "https://mera.news"
   },
   "homepage": "https://mera.news/self-host",
-  "repository": "https://github.com/Mera-News/mera-news-pod-plugins",
+  "repository": "https://github.com/Mera-News/mera-news-pod",
   "license": "PolyForm-Shield-1.0.0",
   "keywords": [
     "news",

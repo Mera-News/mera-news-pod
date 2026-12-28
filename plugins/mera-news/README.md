@@ -22,8 +22,8 @@ you are away need an AI service, added on the website's You page (see
 
 | App | Status | Install | Settings |
 |---|---|---|---|
-| Claude Desktop | Tested (Chat tab) | Download `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest) and open it. Claude Desktop shows an install dialog. | the settings below |
-| Claude Code | Tested | `/plugin marketplace add Mera-News/mera-news-pod-plugins`, then `/plugin install mera-news@mera-news` | the settings below |
+| Claude Desktop | Tested (Chat tab) | Download `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest) and open it. Claude Desktop shows an install dialog. | the settings below |
+| Claude Code | Tested | `/plugin marketplace add Mera-News/mera-news-pod`, then `/plugin install mera-news@mera-news` | the settings below |
 | ChatGPT | Not supported | | |
 | Grok Build | Built, not tested by Mera Labs | `grok plugin install mera-news` once listed, or add this repo as a marketplace | `secrets.json` |
 | Codex | Built, not tested by Mera Labs | add this repo as a marketplace (`.agents/plugins/marketplace.json`) | `secrets.json` |

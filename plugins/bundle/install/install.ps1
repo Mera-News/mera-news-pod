@@ -11,7 +11,7 @@ function Install-MeraNews {
   param([string[]]$SetupArgs)
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
-  $issues = 'https://github.com/Mera-News/mera-news-pod-plugins/issues'
+  $issues = 'https://github.com/Mera-News/mera-news-pod/issues'
   $again = "Run the install command again. If it fails again, tell Mera News at $issues"
 
   if ($MeraVersion -notmatch '^[0-9A-Za-z.-]+$') {
@@ -27,7 +27,7 @@ function Install-MeraNews {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
   $app = if ($env:MERA_NEWS_APP_HOME) { $env:MERA_NEWS_APP_HOME } else { Join-Path $env:LOCALAPPDATA 'Mera News' }
-  $base = if ($env:MERA_NEWS_RELEASE_BASE) { $env:MERA_NEWS_RELEASE_BASE } else { "https://github.com/Mera-News/mera-news-pod-plugins/releases/download/v$MeraVersion" }
+  $base = if ($env:MERA_NEWS_RELEASE_BASE) { $env:MERA_NEWS_RELEASE_BASE } else { "https://github.com/Mera-News/mera-news-pod/releases/download/v$MeraVersion" }
   $archive = "mera-news-$MeraVersion-win-x64.zip"
   $versions = Join-Path $app 'versions'
   $dir = Join-Path $versions $MeraVersion

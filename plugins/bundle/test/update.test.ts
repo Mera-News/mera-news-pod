@@ -48,7 +48,7 @@ before(async () => {
       assets: [assetName(v, platform), 'SHA256SUMS'].map((name) => ({ name, browser_download_url: `${base}/dl/${v}/${name}` })),
     });
     const tag = /\/releases\/(?:latest|tags\/v(.+))$/.exec(url);
-    if (url.startsWith('/repos/Mera-News/mera-news-pod-plugins/releases/') && tag) {
+    if (url.startsWith('/repos/Mera-News/mera-news-pod/releases/') && tag) {
       res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify(release(tag[1] ?? latest)));
     }

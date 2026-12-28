@@ -6,7 +6,7 @@ set -eu
 
 # Stamped by the release build.
 VERSION='__MERA_NEWS_VERSION__'
-ISSUES='https://github.com/Mera-News/mera-news-pod-plugins/issues'
+ISSUES='https://github.com/Mera-News/mera-news-pod/issues'
 AGAIN="Run the install command again. If it fails again, tell Mera News at $ISSUES"
 
 fail() {
@@ -43,7 +43,7 @@ else
 fi
 
 APP=${MERA_NEWS_APP_HOME:-"$HOME/.mera-news"}
-BASE=${MERA_NEWS_RELEASE_BASE:-"https://github.com/Mera-News/mera-news-pod-plugins/releases/download/v$VERSION"}
+BASE=${MERA_NEWS_RELEASE_BASE:-"https://github.com/Mera-News/mera-news-pod/releases/download/v$VERSION"}
 ARCHIVE="mera-news-$VERSION-$TARGET.tar.gz"
 DIR="$APP/versions/$VERSION"
 PROTO='=https'

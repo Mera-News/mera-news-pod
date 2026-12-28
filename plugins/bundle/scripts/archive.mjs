@@ -244,7 +244,7 @@ async function smoke() {
     if (dir) pack(dir, path.join(to, name));
     else fs.copyFileSync(archive, path.join(to, name));
     fs.writeFileSync(path.join(to, 'SHA256SUMS'), `${sha256(path.join(to, name))}  ${name}\n`);
-    const api = path.join(releases, 'api', 'repos', 'Mera-News', 'mera-news-pod-plugins', 'releases');
+    const api = path.join(releases, 'api', 'repos', 'Mera-News', 'mera-news-pod', 'releases');
     const release = JSON.stringify({ tag_name: `v${v}`, assets: [name, 'SHA256SUMS'].map((n) => ({ name: n, browser_download_url: `${files.origin}/renamed/dl/${v}/${n}` })) });
     fs.mkdirSync(path.join(api, 'tags'), { recursive: true });
     fs.writeFileSync(path.join(api, 'tags', `v${v}`), release);

@@ -12,19 +12,19 @@
 | OpenClaw | Built, not tested by Mera Labs | The Claude plugin from the same marketplace |
 | Any other MCP client | Works with the token | The stdio bridge or Streamable HTTP, below |
 
-If you try one of the untested apps, open an issue in [mera-news-pod-plugins](https://github.com/Mera-News/mera-news-pod-plugins/issues) with what you find.
+If you try one of the untested apps, open an issue in [mera-news-pod](https://github.com/Mera-News/mera-news-pod/issues) with what you find.
 
 ## Connect an AI agent
 
-Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `~/.mera-news/mera-news` as the command (written out in full, since the installer does not add it to your `PATH`) and `mcp` as its argument. On Windows the command is `%LOCALAPPDATA%\Mera News\current\node\node.exe` with the arguments `%LOCALAPPDATA%\Mera News\current\server\server.cjs` and `mcp`. The website's Settings page, under Connect an AI agent, gives the exact line for each app, with the paths filled in. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
+Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `~/.mera-news/mera-news` as the command (written out in full, since the installer does not add it to your `PATH`) and `mcp` as its argument. On Windows the command is `%LOCALAPPDATA%\Mera News\current\node\node.exe` with the arguments `%LOCALAPPDATA%\Mera News\current\server\server.cjs` and `mcp`. The website's Settings page, under Connect an AI agent, gives the exact line for each app, with the paths filled in. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
 
 ## The Mera News plugin
 
 The plugin is the pod, the MCP plugin and the website in one program that your AI app starts and stops. It needs no clone and no terminal. It writes `~/.mera-news-pod/pod.json` on its first run, pointed at Mera News (`https://api.mera.news`) or at the news server in its "News server address" setting, and connects to a pod already running for that folder instead of starting another. The pod runs while the app is open, unless you turn on Keep running (see [running your own pod](self-hosting.md#from-the-mera-news-plugin-on-macos)).
 
-- **Claude Desktop on macOS:** download `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod-plugins/releases/latest) and open it. Claude Desktop shows an install dialog with the settings below. It keeps the key in the system's secure store. The tools work in the Chat tab.
-- **Claude Code:** `/plugin marketplace add Mera-News/mera-news-pod-plugins`, then `/plugin install mera-news@mera-news`. The repository's `.claude-plugin/marketplace.json` lists the plugin. It asks for the same settings.
-- **Grok, Codex, OpenClaw:** add `Mera-News/mera-news-pod-plugins` as a marketplace in the app, then install `mera-news`. Put a key in `~/.mera-news-pod/secrets.json` as `{ "dataApiKey": "<your key>" }`, then run `chmod 600 ~/.mera-news-pod/secrets.json`; the pod refuses the file otherwise. For your own news server, set `dataServer.url` in `~/.mera-news-pod/pod.json`, which the plugin writes on its first run. These follow each app's published plugin format and are not tested by Mera Labs.
+- **Claude Desktop on macOS:** download `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest) and open it. Claude Desktop shows an install dialog with the settings below. It keeps the key in the system's secure store. The tools work in the Chat tab.
+- **Claude Code:** `/plugin marketplace add Mera-News/mera-news-pod`, then `/plugin install mera-news@mera-news`. The repository's `.claude-plugin/marketplace.json` lists the plugin. It asks for the same settings.
+- **Grok, Codex, OpenClaw:** add `Mera-News/mera-news-pod` as a marketplace in the app, then install `mera-news`. Put a key in `~/.mera-news-pod/secrets.json` as `{ "dataApiKey": "<your key>" }`, then run `chmod 600 ~/.mera-news-pod/secrets.json`; the pod refuses the file otherwise. For your own news server, set `dataServer.url` in `~/.mera-news-pod/pod.json`, which the plugin writes on its first run. These follow each app's published plugin format and are not tested by Mera Labs.
 
 The settings, where the first two decide where the news comes from:
 
@@ -38,7 +38,7 @@ Your assistant adds facts as you talk to it, and asks you to confirm each one be
 
 ## The Mera News website
 
-The website is how you see your news. The MCP plugin only hands data to your assistant. The website runs inside the pod on `127.0.0.1`. Ask your assistant to "open Mera News" (the `open_news_site` tool gives a link that works once, for 10 minutes), or run `node web/build/bin/cli.js link` in the `mera-news-pod-plugins/plugins` folder.
+The website is how you see your news. The MCP plugin only hands data to your assistant. The website runs inside the pod on `127.0.0.1`. Ask your assistant to "open Mera News" (the `open_news_site` tool gives a link that works once, for 10 minutes), or run `node web/build/bin/cli.js link` in the `mera-news-pod/plugins` folder.
 
 - **Feed:** one lane per fact, each loading and scrolling on its own. It shows the picks and the stories left out, each with its reason and level, and the totals at the top.
 - **World:** the top stories by country, each with its full coverage.
@@ -55,8 +55,8 @@ A headline opens the article page with the story's other reports. Read on the pu
 The pod serves an MCP client through the `mcp` plugin, which lives in this repository, in `plugins/mcp`. Build the pod and its plugins once:
 
 ```
-git clone https://github.com/Mera-News/mera-news-pod-plugins
-cd mera-news-pod-plugins
+git clone https://github.com/Mera-News/mera-news-pod
+cd mera-news-pod
 npm install
 cd plugins
 npm ci
@@ -67,7 +67,7 @@ Then name it in `pod.json`, by the path of the package:
 
 ```json
 "plugins": [
-  { "package": "/home/you/mera-news-pod-plugins/plugins/mcp", "config": {} }
+  { "package": "/home/you/mera-news-pod/plugins/mcp", "config": {} }
 ]
 ```
 
@@ -90,7 +90,7 @@ The address is `http://127.0.0.1:8787/mcp`.
 
 ## The token
 
-Every request needs a token. The pod never prints it. It is in `~/.mera-news-pod/data/plugins/mcp/token`, made on first start, readable by you only. Run the commands below in the `mera-news-pod-plugins/plugins` folder.
+Every request needs a token. The pod never prints it. It is in `~/.mera-news-pod/data/plugins/mcp/token`, made on first start, readable by you only. Run the commands below in the `mera-news-pod/plugins` folder.
 
 - `node mcp/build/bin/cli.js token --rotate` makes a new token and prints it once. The old one stops working at once.
 - Add `--home <folder>` when the pod does not use the default home.
@@ -131,7 +131,7 @@ Claude Desktop starts local servers as commands, so it goes through a small brid
   "mcpServers": {
     "mera": {
       "command": "/usr/local/bin/node",
-      "args": ["/home/you/mera-news-pod-plugins/plugins/mcp/build/bin/cli.js", "bridge", "--url", "http://127.0.0.1:8787/mcp"]
+      "args": ["/home/you/mera-news-pod/plugins/mcp/build/bin/cli.js", "bridge", "--url", "http://127.0.0.1:8787/mcp"]
     }
   }
 }
@@ -163,7 +163,7 @@ For a client that can send neither a header nor OAuth, the plugin can serve the 
 { "capabilityUrl": true, "publicHost": "pod.example.com" }
 ```
 
-Print the address in the `mera-news-pod-plugins/plugins` folder with:
+Print the address in the `mera-news-pod/plugins` folder with:
 
 ```
 node mcp/build/bin/cli.js url --base https://pod.example.com

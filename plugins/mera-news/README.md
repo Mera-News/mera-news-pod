@@ -145,5 +145,9 @@ app's extension install for now; after one, the next time your AI app starts it 
 once, so it runs the new version. Details:
 [keep it running](https://github.com/Mera-News/mera-news-pod/blob/main/docs/self-hosting.md#from-the-mera-news-plugin-on-macos).
 
-Source-available under the PolyForm Shield License 1.0.0, see `LICENSE` at the repo root. The
-`server/` files are built by `plugins/bundle`; do not edit them by hand.
+Open source under the GNU Affero General Public License v3.0 (AGPL-3.0-only), see `LICENSE` and
+`LICENSE-EXCEPTIONS.md` in this folder. The `server/` files are built by `plugins/bundle`; do not
+edit them by hand. The source code for these built files is at
+https://github.com/Mera-News/mera-news-pod, in the same commit as these files, with the exact
+client commit in its `package-lock.json`. To build them, see
+[plugins/README.md](https://github.com/Mera-News/mera-news-pod/blob/main/plugins/README.md).

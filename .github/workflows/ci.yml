@@ -290,7 +290,7 @@ jobs:
       # @nozbe/sqlite@3.46.0 (pulled in by WatermelonDB) declares no license field. It ships the
       # SQLite 3.46.0 amalgamation unchanged, and SQLite is in the public domain (the "blessing"
       # header in sqlite3.c), so it is excluded by exact version. mera-news-client is Mera's own,
-      # under the same licence as this repository, so it is excluded by name.
+      # not a third party's, so it is excluded by name.
       - name: The pod's production dependency licenses
         run: >
           npx --yes license-checker-rseidelsohn@4.4.2 --production --excludePrivatePackages

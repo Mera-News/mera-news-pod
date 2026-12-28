@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Mera News for AI apps: the pod and its mcp plugin as one program, packed for each app's plugin format.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-only",
   "author": "Mera Labs B.V.",
   "scripts": {
     "build": "node scripts/build.mjs",

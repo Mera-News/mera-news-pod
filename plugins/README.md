@@ -42,4 +42,4 @@ None yet.
 
 ## Licence
 
-The same as the pod's, see [`LICENSE`](../LICENSE).
+The same as the pod's, AGPL-3.0-only, see [`LICENSE`](../LICENSE). [`starter`](starter) is under MIT-0, so plugins that start from it can use any licence.

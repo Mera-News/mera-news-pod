@@ -3,7 +3,7 @@
 //   node scripts/archive.mjs --platform <darwin-arm64|darwin-x64|linux-x64|win-x64> --store <data server checkout>
 // writes dist/mera-news-<v>-<platform>.tar.gz (.zip for win-x64) holding node/ (the pinned Node.js),
 // server/ (the bundle), store/ (the news store with its native modules; none on darwin-x64), the
-// icons, VERSION, LICENSE and THIRD-PARTY-NOTICES. The store's native modules come from npm on this
+// icons, VERSION, LICENSE, LICENSE-EXCEPTIONS.md and THIRD-PARTY-NOTICES. The store's native modules come from npm on this
 // computer, so an archive with a store is built on its own platform.
 //
 //   node scripts/archive.mjs smoke --platform <platform>
@@ -130,6 +130,10 @@ function stageStore(stage, store) {
   const feeds = path.join('apps', 'mera-scripts', 'seed-data', 'active-feeds-auto-generated.json');
   fs.mkdirSync(path.dirname(path.join(stage, 'store', feeds)), { recursive: true });
   fs.copyFileSync(path.join(store, feeds), path.join(stage, 'store', feeds));
+  // The store's own licence texts travel with it. A revision before the relicensing has no exceptions file.
+  for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) {
+    if (fs.existsSync(path.join(store, f))) fs.copyFileSync(path.join(store, f), path.join(stage, 'store', f));
+  }
 
   // onnxruntime-node carries every platform's binary: keep this one's.
   const ort = path.join(to, 'node_modules', 'onnxruntime-node', 'bin');
@@ -168,7 +172,7 @@ async function build() {
     fs.cpSync(path.join(dist, 'web'), path.join(stage, 'server', 'web'), { recursive: true });
     for (const f of ['icon.png', 'icon.ico']) fs.copyFileSync(path.join(pkg, 'assets', f), path.join(stage, f));
     fs.writeFileSync(path.join(stage, 'VERSION'), `${version}\n`);
-    fs.copyFileSync(path.join(repo, 'LICENSE'), path.join(stage, 'LICENSE'));
+    for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) fs.copyFileSync(path.join(repo, f), path.join(stage, f));
     const sections = [fs.readFileSync(path.join(dist, 'THIRD-PARTY-NOTICES.txt'), 'utf8').trimEnd()];
     if (storeNotices) sections.push(`Packages included in the news store (store/local/node_modules), with their licences.\n\n${storeNotices.join('\n----\n\n')}`);
     sections.push(`Node.js ${node.v} (node/), with its licence.\n\n${node.license}\n`);

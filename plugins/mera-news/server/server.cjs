@@ -3160,17 +3160,15 @@ Those feeds are pre-processed on Mera's side so they are ready to be consumed, a
 
 One behaviour worth knowing, because it changes what reaches you: articles are matched across languages. A report published in a local language and an English report about the same event are recognised as the same story and grouped together. That means the language a story was written in never limits whether it reaches you, and you are not shown the same event five times because five newsrooms covered it.
 
-That is the honest extent of what Mera publishes about this. How the feeds are gathered and prepared is not something Mera documents publicly, and if you push for detail, the answer will not get more specific, because there isn't a fuller version being withheld from you personally. What IS public, and checkable, is the part that matters for judging Mera's coverage: which publications are read. That is the registry, and it is open to read right now.
+The code that reads and prepares the feeds is open source, in the news data server at github.com/Mera-News/mera-news-data-server. The job that groups articles into stories is not published. To judge Mera's coverage, look at which publications are read: that is the registry, and it is open to read right now.
 
-Mera does not write, rewrite, or summarise the journalism itself. Headlines and Mera's own reasoning are what you see in the app; the article is read at the publisher.`,source_available:`Mera's app is source-available. Its full source is published so anyone can read it, compile it, run it, and audit it for security. The licence, the Mera Source-Available License, grants those rights for study, security review, and evaluation, and does not grant production or commercial use.
+Mera does not write, rewrite, or summarise the journalism itself. Headlines and Mera's own reasoning are what you see in the app; the article is read at the publisher.`,source_available:`Mera's app and news engine are open source under the GNU Affero General Public License v3.0 (AGPL-3.0). The news engine is the logic the app runs on, the news data server, the self-hosted pod and its plugins, and the AI gateway.
 
-Mera is deliberate about that wording and does not reach for the stronger, freer-sounding label that gets used loosely across the industry. That label has a specific meaning: an OSI-approved licence, carrying the freedom to use the software for anything and to pass it on. Mera's licence does not meet it. Claiming it anyway would be the cheapest possible claim to make, which is exactly why Mera does not make it.
+Anyone may read, run, change, share and sell that code. Whoever passes the code on, changed or not, must offer the people who get it the source code under the same licence. Whoever changes it and lets people use that version over a network must do the same for those people.
 
-The honest gap: the backend is not published yet. Today you can verify what the app SENDS, by reading its source or by watching your own network traffic (Mera publishes guides for doing that). You cannot yet read what happens next. The target for closing this is before September 2026, and it is not a matter of flipping a repository to public. The code that handles your data and the code that runs the news pipeline currently share a codebase, and separating them properly is most of the work.
+Not everything is open source, and Mera never says it is. The account server, sign-in, billing and the job that groups articles into stories are not published.
 
-What is being built is one new repository with four deployable parts, all source-available: the API the app queries, the authentication service handling phone sign-in and sessions, the encrypted inference relay (already published), and a background worker for notifications. That service becomes the only thing the app talks to, and everything that knows who you are moves into it. The news side stays closed and becomes a pure article service that receives topic phrases with no identifier attached at all, on separate databases with separate credentials.
-
-None of that is finished. It is described in the future tense on purpose.`,plans_and_limits:`Mera AI access is what lets Mera work for you in the cloud: reading the news against your profile, chat with Mera, notes and topics. Whether an account has it depends on its plan.{{PLAN_FREE_KEEPS}}{{PLAN_TRIAL}}
+That sets the limit of what you can check. You can verify what the app SENDS, by reading its source or by watching your own network traffic (Mera publishes guides for doing that), and you can run the news engine yourself on your own pod. You cannot read what Mera's account server does. Even for published parts, source code cannot prove which code a server is actually running, and that is true of every service.`,plans_and_limits:`Mera AI access is what lets Mera work for you in the cloud: reading the news against your profile, chat with Mera, notes and topics. Whether an account has it depends on its plan.{{PLAN_FREE_KEEPS}}{{PLAN_TRIAL}}
 
 When an account has Mera AI access, Mera reads every article that matches your profile, sets aside the noise and shows you what affects you. What a plan sets is how much Mera reads for you in the cloud each day.{{PLAN_SIZES}} Settings in the app shows how much of today's cloud reading is used; when Mera reads on the phone instead, it shows that reading is unlimited.
 
@@ -3202,11 +3200,11 @@ Cloud is the default, not on-device. Running the AI on your own phone is somethi
 
 The app verifies the enclave's attestation quote against Intel's root certificate and confirms the encryption key is committed inside that quote, but it does not check the platform's firmware level, and it does not yet refuse to continue when a check fails. NVIDIA's signed result for the GPUs is read only when you run the check in Settings and the server sends one, and it does not show those GPUs are attached to the enclave.
 
-The backend is not published yet, so what happens to your topic phrases is documented but not readable. Target: before September 2026.
+Not all of the backend is published. The account server, sign-in, billing and the job that groups articles into stories stay closed, so part of what happens to a request is documented but not readable.
 
 There are no reproducible builds and no signed release hashes. You can read Mera's source, and you cannot yet prove that the app installed on your phone was built from it.
 
-Even once the backend is public, published source can never prove WHICH code a server is actually running. Nobody's can, Signal's included, and Mera would rather say so than imply otherwise. A transparency report is planned so that at least Mera's conduct under legal requests is on the record.
+And published source can never prove WHICH code a server is actually running. Nobody's can, Signal's included, and Mera would rather say so than imply otherwise. A transparency report is planned so that at least Mera's conduct under legal requests is on the record.
 
 Account deletion does not yet remove every trace across every system in a single pass.
 

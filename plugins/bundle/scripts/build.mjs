@@ -113,6 +113,8 @@ const copyAll = (to) => {
 const serverDir = path.join(pluginDir, 'server');
 fs.mkdirSync(serverDir, { recursive: true });
 copyAll(serverDir);
+// The marketplaces install this folder alone, so the licence texts travel in it.
+for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) fs.copyFileSync(path.join(repo, f), path.join(pluginDir, f));
 
 // The extension: manifest.json at the root, the two files under server/, the icon.
 const stage = path.join(dist, 'mcpb');
@@ -126,7 +128,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(pkg, 'manifest.json'), 'ut
 manifest.prompts = Object.entries(prompts).map(([name, p]) => ({ name, description: p.description, text: p.text }));
 fs.writeFileSync(path.join(stage, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 fs.copyFileSync(path.join(pluginDir, 'assets/icon.png'), path.join(stage, 'icon.png'));
-for (const f of ['LICENSE', 'TRADEMARK.md']) fs.copyFileSync(path.join(repo, f), path.join(stage, f));
+for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md', 'TRADEMARK.md']) fs.copyFileSync(path.join(repo, f), path.join(stage, f));
 // The desktop app refuses a manifest its schema rejects, with no reason shown: fail the build instead.
 execFileSync(path.join(repo, 'plugins/node_modules/.bin/mcpb'), ['validate', path.join(stage, 'manifest.json')], { stdio: ['ignore', 'ignore', 'inherit'] });
 execFileSync('zip', ['-q', '-r', '-X', path.join(dist, 'mera-news.mcpb'), '.'], { cwd: stage });

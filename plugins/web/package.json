@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "The Mera News website for mera-news-pod: your news, top stories and your profile, served on this computer only.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-only",
   "author": "Mera Labs B.V.",
   "main": "build/index.js",
   "bin": {

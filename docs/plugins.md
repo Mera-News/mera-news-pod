@@ -2,7 +2,7 @@
 
 A plugin is a Node module the pod loads into its own process. It gets your profile, your picks and the pod's reading state, and serves them however you like: a page in your browser, a tool for your own AI app, a bot, a feed reader. The pod's own MCP server is a plugin too.
 
-Plugins you write are yours. Share them as you like.
+Plugins you write are yours. You choose their licence, as long as they use the pod only through this interface and copy no other code from the Mera repositories. The starter is free to copy.
 
 ## Start from the starter
 

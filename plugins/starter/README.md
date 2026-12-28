@@ -4,6 +4,8 @@ The smallest plugin worth copying. It serves a local page that lists your picks,
 routes that return the same data. Copy this folder to start your own plugin: the whole plugin is
 `src/index.ts`, read it top to bottom.
 
+This starter is under the MIT-0 licence (see `LICENSE`), not the AGPL, so copy it, change it and share your plugin under any licence you like.
+
 ## What it serves
 
 It listens on `127.0.0.1` only. The port is `port` in the plugin's section of pod.json, default 8789.

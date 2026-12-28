@@ -22,6 +22,10 @@ An older data server can also lack these. Update it to have them:
 - `windowed headlines`: headlines cannot be ranked by the last 6, 12 or 48 hours. A pod does not use this.
 - `world headlines`: the Mera News app uses it for its World page. A pod does not use it, so nothing changes.
 
+## The one-command setup
+
+The one-command setup doesn't group stories yet. Help is welcome.
+
 ## Tests
 
 The test fakes need the data server's schema. Set `MERA_DATA_SERVER_SCHEMA` to `apps/mera-server-news-api/src/schema.gql` in a `mera-news-data-server` checkout, or put that checkout next to this repository. `npm test` builds first.

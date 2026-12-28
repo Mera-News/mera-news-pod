@@ -28,4 +28,4 @@ The one-command setup doesn't group stories yet. Help is welcome.
 
 ## Tests
 
-The test fakes need the data server's schema. Set `MERA_DATA_SERVER_SCHEMA` to `apps/mera-server-news-api/src/schema.gql` in a `mera-news-data-server` checkout, or put that checkout next to this repository. `npm test` builds first.
+The test fakes need the data server's schema. Set `MERA_DATA_SERVER_SCHEMA` to `apps/mera-server-news-api/src/schema.gql` in a `mera-news-data-server` checkout, as an absolute path, or put that checkout next to this repository. The plugins in `plugins/` need the variable. `npm test` builds first.

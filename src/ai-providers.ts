@@ -50,6 +50,7 @@ export interface Reasoning {
 }
 
 const ANTHROPIC = 'https://api.anthropic.com';
+const OPENROUTER = 'https://openrouter.ai';
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 
 /** Where the endpoint lists its models: this one sends a short page unless asked for more. */
@@ -70,6 +71,8 @@ export function endpointQuirks(origin: string): string[] {
 export function reasoningFor(origin: string, model: string): Reasoning | undefined {
   // A local reasoning model thinks inside max_tokens, and the connection test checks only the status.
   if (LOOPBACK_ORIGIN.test(origin)) return { headroomTokens: 1024 };
+  // Haiku reasons by default here too, and OpenRouter has its own switch. Sonnet and Opus refuse the switch with a 400.
+  if (origin === OPENROUTER && /^anthropic\/claude-haiku-/.test(model)) return { off: { reasoning: { enabled: false } } };
   if (origin !== ANTHROPIC) return undefined;
   if (/^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
   if (/^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };

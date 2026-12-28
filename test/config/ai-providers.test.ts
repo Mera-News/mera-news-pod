@@ -15,6 +15,12 @@ test('each known model gets the reasoning switch it accepts, an unknown one gets
   assert.equal(modelsPath('http://127.0.0.1:11434'), '/models');
 });
 
+test('a suggested model that reasons by default through OpenRouter has it turned off, and one that refuses that is left alone', () => {
+  const O = 'https://openrouter.ai';
+  assert.deepEqual(reasoningFor(O, AI_PROVIDERS.find((p) => p.id === 'openrouter')!.relevanceModel!), { off: { reasoning: { enabled: false } } });
+  assert.equal(reasoningFor(O, 'anthropic/claude-sonnet-5.5'), undefined);
+});
+
 test('every known service has an https address and both suggested models or neither; only Other has no address; local ones are http on 127.0.0.1', () => {
   const ids = AI_PROVIDERS.map((p) => p.id);
   assert.deepEqual(ids, ['anthropic', 'openai', 'openrouter', 'gemini', 'mistral', 'groq', 'ollama', 'lmstudio', 'other']);

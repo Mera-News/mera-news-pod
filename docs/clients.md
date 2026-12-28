@@ -38,7 +38,7 @@ Your assistant adds facts as you talk to it, and asks you to confirm each one be
 
 ## The Mera News website
 
-The website is how you see your news. The MCP plugin only hands data to your assistant. The website runs inside the pod on `127.0.0.1`. Ask your assistant to "open Mera News" (the `open_news_site` tool gives a link that works once, for 10 minutes), or run `npx mera-news-pod-web link` in the `mera-news-pod-plugins/plugins` folder.
+The website is how you see your news. The MCP plugin only hands data to your assistant. The website runs inside the pod on `127.0.0.1`. Ask your assistant to "open Mera News" (the `open_news_site` tool gives a link that works once, for 10 minutes), or run `node web/build/bin/cli.js link` in the `mera-news-pod-plugins/plugins` folder.
 
 - **Feed:** one lane per fact, each loading and scrolling on its own. It shows the picks and the stories left out, each with its reason and level, and the totals at the top.
 - **World:** the top stories by country, each with its full coverage.
@@ -59,8 +59,8 @@ git clone https://github.com/Mera-News/mera-news-pod-plugins
 cd mera-news-pod-plugins
 npm install
 cd plugins
-npm install
-npm run build
+npm ci
+npm run build -w mcp -w web
 ```
 
 Then name it in `pod.json`, by the path of the package:
@@ -73,7 +73,7 @@ Then name it in `pod.json`, by the path of the package:
 
 Restart the pod. `node build/cli.js check` prints the plugin's address. Plugins run inside the pod with its full access to your profile, so only run ones you trust.
 
-For the website, add `plugins/web` from the same checkout the same way, after `mcp`. Then `npx mera-news-pod-web link` prints a link that opens it in one browser tab and works once, for 10 minutes. Add `--home <folder>` when the pod does not use the default home.
+For the website, add `plugins/web` from the same checkout the same way, after `mcp`. Then `node web/build/bin/cli.js link`, run in `plugins/`, prints a link that opens it in one browser tab and works once, for 10 minutes. Add `--home <folder>` when the pod does not use the default home.
 
 ## Plugin settings
 
@@ -92,7 +92,7 @@ The address is `http://127.0.0.1:8787/mcp`.
 
 Every request needs a token. The pod never prints it. It is in `~/.mera-news-pod/data/plugins/mcp/token`, made on first start, readable by you only. Run the commands below in the `mera-news-pod-plugins/plugins` folder.
 
-- `npx mera-news-pod-mcp token --rotate` makes a new token and prints it once. The old one stops working at once.
+- `node mcp/build/bin/cli.js token --rotate` makes a new token and prints it once. The old one stops working at once.
 - Add `--home <folder>` when the pod does not use the default home.
 
 ## Which setups have been run
@@ -166,10 +166,10 @@ For a client that can send neither a header nor OAuth, the plugin can serve the 
 Print the address in the `mera-news-pod-plugins/plugins` folder with:
 
 ```
-npx mera-news-pod-mcp url --base https://pod.example.com
+node mcp/build/bin/cli.js url --base https://pod.example.com
 ```
 
-It looks like `https://pod.example.com/mcp/<token>`. Anyone who holds that address can read your profile and change it, because the address is the token. That is why it is off by default. Keep it out of chat and screenshots, and run `npx mera-news-pod-mcp token --rotate` if it leaks.
+It looks like `https://pod.example.com/mcp/<token>`. Anyone who holds that address can read your profile and change it, because the address is the token. That is why it is off by default. Keep it out of chat and screenshots, and run `node mcp/build/bin/cli.js token --rotate` if it leaks.
 
 ## What the assistant can do
 

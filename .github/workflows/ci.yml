@@ -296,20 +296,21 @@ jobs:
           npx --yes license-checker-rseidelsohn@4.4.2 --production --excludePrivatePackages
           --excludePackages "@nozbe/sqlite@3.46.0;mera-news-client"
           --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;Zlib;(MIT AND Zlib);CC0-1.0;BlueOak-1.0.0"
-      # Each plugin's own runtime dependencies. The pod is a development dependency there and is
-      # checked above. The news store the install archives carry
-      # (with libvips, LGPL-3.0, through sharp) is checked by the store's own check-licenses.mjs.
+      # Each plugin's own runtime dependencies, installed alone: the checker's --production finds
+      # none of them in a workspace. The pod is a development dependency there and is checked above.
+      # The news store the install archives carry (with libvips, LGPL-3.0, through sharp) is checked
+      # by the store's own check-licenses.mjs.
       - name: The plugins' production dependency licenses
         working-directory: plugins
         run: >
-          npx --yes license-checker-rseidelsohn@4.4.2 --production --excludePrivatePackages
+          npm ci --omit=dev && npx --yes license-checker-rseidelsohn@4.4.2 --excludePrivatePackages
           --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;Zlib;(MIT AND Zlib);CC0-1.0;BlueOak-1.0.0"
 
   # A tag such as v0.1.0 publishes a release: the desktop extension (.mcpb), the four install
   # archives, install.sh and install.ps1 with the version stamped in, and SHA256SUMS over them all.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, plugins, archive]
+    needs: [test, windows, local-store, plugins, plugins-windows, archive, licenses]
     runs-on: ubuntu-latest
     permissions:
       contents: write

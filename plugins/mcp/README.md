@@ -33,7 +33,7 @@ Each pick links to an article on its publisher's site. The server tells the AI a
 
 ## Connect an MCP client
 
-Build the package (`npm install` at the root of this repository, then `npm install` and `npm run build` in `plugins/`), then name it in the pod's `pod.json` and restart the pod:
+Build the package (`npm install` at the root of this repository, then `npm ci` and `npm run build -w mcp` in `plugins/`), then name it in the pod's `pod.json` and restart the pod:
 
 ```json
 "plugins": [

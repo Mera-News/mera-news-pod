@@ -6,7 +6,7 @@ Bug reports, ideas and pull requests are welcome.
   write code.
 - Pull requests go to the `main` branch.
 - Before you open one, run `npm install`, `npm run typecheck` and `npm test` at the root, then
-  `npm install`, `npm run build`, `npm run typecheck` and `npm test` in `plugins/`.
+  `npm ci`, `npm run build`, `npm run typecheck` and `npm test` in `plugins/`.
 
 ## Submitting a plugin
 

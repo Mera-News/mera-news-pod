@@ -32,7 +32,7 @@ the pod by hand too, see the pod's
 - [`bundle`](bundle): builds the files in `mera-news/server/` and the `mera-news.mcpb` extension.
 - [`starter`](starter): a local page and three JSON routes for your picks. Copy it to start your own plugin; the pod's [plugin guide](../docs/plugins.md) explains what a plugin gets.
 
-To build and test them: `npm install` at the root of the repository, which builds the pod they run in, then in this folder `npm install`, `npm run build`, `npm run typecheck` and `npm test`. After a change to the pod, run `npm run build` at the root again.
+To build and test them: `npm install` at the root of the repository, which builds the pod they run in, then in this folder `npm ci`, `npm run build`, `npm run typecheck` and `npm test`. After a change to the pod, run `npm run build` at the root again.
 
 ## Community plugins
 

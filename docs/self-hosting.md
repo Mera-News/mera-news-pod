@@ -141,7 +141,7 @@ git pull
 npm install
 ```
 
-and start it again. If you built the plugins too, run `npm install` and `npm run build` in `plugins/` before you start it. The plugins used to have their own repository: if `pod.json` still names a folder ending in `packages/mcp` or `packages/web`, change it to `plugins/mcp` or `plugins/web` in this one. A pod refuses to start on a database written by a newer version, so do not go back to an older version after updating.
+and start it again. If you built the plugins too, run `npm ci` and `npm run build -w mcp -w web` in `plugins/` before you start it. The plugins used to have their own repository: if `pod.json` still names a folder ending in `packages/mcp` or `packages/web`, change it to `plugins/mcp` or `plugins/web` in this one. A pod refuses to start on a database written by a newer version, so do not go back to an older version after updating.
 
 ## Back up
 

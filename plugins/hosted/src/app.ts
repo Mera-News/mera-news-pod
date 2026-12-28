@@ -18,6 +18,8 @@ export interface HostedConfig {
   secret: string;
   /** Sent to the news API on every call, so the edge can tell this server's calls from a flood. */
   edgeToken?: string;
+  /** Takes any key instead of only a person's own, for a test server whose news API has one shared key. */
+  anyKey?: boolean;
   fetch?: typeof fetch;
   now?: () => number;
 }
@@ -26,12 +28,16 @@ const CODE_SECONDS = 60;
 const ACCESS_SECONDS = 3600;
 // Renewed at every refresh, so only a connection left unused this long has to sign in again.
 const REFRESH_SECONDS = 90 * 24 * 3600;
-const MAX_BODY = 64 * 1024;
+// Counted from the sign-in, however often the connection is used.
+const SIGN_IN_SECONDS = 180 * 24 * 3600;
+export const MAX_BODY = 64 * 1024;
 const TIMEOUT_MS = 20_000;
 
 /** Claude names itself by the address of a document it publishes; no other app may sign in. */
 const CLIENT_HOST = 'claude.ai';
 const CLIENT_DOC_MS = 3600_000;
+const PERSON_KEY = /^mera_dk_live_[\w-]{43}$/;
+const ANY_KEY = /^[!-~]{20,200}$/;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 interface Code {
@@ -91,7 +97,7 @@ export function createHosted(config: HostedConfig): (req: Request) => Promise<Re
 
   /** Whether the news API takes this key. A key over its daily limit is still a good key. */
   async function checkKey(key: string): Promise<'good' | 'refused' | 'unknown'> {
-    if (!/^[!-~]{20,200}$/.test(key)) return 'refused';
+    if (!(config.anyKey ? ANY_KEY : PERSON_KEY).test(key)) return 'refused';
     try {
       const query = 'query GetArticlesForTopicsByIds($articleIds: [ID!]!) { articlesForTopicsByIds(articleIds: $articleIds) { articles { _id } } }';
       const reply = (await news(key)({ operationName: 'GetArticlesForTopicsByIds', query, variables: { articleIds: [] } })) as { data?: unknown; errors?: { extensions?: { code?: string } }[] };
@@ -176,26 +182,30 @@ export function createHosted(config: HostedConfig): (req: Request) => Promise<Re
     const client = p.get('client_id') ?? '';
     const grant = p.get('grant_type');
     let key: string;
+    let since = now();
     if (grant === 'authorization_code') {
       const code = open<Code>('code', p.get('code') ?? '');
       const challenge = createHash('sha256').update(p.get('code_verifier') ?? '').digest('base64url');
       if (!code || code.client !== client || code.redirect !== p.get('redirect_uri') || code.challenge !== challenge) return oauthError('invalid_grant');
       key = code.key;
     } else if (grant === 'refresh_token') {
-      const held = open<{ key: string; client: string }>('refresh', p.get('refresh_token') ?? '');
+      const held = open<{ key: string; client: string; since?: number }>('refresh', p.get('refresh_token') ?? '');
       if (!held || held.client !== client) return oauthError('invalid_grant');
       // The one place a disabled key ends the connection: Claude then asks the person to connect again.
       const state = await checkKey(held.key);
       if (state === 'refused') return oauthError('invalid_grant');
       if (state === 'unknown') return oauthError('temporarily_unavailable', 503);
       key = held.key;
+      since = held.since ?? since;
     } else return oauthError('unsupported_grant_type');
+    const left = Math.floor((since - now()) / 1000) + SIGN_IN_SECONDS;
+    const access = Math.min(ACCESS_SECONDS, left);
     return json(200, {
-      access_token: seal('access', { key }, ACCESS_SECONDS),
+      access_token: seal('access', { key }, access),
       token_type: 'Bearer',
-      expires_in: ACCESS_SECONDS,
+      expires_in: access,
       // shortcut: with nothing stored, an older refresh token works until it runs out; keep a store if one must die at once.
-      refresh_token: seal('refresh', { key, client }, REFRESH_SECONDS),
+      refresh_token: seal('refresh', { key, client, since }, Math.min(REFRESH_SECONDS, left)),
       scope: 'news',
     });
   }

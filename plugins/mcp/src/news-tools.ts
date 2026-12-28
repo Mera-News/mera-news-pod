@@ -321,7 +321,7 @@ export function registerNewsTools(tool: Register, { graphql, estimate, old, fixe
       const get = (first: number) => ask<ReportsPage>(graphql, 'GetNewsClusterForArticle', STORY_REPORTS, { articleId: story, first, after: p.c });
       const got = need(await get(Math.min(p.r, REPORTS_PER_STORY)), 'top_stories', !!after).newsClusterForArticle;
       const rows = rowsOf(got?.articles.articles ?? []);
-      const reports = rows.map(({ r }) => ({ title: r.title, publisher: r.publisher, link: r.link, language: r.language, ...(lean ? { publishedAt: r.publishedAt } : {}), ...shown(r.title, r.link, r.publisher, { titleEn: r.title_en }) }));
+      const reports = rows.map(({ r }) => ({ ...(lean ? { id: r.id } : {}), title: r.title, ...(lean && r.title_en ? { title_en: r.title_en } : {}), publisher: r.publisher, link: r.link, language: r.language, ...(lean ? { publishedAt: r.publishedAt } : {}), ...shown(r.title, r.link, r.publisher, { titleEn: r.title_en }) }));
       const pi = got?.articles.pageInfo;
       // The server's cursor ends its whole page, so a cut page is asked again for only the reports kept.
       const make = (k: typeof reports, cut: boolean, c = pi?.endCursor ?? undefined) => {

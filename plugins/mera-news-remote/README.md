@@ -4,11 +4,11 @@ Headlines from thousands of publishers in many languages, in Claude. Every story
 publisher's own site. Mera News gives headlines and links, never article text or pictures.
 
 This plugin holds no program. It connects Claude to the Mera News server at `mcp.mera.news`. For
-news picked by a program on your own computer, use [the local plugin](../mera-news) instead.
+news picked by a program on your own computer, use [the local plugin](https://github.com/Mera-News/mera-news-pod/tree/main/plugins/mera-news) instead.
 
 ## Set up
 
-1. Ask for a Mera News key at https://mera.news/en/api-key. It arrives by email, is for your own use and allows 2,000 requests a day.
+1. Ask for a Mera News key at https://mera.news/en/api-key. It arrives by email, is for your own use and allows 20,000 requests a day.
 2. Install the plugin and choose Connect.
 3. Paste the key into the Mera News page that opens. Never paste it into a chat.
 
@@ -39,9 +39,9 @@ All three only read.
 
 The policy is at https://mera.news/privacy. For this plugin:
 
-- **What reaches Mera Labs:** your news key, and what Claude asks for: the search words, the country or the story. Claude writes the search words from what you ask, so they can say something about you.
-- **What is kept:** the number of requests your key made each day, for its daily limit. Your searches are not logged or stored with your key. The server's technical log holds the time, the page address and the network address and app name of each connection, never a search or a key.
-- **The key:** it is encrypted inside the sign-in token that Claude holds. The server keeps no list of who is signed in.
+- **What reaches Mera Labs:** your news key, and what Claude asks for: the search words, the country or the story. Claude writes the search words from what you ask, so they can say something about you. Mera Labs sends the search words, without your key, to Jina AI to find matching stories.
+- **What is kept:** the number of requests your key made each day, for its daily limit, for two days. Your searches are not logged or stored with your key. The server keeps a record only of failed or refused requests: the time, the page address, the network address, the app name and the referring page, never a search or a key, for 30 days.
+- **The key:** it is encrypted inside the sign-in token that Claude holds. The server keeps no list of who is signed in. The sign-in ends after 90 days without use, and after 180 days at most. Disconnecting in Claude does not turn off the key.
 - **What Anthropic holds:** your chats, the pages Claude builds, and the likes and settings saved in them are in your Claude account, under Anthropic's own privacy policy.
 
 ## Support

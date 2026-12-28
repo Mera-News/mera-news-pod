@@ -3,15 +3,17 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
-import { createHosted } from '../src/app';
+import { createHosted, type HostedConfig } from '../src/app';
+import { createServer } from '../src/server';
 
 const ORIGIN = 'https://mcp.example';
 const NEWS = 'https://news.example/graphql';
 const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const CLAUDE_CODE = 'https://claude.ai/oauth/claude-code-client-metadata';
 const BACK = 'https://claude.ai/api/mcp/auth_callback';
+const KEY = `mera_dk_live_${'k'.repeat(43)}`;
 // The key of a test server can hold base64's other characters.
-const KEY = `mera_dk_test_${'k'.repeat(40)}+/=`;
+const TEST_KEY = `${'t'.repeat(40)}+/=`;
 
 const article = (i: number) => ({
   _id: `a${i}`,
@@ -27,9 +29,9 @@ const article = (i: number) => ({
   publicationSource: { publication_name: 'De Krant' },
 });
 
-function setup() {
+function setup(over: Partial<HostedConfig> = {}) {
   const seen: { url: string; key: string | null; edge: string | null; op: string; variables: any }[] = [];
-  const state = { now: Date.UTC(2026, 0, 1), keys: new Set([KEY]), limited: false, down: false };
+  const state = { now: Date.UTC(2026, 0, 1), keys: new Set([KEY, TEST_KEY]), limited: false, down: false };
   const fake = (async (input: any, init: any) => {
     const url = String(input);
     if (url === CLAUDE || url === CLAUDE_CODE)
@@ -53,7 +55,7 @@ function setup() {
     };
     return Response.json({ data: data[operationName] });
   }) as typeof fetch;
-  const handle = createHosted({ origin: ORIGIN, newsUrl: NEWS, secret: 's'.repeat(32), edgeToken: 'edge', fetch: fake, now: () => state.now });
+  const handle = createHosted({ origin: ORIGIN, newsUrl: NEWS, secret: 's'.repeat(32), edgeToken: 'edge', fetch: fake, now: () => state.now, ...over });
   return { handle, seen, state };
 }
 type Setup = ReturnType<typeof setup>;
@@ -120,7 +122,7 @@ test('a pasted key signs in, and the key is never readable in an address, a page
 
 test('a wrong key shows the page again without the key in it, and a news API that is down says so', async () => {
   const s = setup();
-  const wrong = await paste(s, `mera_dk_test_${'w'.repeat(43)}`);
+  const wrong = await paste(s, `mera_dk_live_${'w'.repeat(43)}`);
   assert.equal(wrong.status, 400);
   const body = await wrong.text();
   assert.match(body, /did not work/);
@@ -131,6 +133,13 @@ test('a wrong key shows the page again without the key in it, and a news API tha
   s.state.down = false;
   s.state.limited = true;
   assert.equal((await paste(s, KEY)).status, 303, 'a key over its limit still connects');
+});
+
+test('only a key made for a person is asked about, unless the server is told to take a test key', async () => {
+  const s = setup();
+  for (const key of [TEST_KEY, `mera_dk_test_${'k'.repeat(43)}`, `${KEY}k`, KEY.slice(0, -1), `${KEY.slice(0, -1)}+`]) assert.equal((await paste(s, key)).status, 400, key);
+  assert.equal(s.seen.length, 0, 'the news API was not asked');
+  assert.equal((await paste(setup({ anyKey: true }), TEST_KEY)).status, 303);
 });
 
 test('only Claude may sign in, and only to its own addresses', async () => {
@@ -192,6 +201,23 @@ test('tokens run out, refresh, never stand in for each other, and end when the k
   assert.deepEqual(await off.json(), { error: 'invalid_grant' });
 });
 
+test('a connection in use ends 180 days after the sign-in, and refreshing does not move that day', async () => {
+  const s = setup();
+  const day = 24 * 3600 * 1000;
+  let t: any = await signIn(s);
+  for (const days of [60, 60, 59.99]) {
+    s.state.now += days * day;
+    const res = await refresh(s, t.refresh_token);
+    assert.equal(res.status, 200);
+    t = await res.json();
+  }
+  assert.equal(t.expires_in, 864, 'the last access token ends with the connection');
+  s.state.now += 0.02 * day;
+  const over = await refresh(s, t.refresh_token);
+  assert.equal(over.status, 400);
+  assert.deepEqual(await over.json(), { error: 'invalid_grant' });
+});
+
 test('three read-only tools with titles, and instructions that fit', async () => {
   const s = setup();
   const client = await connect(s, (await signIn(s)).access_token);
@@ -227,6 +253,13 @@ test('every story has its headline, publisher, time, language and link, and no t
     assert.doesNotMatch(JSON.stringify(out), /ARTICLE TEXT|img\.example|show line/);
   }
   assert.ok(s.seen.every((c) => c.key === KEY && c.edge === 'edge'));
+});
+
+test('a report in one story has its id and English headline, so a page can keep a like and read it out', async () => {
+  const s = setup();
+  const client = await connect(s, (await signIn(s)).access_token);
+  const { reports } = textOf(await client.callTool({ name: 'top_stories', arguments: { story: 'a1', limit: 2 } }));
+  assert.deepEqual(reports.map((r: any) => [r.id, r.title_en]), [['a0', 'Headline 0'], ['a1', 'Headline 1']]);
 });
 
 test('paging goes on from nextCursor', async () => {
@@ -280,4 +313,23 @@ test('nothing is ever logged, and a body that is too large or a batch is refused
   assert.equal(big.status, 413);
   const batch = await s.handle(new Request(`${ORIGIN}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${access_token}`, 'content-type': 'application/json' }, body: '[]' }));
   assert.equal(batch.status, 400, 'a batch would hide many calls behind one request');
+});
+
+test('the Node server turns away a body over 64 KB before the app sees it', async () => {
+  const sizes: number[] = [];
+  const server = createServer(async (req) => {
+    sizes.push((await req.text()).length);
+    return new Response('ok');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const { port } = server.address() as { port: number };
+    const send = (n: number) => fetch(`http://127.0.0.1:${port}/token`, { method: 'POST', body: 'x'.repeat(n) }).then((r) => r.status);
+    assert.equal(await send(64 * 1024), 200);
+    assert.equal(await send(64 * 1024 + 1), 413);
+    assert.deepEqual(sizes, [64 * 1024]);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
 });

@@ -417,8 +417,10 @@ export function createKeepRunning(deps: KeepRunningDeps) {
 
   async function launcherState() {
     const available = launcherAvailable();
-    if (available !== 'yes') return { available, on: false };
+    // `app` tells the website this is the one-command install, which runs without any AI app and opens from its icon.
+    if (available !== 'yes') return { app: true, available, on: false };
     return {
+      app: true,
       available,
       on: launcherOn(),
       broken: false,

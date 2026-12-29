@@ -130,3 +130,16 @@ test('store errors pass through with a lower-cased code and the store\'s message
     await r.stop();
   }
 });
+
+test('setup is offered only the starter sets it can load, the worldwide one included', async () => {
+  const sets = ['country:NLD', 'country:GLOBAL', 'country:THE KOREA HERALD', 'language:nl', 'language:es_es', 'language:en\n'].map((selector) => ({ selector, kind: selector.split(':')[0], code: selector.split(':')[1], publications: 3 }));
+  const store = await fakeStore({ ...ingest, StarterSets: () => ({ data: { starterSets: sets } }), LoadFeeds: () => ({ data: { loadFeeds: { loaded: 3, created: 3, updated: 0 } } }) });
+  const { r, get, post } = await signedIn(store.host);
+  try {
+    assert.deepEqual((await get('/api/sources/starters/')).body.sets.map((s: any) => s.selector), ['country:NLD', 'country:GLOBAL', 'language:nl']);
+    assert.equal((await post('/api/sources/starters/', { only: ['country:GLOBAL'] })).status, 200);
+  } finally {
+    await r.stop();
+    await store.close();
+  }
+});

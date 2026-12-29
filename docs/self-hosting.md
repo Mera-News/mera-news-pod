@@ -25,7 +25,7 @@ Where things live:
 - Your profile and picks: `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows).
 - The app files and the store for your own sources: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
 
-The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOCALAPPDATA%\Mera News\mera-news.cmd` on Windows. The installer does not add it to your `PATH`, so type its full path, or add the folder to `PATH` yourself.
+The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOCALAPPDATA%\Mera News\mera-news.cmd` on Windows. The installer does not add it to your `PATH`, so run it by its full path, for example `~/.mera-news/mera-news status`, or in PowerShell `& "$env:LOCALAPPDATA\Mera News\mera-news.cmd" status`. The table writes it as `mera-news`. `--help` lists the commands and `--version` says which version you have.
 
 | Command | What it does |
 |---|---|
@@ -33,8 +33,8 @@ The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOC
 | `mera-news status` | Says whether it runs, which version, and where the news comes from. |
 | `mera-news stop` | Stops it and waits until it has stopped. |
 | `mera-news update` | Installs the newest version. |
-| `mera-news mcp` | Connects an AI agent, see [clients](clients.md#connect-an-ai-agent). |
 | `mera-news uninstall` | Removes the app. It keeps both folders above and prints where they are. Add `--delete-data` to remove them too. |
+| `mera-news mcp` | Connects an AI app. The app runs this for you, see [clients](clients.md#connect-an-ai-agent). |
 
 Without the installer, the Mera News extension for Claude Desktop, or the plugin for Claude Code, also runs a pod: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). The rest of this guide is for setting up the pod yourself, and for running everything yourself, the data server included.
 

@@ -427,6 +427,7 @@ test('installed on macOS: turning it on writes a LaunchAgent that runs the Mera 
   const { k, calls, root, file } = setup({ installed: () => true, env: {}, homeName: '.mera-news-pod' });
   const off = await k.state();
   assert.deepEqual([off.available, off.on, off.copiesKey, off.log], ['yes', false, false, path.join(root, 'Mera News app', 'logs', 'launcher.log')]);
+  assert.equal('app' in off && off.app, true, 'the website words this install on its own');
   assert.ok(off.node, 'the launcher brings its own Node.js, so none is asked for');
   assert.equal((await k.turnOn()).on, true);
   const text = fs.readFileSync(file, 'utf8');
@@ -515,7 +516,7 @@ test('installed on macOS: a LaunchAgent the person wrote is never touched', asyn
   const handWritten = '<plist><dict><key>Label</key><string>news.mera.pod</string></dict></plist>\n';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, handWritten);
-  assert.deepEqual(await k.state(), { available: 'other_agent', on: false });
+  assert.deepEqual(await k.state(), { app: true, available: 'other_agent', on: false });
   await assert.rejects(k.turnOn(), { code: 'not_available' });
   await k.turnOff();
   assert.equal(fs.readFileSync(file, 'utf8'), handWritten);
@@ -590,7 +591,7 @@ test('installed on Linux with no systemd user session, it says so and writes not
       throw new Error(`Failed to connect to bus: ${args.join(' ')}`);
     },
   });
-  assert.deepEqual(await k.state(), { available: 'no_systemd', on: false });
+  assert.deepEqual(await k.state(), { app: true, available: 'no_systemd', on: false });
   await assert.rejects(k.turnOn(), { code: 'not_available' });
   assert.ok(!fs.existsSync(deps.unitDir));
 });

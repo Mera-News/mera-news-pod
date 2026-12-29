@@ -69,6 +69,11 @@ interface NewsArticleIn {
 const TOP_PAGE = `query GetTopHeadlinesForCountry($countryCode: String, $first: Int, $after: String) { topHeadlinesForCountry(countryCode: $countryCode, first: $first, after: $after) { headlines { clusterSize publisherCount cursor article { ${ARTICLE_FIELDS} } } pageInfo { endCursor hasNextPage } } }`;
 const TOP_STORIES = `query GetTopHeadlinesForCountry($countryCode: String, $first: Int, $after: String) { topHeadlinesForCountry(countryCode: $countryCode, first: $first, after: $after) { headlines { clusterSize article { ${ARTICLE_FIELDS} } } pageInfo { endCursor hasNextPage } } }`;
 const STORY_REPORTS = `query GetNewsClusterForArticle($articleId: ID!, $first: Int, $after: String) { newsClusterForArticle(articleId: $articleId) { clusterSize articles(first: $first, after: $after) { articles { ${ARTICLE_FIELDS} } pageInfo { endCursor hasNextPage } } } }`;
+// Asked only when a first page of top stories is empty: the one-computer store builds none, and says so here.
+const SERVER_STATUS = `query NewsServerStatus { newsServerStatus { headlineEditionsBuilt } }`;
+// Marks a top_stories cursor that goes on in the newest articles.
+const NEWEST_CURSOR = 'newest:';
+const NEWEST_SAY = "These are the newest articles from the person's own sources, not the most reported stories. Say so when you show them.";
 /** Reports listed per story in one reply, when the person asks for every publisher of a story. */
 const REPORTS_PER_STORY = 25;
 
@@ -335,6 +340,22 @@ export function registerNewsTools(tool: Register, { graphql, estimate, old, fixe
     }
     let p = after ? decode('top_stories', country ?? '', after) : start('top_stories', country ?? '', limit);
     const args = country ? { country } : {};
+    // The newest articles stand in for top stories the server does not build. The hosted server (lean) never does this.
+    const newestPageOf = (after: string | null) =>
+      ask<{ articlesForCountry: Articles }>(graphql, 'GetArticlesForCountry', LATEST, { countryCode: country ?? null, first: Math.min(p.r, PER_REPLY, NEWEST_MAX), after, order: 'NEWEST' });
+    const newestReply = (page: Articles) => {
+      const rows = rowsOf(page.articles).slice(0, p.r);
+      const make = (k: Row[], cut: boolean) => {
+        const r = p.r - k.length;
+        const c = cut ? (k.length ? page.itemCursors?.[k.at(-1)!.i] : undefined) : page.pageInfo.hasNextPage ? page.pageInfo.endCursor : undefined;
+        const stories = k.map(({ r: { language: _, ...a } }) => ({ ...a, ...shown(a.title, a.link, a.publisher, { titleEn: a.title_en }) }));
+        const paging = r > 0 && c ? more('top_stories', args, 'after', { ...p, c: NEWEST_CURSOR + c, r }) : undefined;
+        return { scope: country ?? 'world', newest: true, summary: { stories: k.length }, stories, ...(cut ? { truncated: true } : {}), ...pagingOf(true, paging, NEWEST_SAY) };
+      };
+      const { kept, cut } = fit(rows, make, estimate);
+      return ok(make(kept, cut), estimate);
+    };
+    if (!lean && p.c?.startsWith(NEWEST_CURSOR)) return newestReply(need(await newestPageOf(p.c.slice(NEWEST_CURSOR.length)), 'top_stories', true).articlesForCountry);
     const reply = (k: { s: StoryOut }[], cut: boolean, tail: object) => ({
       scope: country ?? 'world',
       windowHours: 24,
@@ -357,6 +378,13 @@ export function registerNewsTools(tool: Register, { graphql, estimate, old, fixe
     // An older news server pages by its page-end cursor, so a cut page is asked again for only the headlines kept.
     const older = !a;
     const page = need(a ?? (await get(TOP_STORIES, Math.min(p.r, PER_REPLY))), 'top_stories', !!after).topHeadlinesForCountry;
+    if (!lean && !p.c && page.headlines.length === 0) {
+      const status = await ask<{ newsServerStatus: { headlineEditionsBuilt: boolean } }>(graphql, 'NewsServerStatus', SERVER_STATUS, {});
+      if (status.data?.newsServerStatus?.headlineEditionsBuilt === false) {
+        const newest = need(await newestPageOf(null), 'top_stories', false).articlesForCountry;
+        if (newest.articles.length) return newestReply(newest);
+      }
+    }
     const rows = rowsFrom(page.headlines).slice(0, p.r);
     const end = page.pageInfo.endCursor ?? undefined;
     const tail = (k: typeof rows, cut: boolean, again?: string) => {

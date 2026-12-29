@@ -108,7 +108,15 @@ function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void 
           return (
             <div key={p.id} className="flex flex-col gap-2 rounded-[14px] border bg-card p-4">
               {!l.running ? (
-                <p>{p.name} is not running. Open it, then come back.</p>
+                <p>
+                  {p.name} is not running. Open it, then come back.
+                  {p.setupUrl && (
+                    <>
+                      {' '}
+                      <ProviderLink href={p.setupUrl}>Get {p.name}</ProviderLink>
+                    </>
+                  )}
+                </p>
               ) : l.models.length > 0 ? (
                 <>
                   <p>{p.name} is running.</p>
@@ -131,16 +139,11 @@ function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void 
             </div>
           );
         })}
-      {detect && running.length === 0 &&
-        (detect.machine.canRunLocal ? (
-          <p>
-            Download Ollama from <ProviderLink href="https://ollama.com/download">ollama.com/download</ProviderLink>
-          </p>
-        ) : (
-          <p>
-            This computer has {detect.machine.memoryGb} GB of memory{detect.machine.freeDiskGb === null ? '' : ` and ${detect.machine.freeDiskGb} GB free`}. An AI provider will work better.
-          </p>
-        ))}
+      {detect && running.length === 0 && !detect.machine.canRunLocal && (
+        <p>
+          This computer has {detect.machine.memoryGb} GB of memory{detect.machine.freeDiskGb === null ? '' : ` and ${detect.machine.freeDiskGb} GB free`}. An AI provider will work better.
+        </p>
+      )}
       {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
       <Button variant="ghost" className="self-start" disabled={busy} onClick={onBack}>
         Back

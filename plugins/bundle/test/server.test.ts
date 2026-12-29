@@ -402,6 +402,27 @@ describe('the bundle, run as an AI app runs it', () => {
     } else assert.equal(code, 0, err);
   });
 
+  it('answers help, version and an unknown command, and serves with no command unless a person typed it', () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'mera-bundle-help-'));
+    // Nothing here may reach a real install or the internet, whatever the program does.
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, MERA_POD_HOME: path.join(home, 'pod'), MERA_NEWS_APP_HOME: path.join(home, 'no-app'), MERA_NEWS_DATA_SERVER_URL: 'http://127.0.0.1:9' };
+    const terminal = path.join(home, 'terminal.cjs');
+    writeFileSync(terminal, "Object.defineProperty(process.stdin, 'isTTY', { value: true });\n");
+    const cmd = (args: string[], node: string[] = []) => spawnSync(process.execPath, [...node, path.join(dir, 'server.cjs'), ...args], { env, encoding: 'utf8', input: '', timeout: 20_000 });
+    for (const [args, node] of [[['--help']], [['-h']], [['help']], [['uninstall', '--help']], [[], ['--require', terminal]]] as [string[], string[]?][]) {
+      const r = cmd(args, node);
+      assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`);
+      for (const name of ['open', 'status', 'stop', 'update', 'uninstall', 'mcp']) assert.match(r.stdout, new RegExp(`^  ${name} +\\S`, 'm'), args.join(' '));
+    }
+    const { version } = JSON.parse(readFileSync(path.join(pkg, 'manifest.json'), 'utf8'));
+    for (const flag of ['--version', '-v']) assert.equal(cmd([flag]).stdout, `${version}\n`);
+    const unknown = cmd(['stauts']);
+    assert.equal(unknown.status, 1);
+    assert.equal(unknown.stdout, '');
+    assert.match(unknown.stderr, /^Mera News has no command "stauts"\.\nUsage: mera-news <command>/);
+    assert.ok(!existsSync(path.join(home, 'pod')), 'none of these starts Mera News');
+  });
+
   it('the plugin folder carries this build', () => {
     // The marketplaces install from git, so the built files are committed; CI rebuilds and compares.
     // Both as committed: a Windows checkout changes the line endings on disk.

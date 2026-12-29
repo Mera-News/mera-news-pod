@@ -24,5 +24,9 @@ function regionName(alpha2: string): string {
   }
 }
 
+const ALPHA2_TO_ALPHA3 = new Map([...ALPHA3_TO_ALPHA2].map(([a3, a2]) => [a2, a3] as const));
+/** The alpha-3 code of a browser's alpha-2 region. */
+export const alpha3For = (alpha2: string) => ALPHA2_TO_ALPHA3.get(alpha2);
+
 /** A country's name from its alpha-3 code (a starter set's code), or the code. */
 export const countryNameFor3 = (alpha3: string) => (ALPHA3_TO_ALPHA2.has(alpha3) ? regionName(ALPHA3_TO_ALPHA2.get(alpha3)!) : alpha3);

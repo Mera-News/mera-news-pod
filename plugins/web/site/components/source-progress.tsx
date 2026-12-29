@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useApi, useConnection } from '@/components/session';
+import { awaitFirstStories } from '@/lib/first-read';
 import { cn } from '@/lib/utils';
 
 export interface LocalFeed {
@@ -18,6 +19,7 @@ export interface SourcesReply {
   feeds: LocalFeed[];
   status: {
     articles: number;
+    lastIngestAt: string | null;
     ingest: { feedsTotal: number; feedsDone: number; articlesNew: number } | null;
     model: { state: string; doneBytes: number; totalBytes: number | null; message: string | null };
   };
@@ -35,14 +37,53 @@ export function progressLine(s: SourcesReply['status']): string | null {
   return null;
 }
 
+/** True when the news comes from the store on this computer, which groups no reports. */
+export function useOwnSources() {
+  const c = useConnection();
+  return c.kind === 'ready' && /^127\.0\.0\.1:\d{1,5}$/.test(c.status.dataServer.host);
+}
+
+export const FIRST_READ = 'Mera News is reading your sources for the first time.';
+const NOT_WAITING = { reading: false, line: null };
+
+/**
+ * For a list of news that came back empty: while the person's own sources are read for the first time,
+ * asks `list` again until it has stories, and once more at the end of the read. `of` names the list, so
+ * another one starts anew. Null until it is known whether a read is under way.
+ */
+export function useFirstRead(empty: boolean, of: string | null, list: () => Promise<(() => void) | null>): { reading: boolean; line: string | null } | null {
+  const waiting = useOwnSources() && empty;
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => {
+    if (waiting) setSince(of);
+  }, [waiting, of]);
+  const waits = since !== null && since === of;
+  const get = useApi();
+  const [first, setFirst] = useState<{ reading: boolean; line: string | null } | null>(null);
+  const again = useRef(list);
+  again.current = list;
+
+  useEffect(() => {
+    if (!waits) return;
+    setFirst(null);
+    return awaitFirstStories({
+      sources: () => get<SourcesReply>('/api/sources/'),
+      list: () => again.current(),
+      onState: (reading, d) => setFirst({ reading, line: d && progressLine(d.status) }),
+      page: document,
+    });
+  }, [waits, get]);
+
+  return waiting ? first : NOT_WAITING;
+}
+
 /**
  * Polls the own-sources store every 3 s while its model is not ready or a read is under way, and stops when done.
  * `nonce` restarts the polling after a change; `onData` gets every answer. Renders nothing when the news is not from this computer.
  */
 export function SourceProgress({ onData, nonce = 0, className }: { onData?: (d: SourcesReply) => void; nonce?: number; className?: string }) {
-  const c = useConnection();
   const get = useApi();
-  const own = c.kind === 'ready' && /^127\.0\.0\.1:\d{1,5}$/.test(c.status.dataServer.host);
+  const own = useOwnSources();
   const [line, setLine] = useState<string | null>(null);
   const sink = useRef(onData);
   sink.current = onData;

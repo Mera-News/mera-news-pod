@@ -15,7 +15,7 @@ import { appHome, installed, supervised } from '../../web/src/app-home';
 import { createKeepRunning, logFile, systemDeps } from '../../web/src/keep-running';
 import { ensureConfig } from './config';
 import * as cli from './launcher/cli';
-import { run } from './launcher/supervisor';
+import { run, VERSION } from './launcher/supervisor';
 
 const START_TIMEOUT_MS = 30_000;
 
@@ -167,8 +167,24 @@ const commands: Record<string, () => Promise<void>> = {
   setup: () => cli.runSetup(appHome(), args),
 };
 
+const HELP = `Usage: mera-news <command>
+
+  open       Open the website, starting Mera News first if needed.
+  status     Say whether it runs, its version and where the news comes from.
+  stop       Stop Mera News.
+  update     Install the newest version.
+  uninstall  Remove Mera News. Add --delete-data to remove your data too.
+  mcp        Connect an AI app. The app runs this for you.
+`;
+/** Writes and then exits: a pipe on macOS is asynchronous. */
+const say = (to: NodeJS.WriteStream, text: string, code = 0) => void to.write(text, () => process.exit(code));
+const asksHelp = command === 'help' || [command, ...args].some((a) => a === '--help' || a === '-h');
+
 // Always run: a desktop app may start this file in an Electron utility process, where require.main is not this module.
 if (command === 'session-hint') printSessionHint();
+// Apps start this file with no command, over pipes. Only a person at a terminal has one on standard input.
+else if (asksHelp || (!command && process.stdin.isTTY)) say(process.stdout, HELP);
+else if (command === '--version' || command === '-v') say(process.stdout, `${VERSION}\n`);
 else if (command && Object.hasOwn(commands, command))
   commands[command]().then(
     () => process.exit(0),
@@ -177,8 +193,9 @@ else if (command && Object.hasOwn(commands, command))
       process.exit(1);
     },
   );
-else
+else if (!command || command === 'serve' || command === 'run')
   (command === 'serve' ? serve() : command === 'run' ? run() : main()).catch((error) => {
     console.error(`Mera News could not start: ${oneLine(error)}`);
     process.exit(1);
   });
+else say(process.stderr, `Mera News has no command "${command}".\n${HELP}`, 1);

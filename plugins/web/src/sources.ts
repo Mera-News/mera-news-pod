@@ -7,7 +7,7 @@ import { NewsError } from './news';
 type Services = Pick<PodServices, 'reading'>;
 
 const LOOPBACK = /^127\.0\.0\.1:\d{1,5}$/;
-const SELECTOR = /^(country:[A-Z]{3}|language:[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/;
+const SELECTOR = /^(country:([A-Z]{3}|GLOBAL)|language:[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/;
 
 const FEED = 'id url name publisherId countryCode languageCode status reason lastSuccessAt lastFetchAt articles';
 const STATUS = 'articles lastIngestAt fetching feeds { total ok failed notFetched } ingest { startedAt feedsTotal feedsDone articlesNew } model { id state doneBytes totalBytes message } problems { code message }';
@@ -53,7 +53,9 @@ export function createSources(services: Services) {
         return { feeds: f.feeds, status: s.localStatus };
       },
       async '/api/sources/starters/'() {
-        return { sets: (await call<{ starterSets: unknown[] }>('StarterSets', 'query StarterSets { starterSets { selector kind code publications } }')).starterSets };
+        const { starterSets } = await call<{ starterSets: { selector: string }[] }>('StarterSets', 'query StarterSets { starterSets { selector kind code publications } }');
+        // Only sets the load below takes: the feed list holds a few codes that name nothing.
+        return { sets: starterSets.filter((s) => SELECTOR.test(s.selector)) };
       },
     } as Record<string, (q: URLSearchParams) => Promise<unknown>>,
     writes: {

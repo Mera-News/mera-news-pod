@@ -81,7 +81,10 @@ export function PhoneWorldBar({
   flagOf,
   all,
   show,
+  newest,
 }: {
+  /** The list is the newest articles from the person's own sources. */
+  newest: boolean;
   chips: string[];
   scope: string;
   q: string;
@@ -151,7 +154,7 @@ export function PhoneWorldBar({
       )}
       {help && !searching && (
         <p id="world-help" className="text-[14px] text-pretty text-muted-foreground">
-          The most reported stories of the last 24 hours, most reported first. No AI ranks this list.
+          {newest ? 'The newest articles from your sources, newest first.' : 'The most reported stories of the last 24 hours, most reported first.'} No AI ranks this list.
         </p>
       )}
       {!q && (

@@ -9,6 +9,7 @@ import { Reason } from '@/components/lane';
 import { LevelChip, NoteBox, ReadOn, SourceRow, StoryImage } from '@/components/phone/ui';
 import { PublisherLink } from '@/components/publisher-link';
 import { ApiError, useApi, useConnection, usePost } from '@/components/session';
+import { useOwnSources } from '@/components/source-progress';
 import { PublisherLine } from '@/components/top-bar';
 import { buttonVariants } from '@/components/ui/button';
 import { closeDetail, detailGone, followText, knownStory, recheckDetail, useDetailId, type DetailStory } from '@/lib/detail';
@@ -278,6 +279,7 @@ type Coverage = { reports: Report[]; next: string | null; state: 'loading' | 'mo
 /** Every other report of the story, from every publisher, a page at a time as the reader scrolls. */
 function Coverage({ story }: { story: DetailStory }) {
   const get = useApi();
+  const own = useOwnSources();
   const headingId = useId();
   const [c, setC] = useState<Coverage>({ reports: [], next: null, state: 'loading' });
   const end = useRef<HTMLDivElement>(null);
@@ -326,7 +328,7 @@ function Coverage({ story }: { story: DetailStory }) {
         </h3>
         <p className="text-[12px] text-muted-foreground tabular-nums max-md:text-[14px]">
           {none
-            ? 'One report so far'
+            ? own ? 'One report' : 'One report so far'
             : c.state === 'end'
               ? `${plural(c.reports.length, 'other report')} from ${plural(publishers, 'publisher')}`
               : c.reports.length
@@ -335,7 +337,7 @@ function Coverage({ story }: { story: DetailStory }) {
         </p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin] max-md:overflow-visible max-md:px-4 max-md:pb-[calc(env(safe-area-inset-bottom)+24px)]">
-        {none && <p className="pt-4 text-pretty text-muted-foreground max-md:px-1 max-md:text-[15px]">No other publisher has reported this story yet. When others do, Mera News groups them here.</p>}
+        {none && !own && <p className="pt-4 text-pretty text-muted-foreground max-md:px-1 max-md:text-[15px]">No other publisher has reported this story yet. When others do, Mera News groups them here.</p>}
         {c.reports.length > 0 && (
           <ul className="flex flex-col max-md:gap-2">
             {c.reports.map((r) => (

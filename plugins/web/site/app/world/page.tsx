@@ -7,6 +7,7 @@ import { Heading } from '@/components/heading';
 import { PublisherLine, TopBar } from '@/components/top-bar';
 import { SearchField } from '@/components/search-field';
 import { ApiError, useApi } from '@/components/session';
+import { FIRST_READ, useFirstRead, useOwnSources } from '@/components/source-progress';
 import { PhoneWorldBar } from '@/components/phone/world';
 import { ClusterCard, ClusterSkeleton } from '@/components/story-card';
 import { Button } from '@/components/ui/button';
@@ -47,10 +48,11 @@ function World() {
   if (!q && !chips.includes(scope)) chips.push(scope);
 
   const phone = usePhone();
+  const own = useOwnSources();
   return (
     <>
       {phone ? (
-        <PhoneWorldBar chips={chips} scope={scope} q={q} nameOf={nameOf} flagOf={flagOf} all={countries?.all} show={show} />
+        <PhoneWorldBar newest={own} chips={chips} scope={scope} q={q} nameOf={nameOf} flagOf={flagOf} all={countries?.all} show={show} />
       ) : (
       <TopBar end={<SearchField placeholder="Search all news" value={q} onSearch={(text) => show(text ? { q: text } : { c: scope })} />}>
         <ToggleGroup aria-label="Top stories for" value={q ? [] : [scope]} onValueChange={(v: unknown[]) => typeof v[0] === 'string' && show({ c: v[0] })} className="flex-wrap">
@@ -151,6 +153,17 @@ function TopStories({ scope, name, phone }: { scope: string; name: string; phone
 
   useEffect(() => void load(null), [load]);
 
+  const first = useFirstRead(state === 'end' && stories.length === 0, scope, async () => {
+    const page = await get<{ stories: Story[]; nextCursor: string | null }>(`/api/top/?c=${scope}`);
+    // A reader already further down keeps their place.
+    if (!page.stories.length || stories.length > page.stories.length) return null;
+    return () => {
+      setStories(page.stories);
+      setNext(page.nextCursor);
+      setState(page.nextCursor ? 'more' : 'end');
+    };
+  });
+
   // The next page loads before the reader reaches the end of this one.
   useEffect(() => {
     const el = sentinel.current;
@@ -161,6 +174,11 @@ function TopStories({ scope, name, phone }: { scope: string; name: string; phone
   }, [state, next, load]);
 
   const where = scope === WORLD ? 'the world' : name;
+  // The one-computer store ranks and groups nothing: its list is the newest articles. An empty one carries no mark.
+  const own = useOwnSources();
+  const newest = stories.length ? !!stories[0].newest : own;
+  const from = scope === WORLD ? 'your sources' : `your sources in ${name}`;
+  const count = (n: number) => `${n.toLocaleString('en')}${more}`;
   const reports = stories.reduce((n, s) => n + s.reports, 0);
   const more = state !== 'end' ? '+' : '';
   return (
@@ -174,25 +192,34 @@ function TopStories({ scope, name, phone }: { scope: string; name: string; phone
         <Heading
           id="top-title"
           title="Top stories"
-          lead={`The most reported stories in ${where} over the last 24 hours, most reported first. Full coverage shows every publisher that carries a story. No AI ranks this page.`}
-          numbers={stories.length ? [['Stories', `${stories.length.toLocaleString('en')}${more}`], ['Reports', `${reports.toLocaleString('en')}${more}`]] : []}
+          lead={
+            newest
+              ? `The newest articles from ${from}, newest first. No AI ranks this page.`
+              : `The most reported stories in ${where} over the last 24 hours, most reported first. Full coverage shows every publisher that carries a story. No AI ranks this page.`
+          }
+          numbers={!stories.length ? [] : newest ? [['Articles', count(stories.length)]] : [['Stories', count(stories.length)], ['Reports', count(reports)]]}
         />
       )}
-      {state === 'end' && stories.length === 0 ? (
-        <p className="px-7 py-10 text-muted-foreground max-md:px-5">No top stories in {where} in the last 24 hours.</p>
+      {state === 'end' && stories.length === 0 && first ? (
+        <div role="status" className="px-7 py-10 text-muted-foreground max-md:px-5">
+          <p>{first.reading ? FIRST_READ : newest ? `No news from ${from} yet.` : `No top stories in ${where} in the last 24 hours.`}</p>
+          {first.line && <p className="tabular-nums">{first.line}</p>}
+        </div>
       ) : (
-        <Grid busy={state === 'loading'}>
+        <Grid busy={state === 'loading' || !stories.length}>
           {stories.map((s, i) => (
             <ClusterCard key={s.id} story={s} lead={i === 0} />
           ))}
-          {state === 'loading' && <Skeletons n={stories.length ? 4 : phone ? 3 : 5} lead={!stories.length} />}
+          {(state === 'loading' || (state === 'end' && !stories.length)) && <Skeletons n={stories.length ? 4 : phone ? 3 : 5} lead={!stories.length} />}
         </Grid>
       )}
       {state === 'error' && error && <Problem error={error} retry={() => void load(stories.length ? next : null)} />}
       <div ref={sentinel} aria-hidden className="h-px" />
       {state === 'end' && stories.length > 0 && (
         <p className="mx-7 mt-8 border-t pt-5 text-muted-foreground tabular-nums max-md:mx-4 max-md:px-1 max-md:text-[14px]">
-          {`That is every top story in ${where} from the last 24 hours, ${plural(stories.length, 'story', 'stories')} in all.`}
+          {newest
+            ? `That is every article from ${from}, ${plural(stories.length, 'article')} in all.`
+            : `That is every top story in ${where} from the last 24 hours, ${plural(stories.length, 'story', 'stories')} in all.`}
         </p>
       )}
     </section>
@@ -206,6 +233,7 @@ function SearchResults({ q, phone }: { q: string; phone: boolean }) {
   const [stories, setStories] = useState<Story[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
+  const own = useOwnSources();
   const load = useCallback(() => {
     setStories(null);
     setError(null);
@@ -226,7 +254,7 @@ function SearchResults({ q, phone }: { q: string; phone: boolean }) {
         <Heading
           id="search-title"
           title={`Results for “${q}”`}
-          lead="Mera News searches the news of the last 48 hours and shows up to 25 of the best matches, with reports of one story shown together. Searches are not saved."
+          lead={`Mera News searches the news of the last 48 hours and shows up to 25 of the best matches${own ? '' : ', with reports of one story shown together'}. Searches are not saved.`}
           numbers={stories?.length ? [['Stories', stories.length.toLocaleString('en')]] : []}
         />
       )}

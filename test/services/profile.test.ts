@@ -410,6 +410,9 @@ test('setup counts a fact past the first page of 50', async () => {
     assert.deepEqual(await pod.first, { ready: true });
     await pod.ask('holdReads', true);
     for (let i = 0; i < 50; i++) await pod.ask('plantFact', { statement: `Interest number ${i}`, status: 'done', topics: [{ text: `topic ${i}` }] });
+    // Facts made in one millisecond are listed by their random ids, so the last one is planted only once the clock is past the others.
+    const newest = Math.max(...(await pod.ask('factRows')).map((f: any) => Date.parse(f.createdAt)));
+    await until(async () => Date.now(), (now) => now > newest, 'the clock to pass the newest fact');
     await pod.ask('plantFact', { statement: 'Follows sailing', status: 'pending', metadata: MARK });
     const first = await profile(pod);
     assert.equal(first.nextOffset, 50);

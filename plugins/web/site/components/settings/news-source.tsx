@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { ApiError, useApi, usePost, useRestarting } from '@/components/session';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { countryNameFor3, KEY_PAGE } from '@/lib/key-request';
-import { languageName, plural } from '@/lib/news';
+import { KEY_PAGE } from '@/lib/key-request';
+import { plural } from '@/lib/news';
+import { setName, shownSets, type StarterSet } from '@/lib/starters';
 import { cn } from '@/lib/utils';
 
 interface Source {
@@ -104,7 +105,7 @@ export function NewsSourceChooser({ onSaved }: { onSaved?: () => void }) {
       </div>
       <div className={cn(CARD, ownOff && 'opacity-60')}>
         <p className="font-medium">My own sources</p>
-        <p className="text-muted-foreground">First setup takes about 10 minutes.</p>
+        <p className="text-muted-foreground">First setup takes a few minutes. It downloads about 150 MB once.</p>
         {ownOff && (
           <p className="text-[13px]">
             <span className="font-medium">Your own sources need Mera News installed with its one command.</span> <span className="text-muted-foreground">Use Mera News as the source for now.</span>
@@ -124,22 +125,16 @@ export function NewsSourceChooser({ onSaved }: { onSaved?: () => void }) {
   );
 }
 
-interface StarterSet {
-  selector: string;
-  kind: string;
-  code: string;
-  publications: number;
-}
-
-const setLabel = (s: StarterSet) => `${s.kind === 'country' ? countryNameFor3(s.code) : languageName(s.code)} (${plural(s.publications, 'publication')})`;
-
-/** The first sources of the person's own store: starter sets by country or language, and one site or feed address. */
+/** The first sources of the person's own store: site or feed addresses, one after another, and starter sets by country or language. */
 export function StarterPicker({ onDone }: { onDone: () => void }) {
   const get = useApi();
   const post = usePost();
   const [sets, setSets] = useState<StarterSet[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [address, setAddress] = useState('');
+  const [added, setAdded] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -155,45 +150,87 @@ export function StarterPicker({ onDone }: { onDone: () => void }) {
   }, [get]);
 
   const toggle = (sel: string) => setChosen((c) => (c.includes(sel) ? c.filter((x) => x !== sel) : c.length < 20 ? [...c, sel] : c));
-  const next = async () => {
+  const run = async (action: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      if (chosen.length) await post('/api/sources/starters/', { only: chosen });
-      if (address.trim()) await post('/api/sources/add/', { address: address.trim() });
-      onDone();
+      await action();
     } catch (e) {
       setError(asError(e));
     } finally {
       setBusy(false);
     }
   };
+  const add = async () => {
+    if (!address.trim()) return;
+    const r = await post<{ feed?: { name?: string } }>('/api/sources/add/', { address: address.trim() });
+    setAdded((a) => [...a, r.feed?.name || address.trim()]);
+    setAddress('');
+  };
+  const next = () =>
+    run(async () => {
+      if (chosen.length) await post('/api/sources/starters/', { only: chosen });
+      await add();
+      onDone();
+    });
+  const shown = sets ? shownSets(sets, { query, all, locales: navigator.languages, chosen }) : [];
 
   return (
     <div className="flex max-w-[60ch] flex-col gap-4">
-      <p className="font-medium">Choose where your news comes from</p>
-      <div className="flex flex-wrap gap-2">
-        {sets?.map((s) => (
-          <button
-            key={s.selector}
-            type="button"
-            aria-pressed={chosen.includes(s.selector)}
-            disabled={busy}
-            onClick={() => toggle(s.selector)}
-            className={cn('rounded-full border px-3 py-1.5 text-[13px] transition-colors hover:border-primary/60 aria-pressed:border-primary aria-pressed:bg-muted', 'max-md:min-h-11')}
-          >
-            {setLabel(s)}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1.5">
+      <form
+        className="flex flex-col gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(add);
+        }}
+      >
         <label htmlFor="starter-address" className="text-[12px] text-muted-foreground">
           Add a site or feed address
         </label>
-        <Input id="starter-address" inputMode="url" autoCapitalize="off" spellCheck={false} maxLength={500} value={address} disabled={busy} onChange={(e) => setAddress(e.target.value)} />
-      </div>
+        <div className="flex gap-2">
+          {/* Read only, not disabled, while it is added: the next address is typed where the last one was. */}
+          <Input id="starter-address" inputMode="url" autoCapitalize="off" spellCheck={false} maxLength={500} value={address} readOnly={busy} onChange={(e) => setAddress(e.target.value)} />
+          <Button type="submit" variant="outline" disabled={busy || !address.trim()}>
+            Add
+          </Button>
+        </div>
+        {added.length > 0 && (
+          <ul role="status" className="text-[13px] text-muted-foreground">
+            {added.map((name, i) => (
+              <li key={i}>Added {name}</li>
+            ))}
+          </ul>
+        )}
+      </form>
+      {sets && (
+        <div className="flex flex-col gap-2">
+          <Input type="search" aria-label="Search languages and countries" placeholder="Search languages and countries" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {/* Scrolls on its own, so Next stays in reach with every set shown. */}
+          <div className="flex max-h-[34dvh] flex-wrap content-start gap-2 overflow-y-auto p-px">
+            {shown.map((s) => (
+              <button
+                key={s.selector}
+                type="button"
+                aria-pressed={chosen.includes(s.selector)}
+                disabled={busy}
+                onClick={() => toggle(s.selector)}
+                className={cn('rounded-full border px-3 py-1.5 text-[13px] transition-colors hover:border-primary/60 aria-pressed:border-primary aria-pressed:bg-muted', 'max-md:min-h-11')}
+              >
+                {setName(s)} ({plural(s.publications, 'publication')})
+              </button>
+            ))}
+            {shown.length === 0 && <p className="text-muted-foreground">No language or country is called that.</p>}
+          </div>
+          {!all && !query.trim() && sets.length > shown.length && (
+            <Button variant="ghost" size="sm" className="self-start" onClick={() => setAll(true)}>
+              Show all
+            </Button>
+          )}
+        </div>
+      )}
       <Problem error={error} />
-      <Button className="self-start" disabled={busy || (!chosen.length && !address.trim())} onClick={() => void next()}>
+      <Button className="self-start" disabled={busy || (!chosen.length && !added.length && !address.trim())} onClick={() => void next()}>
         Next
       </Button>
     </div>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { PhoneHeader } from '@/components/phone/ui';
 import { ApiError, useConnection, usePost } from '@/components/session';
-import { SourceProgress, type SourcesReply } from '@/components/source-progress';
+import { SourceProgress, useOwnSources, type SourcesReply } from '@/components/source-progress';
 import { TopBar } from '@/components/top-bar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +24,7 @@ const host = (url: string) => {
 export default function SourcesPage() {
   const c = useConnection();
   const phone = usePhone();
+  const own = useOwnSources();
   const post = usePost();
   const [data, setData] = useState<SourcesReply | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -46,7 +47,6 @@ export default function SourcesPage() {
   }, []);
 
   if (c.kind !== 'ready') return null;
-  const own = /^127\.0\.0\.1:\d{1,5}$/.test(c.status.dataServer.host);
   const title = <h1 className={phone ? 'text-[22px] font-bold' : 'text-[17px] font-semibold tracking-[-0.01em]'}>Sources</h1>;
   const head = phone ? <PhoneHeader>{title}</PhoneHeader> : <TopBar>{title}</TopBar>;
 

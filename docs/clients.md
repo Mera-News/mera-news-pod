@@ -41,7 +41,7 @@ Your assistant adds facts as you talk to it, and asks you to confirm each one be
 The website is how you see your news. The MCP plugin only hands data to your assistant. The website runs inside the pod on `127.0.0.1`. Ask your assistant to "open Mera News" (the `open_news_site` tool gives a link that works once, for 10 minutes), or run `node web/build/bin/cli.js link` in the `mera-news-pod/plugins` folder.
 
 - **Feed:** one lane per fact, each loading and scrolling on its own. It shows the picks and the stories left out, each with its reason and level, and the totals at the top.
-- **World:** the top stories by country, each with its full coverage.
+- **World:** the top stories by country, each with its full coverage. With My own sources, it lists the newest articles instead.
 - **Following:** the stories you follow and their timelines.
 - **You:** your facts and their topics, your digest times, the AI service, Mera News on this computer, Appearance (light, dark or system), Keep running, and Sign out.
 

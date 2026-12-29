@@ -12,6 +12,8 @@ export interface Report {
 export interface Story extends Report {
   image?: string;
   reports: number;
+  /** Set when the list is the newest articles, not the most reported stories. */
+  newest?: true;
 }
 
 export interface Country {
@@ -48,7 +50,7 @@ const names = (() => {
 /** A language code as its English name: nl is Dutch. Unknown codes show nothing. */
 export function languageName(code: string): string {
   if (!code || code === 'und') return '';
-  const base = code.split('-')[0];
+  const base = code.split(/[-_]/)[0];
   try {
     const n = names?.of(base);
     return n && n !== base ? n : base.toUpperCase();

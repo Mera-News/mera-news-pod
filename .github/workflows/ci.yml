@@ -14,7 +14,7 @@ env:
   DATA_SERVER_REV: 1f030ae704861fef49b08b3c173d308f2dd87feb
   # The data server commit whose one-computer store (local/) the local-store job runs and the
   # install archives carry.
-  LOCAL_STORE_REV: 1f030ae704861fef49b08b3c173d308f2dd87feb
+  LOCAL_STORE_REV: 9ac34a93573bc55053b5919c7c3f7352b1e6ddb0
 
 jobs:
   test:

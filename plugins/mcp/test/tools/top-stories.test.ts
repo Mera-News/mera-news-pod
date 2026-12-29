@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assertShow, fakeServices, json, run } from './helpers';
+import { registerNewsTools } from '../../src/news-tools';
+import { assertShow, estimate, fakeServices, json, run } from './helpers';
 
 type Body = { operationName: string; query: string; variables: Record<string, any> };
 
@@ -198,4 +199,79 @@ test('top_stories: a bad country is refused before anything is asked', async () 
   assert.equal(res.isError, true);
   assert.equal(json(res).code, 'bad_input');
   assert.equal(calls.length, 0);
+});
+
+/** A news server with no top headlines: `built` is what its status says, `count` how many newest articles it holds. */
+function noHeadlines(built: boolean, count: number) {
+  const all = Array.from({ length: count }, (_, i) => article(`n${i}`));
+  return stub((b) => {
+    if (b.operationName === 'NewsServerStatus') return { data: { newsServerStatus: { headlineEditionsBuilt: built } } };
+    if (b.operationName === 'GetTopHeadlinesForCountry') return { data: { topHeadlinesForCountry: { headlines: [], pageInfo: { endCursor: null, hasNextPage: false } } } };
+    const from = b.variables.after ? Number(b.variables.after.slice(2)) + 1 : 0;
+    const page = all.slice(from, from + b.variables.first);
+    const last = from + page.length - 1;
+    return { data: { articlesForCountry: { articles: page, itemCursors: page.map((_, i) => `n:${from + i}`), pageInfo: { endCursor: page.length ? `n:${last}` : null, hasNextPage: last + 1 < count } } } };
+  });
+}
+
+test('top_stories: a news server that builds no top stories gives its newest articles, says so, and pages them', async () => {
+  const { calls, services } = noHeadlines(false, 70);
+  const r = await run({ services });
+  try {
+    const c = await r.client();
+    const first = json(await c.callTool({ name: 'top_stories', arguments: { country: 'NLD', limit: 60 } }));
+    assert.equal(first.newest, true);
+    assert.match(first.next, /These are the newest articles from the person's own sources, not the most reported stories\. Say so when you show them\. Call top_stories with .*: 10 of the 60 asked for are still to come\.$/);
+    assert.equal(first.stories.length, 50);
+    assert.deepEqual([first.scope, first.windowHours, first.summary], ['NLD', undefined, { stories: 50 }]);
+    assert.equal(first.stories[0].reportCount, undefined, 'nobody counted how widely a newest article is reported');
+    assertShow(first.stories[0]);
+    assert.doesNotMatch(JSON.stringify(first), /SECRET|img\.example/);
+    const last = json(await c.callTool({ name: 'top_stories', arguments: { country: 'NLD', after: first.nextCursor } }));
+    assert.deepEqual(last.stories.map((s: any) => s.id), Array.from({ length: 10 }, (_, i) => `n${50 + i}`));
+    assert.match(last.next, /not the most reported stories\. Say so when you show them\.$/);
+    assert.equal(last.nextCursor, undefined);
+    assert.deepEqual(calls.map((x) => x.operationName), ['GetTopHeadlinesForCountry', 'NewsServerStatus', 'GetArticlesForCountry', 'GetArticlesForCountry'], 'the next page goes straight on in the newest articles');
+    assert.deepEqual(calls[3].variables, { countryCode: 'NLD', first: 10, after: 'n:49', order: 'NEWEST' });
+  } finally {
+    await r.stop();
+  }
+});
+
+test('top_stories: a newest page too large for one reply goes on right after the last article kept', async () => {
+  const { calls, services } = noHeadlines(false, 50);
+  const long = services.news.graphql;
+  services.news.graphql = async (b: unknown) => {
+    const reply = (await long(b as any)) as any;
+    for (const a of reply.data?.articlesForCountry?.articles ?? []) a.title = a.title_en = 'Long '.repeat(90);
+    return reply;
+  };
+  const r = await run({ services });
+  try {
+    const c = await r.client();
+    const first = json(await c.callTool({ name: 'top_stories', arguments: { limit: 50 } }));
+    const kept = first.stories.length;
+    assert.ok(first.truncated && kept > 0 && kept < 50, String(kept));
+    await c.callTool({ name: 'top_stories', arguments: { after: first.nextCursor } });
+    assert.equal(calls.at(-1)!.variables.after, `n:${kept - 1}`);
+  } finally {
+    await r.stop();
+  }
+});
+
+test('top_stories: a server that builds top stories keeps its empty answer for a country with none', async () => {
+  const { calls, services } = noHeadlines(true, 5);
+  const body = json(await call(services, { country: 'NPL' }));
+  assert.deepEqual([body.stories, body.windowHours, body.summary, body.newest], [[], 24, { stories: 0, reports: 0 }, undefined]);
+  assert.doesNotMatch(body.next, /newest/);
+  assert.deepEqual(calls.map((x) => x.operationName), ['GetTopHeadlinesForCountry', 'NewsServerStatus']);
+});
+
+test('top_stories: the hosted server (lean) asks nothing more and gives its empty answer as before', async () => {
+  const { calls, services } = noHeadlines(false, 5);
+  let top: ((input: any) => Promise<any>) | undefined;
+  registerNewsTools((name, fn) => name === 'top_stories' && (top = fn as (input: any) => Promise<any>), { graphql: (b) => services.news.graphql(b as any), estimate, old: new Set(), fixes: { key: '', unavailable: '' }, lean: true });
+  const body = json(await top!({ limit: 5 }));
+  assert.deepEqual(body, { scope: 'world', windowHours: 24, summary: { stories: 0, reports: 0 }, stories: [] });
+  assert.deepEqual(calls.map((x) => x.operationName), ['GetTopHeadlinesForCountry']);
 });

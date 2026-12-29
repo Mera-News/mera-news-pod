@@ -2,7 +2,7 @@
 
 ![The Mera News website on a computer: one column of picked stories for each fact, each with a short reason and a link to the publisher](assets/pod-website.png)
 
-*This is the website, one of the plugins that come with the pod. You can use it, use another plugin, or build your own.*
+*This is the website, one of the plugins that come with the pod. The columns with reasons need an AI service, or an AI app that picks. Without one, it shows the newest articles from your sources.*
 
 **Run Mera News on your own computer: it reads the news for you and picks the stories that matter to your life. You choose how to see them.**
 
@@ -18,7 +18,7 @@ On Windows, in PowerShell:
 irm https://mera.news/install.ps1 | iex
 ```
 
-Linux and Windows need a 64-bit Intel or AMD processor.
+Linux and Windows need a 64-bit Intel or AMD processor. With your own sources on an Apple silicon Mac, expect a 112 MB download, about 560 MB on disk (145 MB of it a search model downloaded once), and about 1.1 GB of memory during the first setup, then 400 to 500 MB.
 
 A pod is for one person. A pick is a headline and a link to the publisher, with a short reason. The pod never summarises an article. This project is in development.
 
@@ -28,8 +28,8 @@ The pod does the reading and the picking. Plugins are how you reach it. They are
 
 | Plugin | What you get |
 |---|---|
-| [Website](plugins/web) | Mera News in your browser, as in the picture: a column for each of your facts, top stories by country, the stories you follow, and your profile |
-| [MCP server](plugins/mcp) | Mera News inside your AI app: ask for your news, add facts, search headlines, see the most reported stories, or get a digest at the times you choose |
+| [Website](plugins/web) | Mera News in your browser, as in the picture: a column for each of your facts, top stories by country (with your own sources, the newest articles), the stories you follow, and your profile |
+| [MCP server](plugins/mcp) | Mera News inside your AI app: ask for your news, add facts, search headlines, see the most reported stories (with your own sources, the newest articles), or get a digest at the times you choose |
 | [Starter](plugins/starter) | A small page and three JSON routes with your picks, in one file, for you to copy and change |
 | Your own | Any interface you want: another page, a bot, a widget, a screen on the wall |
 

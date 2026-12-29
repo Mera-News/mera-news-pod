@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Headline } from '@/components/headline';
 import { PublisherLink } from '@/components/publisher-link';
 import { ApiError, useApi } from '@/components/session';
+import { FIRST_READ, useFirstRead } from '@/components/source-progress';
 import { Meta } from '@/components/story-card';
 import { detailLink } from '@/lib/detail';
 import { storyHref, updated, type FollowedStory } from '@/lib/followed';
@@ -70,6 +71,11 @@ export function Browse() {
     );
   }, [get, scope]);
 
+  const first = useFirstRead(stories?.length === 0, scope, async () => {
+    const r = await get<{ stories: Story[] }>(`/api/top/?c=${scope}`);
+    return r.stories.length ? () => setStories(r.stories) : null;
+  });
+
   const publishers = useMemo(() => [...new Set((stories ?? []).map((s) => s.publisher).filter(Boolean))], [stories]);
   const newest = useMemo(() => [...(followed ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [followed]);
 
@@ -100,10 +106,10 @@ export function Browse() {
         >
           {failed ? (
             <Note>{failed.message} {failed.next}</Note>
-          ) : stories === null ? (
+          ) : stories === null || (stories.length === 0 && !first) ? (
             <div aria-busy aria-hidden className="h-16 animate-pulse rounded-[12px] bg-muted" />
           ) : stories.length === 0 ? (
-            <Note>No top stories to show right now.</Note>
+            <p role="status" className="text-[13px] text-muted-foreground">{first?.reading ? FIRST_READ : 'No top stories to show right now.'}</p>
           ) : (
             stories.map((s) => (
               <article key={s.id} className="flex flex-col gap-1.5 rounded-[12px] border bg-card p-3.5">

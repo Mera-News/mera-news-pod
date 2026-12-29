@@ -705,7 +705,9 @@ export function AppearanceSection() {
 const GUIDE = 'https://github.com/Mera-News/mera-news-pod/blob/main/docs/self-hosting.md#keep-it-running';
 
 interface KeepRunningState {
-  available: 'yes' | 'not_mac' | 'not_bundled' | 'other_agent';
+  /** Installed with the one command: its own login entry, and an icon to open it. */
+  app?: boolean;
+  available: 'yes' | 'not_mac' | 'not_bundled' | 'other_agent' | 'no_systemd';
   on: boolean;
   /** On, but naming a Node.js that was removed, so macOS cannot start it. */
   broken?: boolean;
@@ -746,6 +748,29 @@ export function KeepRunningSection() {
       setBusy(false);
     }
   };
+
+  if (state?.app) {
+    const name = 'Start when my computer starts';
+    const why =
+      state.available === 'no_systemd'
+        ? 'This computer has no systemd user session, so Mera News cannot start by itself when you log in.'
+        : state.available === 'other_agent'
+          ? 'A login item you set up yourself already uses the name Mera News needs, so Mera News leaves it as it is.'
+          : 'Mera News runs until you stop it or restart your computer. Open it again from its icon.';
+    return (
+      <Section id="keep-running" title={name} lead={why}>
+        {state.available === 'yes' ? (
+          <div className="flex flex-col items-start gap-2">
+            {state.on && <p>On. Mera News starts when you log in to this computer.</p>}
+            <Button variant={state.on ? 'outline' : 'default'} disabled={busy} onClick={() => void set(!state.on)}>
+              {busy ? 'Saving' : state.on ? 'Turn off' : name}
+            </Button>
+            <Problem error={error} />
+          </div>
+        ) : null}
+      </Section>
+    );
+  }
 
   const title = 'Keep Mera News running';
   const lead = 'Mera News runs while your AI app is open. Keep it running to have it read the news after you quit the app, while this Mac is awake.';
@@ -868,6 +893,9 @@ export function SignOutSection() {
   const post = usePost();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const get = useApi();
+  const [app, setApp] = useState(false);
+  useEffect(() => void get<KeepRunningState>('/api/keep-running/').then((s) => setApp(Boolean(s.app)), () => undefined), [get]);
   const signOut = async () => {
     setBusy(true);
     setError(null);
@@ -881,7 +909,7 @@ export function SignOutSection() {
     }
   };
   return (
-    <Section id="sign-out" title="Sign out" lead="Tabs stay signed in when Mera News restarts. Sign out every tab on this computer, this one too. To open Mera News again, ask your assistant.">
+    <Section id="sign-out" title="Sign out" lead={`Tabs stay signed in when Mera News restarts. Sign out every tab on this computer, this one too. To open Mera News again, ${app ? 'use its icon' : 'ask your assistant'}.`}>
       <Button variant="outline" className="self-start" disabled={busy} onClick={() => void signOut()}>
         {busy ? 'Signing out' : 'Sign out every tab'}
       </Button>

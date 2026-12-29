@@ -42,7 +42,7 @@
     "api_key": {
       "type": "string",
       "title": "News key",
-      "description": "For Mera News: a key from the form at https://mera.news/en/api-key (test key, 2,000 requests a day, for your own use). For your own news server: the key you set on it, or nothing if it runs open.",
+      "description": "For Mera News: a key from the form at https://mera.news/en/api-key (test key, 20,000 requests a day, for your own use). For your own news server: the key you set on it, or nothing if it runs open.",
       "sensitive": true,
       "required": false
     },

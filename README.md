@@ -50,7 +50,7 @@ Open it again later with the Mera News icon. [Running your own pod](docs/self-ho
 
 ## Choose where the news comes from
 
-- **Mera News, with a key:** news from thousands of publishers in many languages. [Ask for a key](https://mera.news/en/api-key) and it arrives by email. It is a test key for your own use, with 2,000 requests a day, and it may be turned off without notice.
+- **Mera News, with a key:** news from thousands of publishers in many languages. [Ask for a key](https://mera.news/en/api-key) and it arrives by email. It is a test key for your own use, with 20,000 requests a day, and it may be turned off without notice.
 - **Your own news server:** you choose the feeds, and need no key from Mera Labs. Pick **My own sources** on the Mera News page (not on an Intel Mac), or set up [mera-news-data-server](https://github.com/Mera-News/mera-news-data-server).
 
 Both read the RSS feeds that publishers publish. The sources come from [mera-news-rss-feeds](https://github.com/Mera-News/mera-news-rss-feeds), a public list sorted by country. If you run your own server you pick from that list or add any feed address you know. If a source is missing, you can add it to the list for everyone.

@@ -7,7 +7,7 @@ stops when it closes, unless you [keep it running](#keep-mera-news-running-macos
 First choose where the news comes from:
 
 - **From Mera News** (`api.mera.news`), the quickest: ask for a key with the form at
-  https://mera.news/en/api-key (it arrives by email and is a test key: 2,000 requests a day, for your own use), install the plugin and paste the key into "News key".
+  https://mera.news/en/api-key (it arrives by email and is a test key: 20,000 requests a day, for your own use), install the plugin and paste the key into "News key".
   Never paste the key into a chat.
 - **From your own news server:** set up the
   [data server](https://github.com/Mera-News/mera-news-data-server/blob/main/docs/self-host.md), then

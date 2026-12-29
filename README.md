@@ -18,7 +18,7 @@ On Windows, in PowerShell:
 irm https://mera.news/install.ps1 | iex
 ```
 
-Linux and Windows need a 64-bit Intel or AMD processor. With your own sources on an Apple silicon Mac, expect a 112 MB download, about 560 MB on disk (145 MB of it a search model downloaded once), and about 1.1 GB of memory during the first setup, then 400 to 500 MB.
+Linux and Windows need a 64-bit Intel or AMD processor. With your own sources on an Apple silicon Mac, expect a 112 MB download, about 560 MB on disk (145 MB of it a search model downloaded once), and about 1.4 GB of memory during the first setup, then about 650 MB.
 
 A pod is for one person. A pick is a headline and a link to the publisher, with a short reason. The pod never summarises an article. This project is in development.
 

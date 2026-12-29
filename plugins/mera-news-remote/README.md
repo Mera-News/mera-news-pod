@@ -17,9 +17,10 @@ support@mera.news.
 
 ## Example prompts
 
-- "Build me a news page like Tinder: one headline per card, swipe right to like, and show me more like the ones I liked."
+- "Build the news page I open every morning: a front page for London, with sections for housing, transport and football. Link every headline."
 - "Make a newspaper front page of today's top stories in the Netherlands, with a link to every article."
-- "What is the latest news about cycling in Utrecht? Then show how other publishers report the biggest story."
+- "Show me the latest headlines as cards. I swipe right to like and left to skip, and get more like the ones I liked."
+- "What is the latest news about transport in London? Then show how other publishers report the biggest story."
 
 A page Claude builds this way gets fresh headlines each time you open or refresh it, and what you
 like is saved in your Claude account. To change how it ranks stories, ask Claude. Pages that use a

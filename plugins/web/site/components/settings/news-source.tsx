@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApiError, useApi, usePost, useRestarting } from '@/components/session';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -83,6 +84,20 @@ export function NewsSourceChooser({ onSaved }: { onSaved?: () => void }) {
     );
   }
 
+  if (source.kind === 'own' && !changing) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <p>Your news comes from your own sources.</p>
+        <Link href="/sources/" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          Sources
+        </Link>
+        <Button variant="outline" size="sm" onClick={() => setChanging(true)}>
+          Change
+        </Button>
+      </div>
+    );
+  }
+
   const ownOff = !source.supervised || !source.ownSources;
   return (
     <div className="flex flex-col gap-3">
@@ -132,7 +147,7 @@ export function StarterPicker({ onDone }: { onDone: () => void }) {
   const [sets, setSets] = useState<StarterSet[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [address, setAddress] = useState('');
-  const [added, setAdded] = useState<string[]>([]);
+  const [added, setAdded] = useState<{ id: string; name: string }[]>([]);
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -164,8 +179,8 @@ export function StarterPicker({ onDone }: { onDone: () => void }) {
   };
   const add = async () => {
     if (!address.trim()) return;
-    const r = await post<{ feed?: { name?: string } }>('/api/sources/add/', { address: address.trim() });
-    setAdded((a) => [...a, r.feed?.name || address.trim()]);
+    const r = await post<{ feed: { id: string; name: string } }>('/api/sources/add/', { address: address.trim() });
+    setAdded((a) => [...a.filter((f) => f.id !== r.feed.id), { id: r.feed.id, name: r.feed.name || address.trim() }]);
     setAddress('');
   };
   const next = () =>
@@ -197,8 +212,8 @@ export function StarterPicker({ onDone }: { onDone: () => void }) {
         </div>
         {added.length > 0 && (
           <ul role="status" className="text-[13px] text-muted-foreground">
-            {added.map((name, i) => (
-              <li key={i}>Added {name}</li>
+            {added.map((f) => (
+              <li key={f.id}>Added {f.name}</li>
             ))}
           </ul>
         )}

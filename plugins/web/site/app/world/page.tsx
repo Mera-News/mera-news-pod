@@ -153,7 +153,7 @@ function TopStories({ scope, name, phone }: { scope: string; name: string; phone
 
   useEffect(() => void load(null), [load]);
 
-  const first = useFirstRead(state === 'end' && stories.length === 0, scope, async () => {
+  const first = useFirstRead(stories.length || (state === 'end' ? 0 : null), scope, async () => {
     const page = await get<{ stories: Story[]; nextCursor: string | null }>(`/api/top/?c=${scope}`);
     // A reader already further down keeps their place.
     if (!page.stories.length || stories.length > page.stories.length) return null;
@@ -226,7 +226,7 @@ function TopStories({ scope, name, phone }: { scope: string; name: string; phone
   );
 }
 
-/** All of Mera News searched by words: its best matches from the last 48 hours. */
+/** All of Mera News searched by words: its best matches from the last 48 hours, or from everything the person's own store holds. */
 function SearchResults({ q, phone }: { q: string; phone: boolean }) {
   const get = useApi();
   const router = useRouter();
@@ -248,13 +248,17 @@ function SearchResults({ q, phone }: { q: string; phone: boolean }) {
     <section aria-labelledby="search-title" className="flex flex-col pb-4">
       {phone ? (
         <PhoneLead id="search-title" title={`Results for “${q}”`}>
-          Up to 25 of the best matches from the last 48 hours. Searches are not saved.
+          Up to 25 of the best matches from {own ? 'your sources' : 'the last 48 hours'}. Searches are not saved.
         </PhoneLead>
       ) : (
         <Heading
           id="search-title"
           title={`Results for “${q}”`}
-          lead={`Mera News searches the news of the last 48 hours and shows up to 25 of the best matches${own ? '' : ', with reports of one story shown together'}. Searches are not saved.`}
+          lead={
+            own
+              ? 'Mera News searches your sources and shows up to 25 of the best matches. Searches are not saved.'
+              : 'Mera News searches the news of the last 48 hours and shows up to 25 of the best matches, with reports of one story shown together. Searches are not saved.'
+          }
           numbers={stories?.length ? [['Stories', stories.length.toLocaleString('en')]] : []}
         />
       )}
@@ -266,7 +270,7 @@ function SearchResults({ q, phone }: { q: string; phone: boolean }) {
         </Grid>
       ) : stories.length === 0 ? (
         <div className="flex flex-col items-start gap-3 px-7 py-10 max-md:px-5">
-          <p className="text-muted-foreground">No news matches this in the last 48 hours. Try other words.</p>
+          <p className="text-muted-foreground">No news matches this in {own ? 'your sources' : 'the last 48 hours'}. Try other words.</p>
           <Button variant="outline" size="sm" onClick={() => router.push('/world/')}>
             Back to top stories
           </Button>

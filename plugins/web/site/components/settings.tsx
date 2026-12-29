@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref }
 import { AiTeach } from '@/components/ai-teach';
 import { Pills } from '@/components/phone/ui';
 import { ApiError, useApi, usePost, type Status } from '@/components/session';
+import { useOwnSources } from '@/components/source-progress';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -49,7 +50,8 @@ const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([]
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /** How Mera News reads the news, in plain words. With no AI service it reads nothing on its own, so "paused" would mislead. */
-export function readingLine(s: Status): string {
+export function readingLine(s: Status, own: boolean): string {
+  if (!s.ai && own) return 'Mera News reads your sources every 30 minutes.';
   if (!s.ai) return 'Your assistant fetches the news when you ask, or when your digest runs.';
   if (s.reading !== 'on') return 'Reading is paused. Your profile can still change while it is paused.';
   if (s.readingNow) return 'Mera News is reading the news now.';
@@ -58,6 +60,7 @@ export function readingLine(s: Status): string {
 }
 
 export function PodSection({ status }: { status: Status }) {
+  const own = useOwnSources();
   // Fixes addressed to the assistant are for it to act on, not for this page.
   const problems = status.problems.filter((p) => p.who === 'person');
   const here = 'this computer';
@@ -65,7 +68,7 @@ export function PodSection({ status }: { status: Status }) {
     <Section id="pod" title={`Mera News on ${here}`} lead={`Mera Labs keeps no copy of your profile. It stays on ${here}${status.ai ? ', and your AI service sees your facts to make topics and picks' : ''}.`}>
       <dl className="grid grid-cols-[minmax(96px,auto)_1fr] gap-x-6 gap-y-3">
         <dt className="text-muted-foreground">Reading</dt>
-        <dd>{readingLine(status)}</dd>
+        <dd>{readingLine(status, own)}</dd>
         {status.ai && status.lastRunAt && (
           <>
             <dt className="text-muted-foreground">Last read</dt>
@@ -73,7 +76,7 @@ export function PodSection({ status }: { status: Status }) {
           </>
         )}
         <dt className="text-muted-foreground">News from</dt>
-        <dd>{status.dataServer.host}</dd>
+        <dd>{own ? 'Your own sources' : status.dataServer.host}</dd>
         {problems.length > 0 && (
           <>
             <dt className="text-muted-foreground">To fix</dt>

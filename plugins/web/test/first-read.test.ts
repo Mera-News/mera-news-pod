@@ -19,7 +19,7 @@ test('the first read is pending until every source was fetched and a fetch finis
 });
 
 /** Answers in turn (the last one for good), and a page that can be hidden. */
-function waiting(answers: [ReadState | Error, stories: boolean][]) {
+function waiting(answers: [ReadState | Error, stories: boolean][], shown = false) {
   const page = Object.assign(new EventTarget(), { hidden: false }) as unknown as Document & { hidden: boolean };
   const seen: string[] = [];
   let asked = 0;
@@ -32,6 +32,7 @@ function waiting(answers: [ReadState | Error, stories: boolean][]) {
     },
     list: async () => (now[1] ? () => void seen.push('stories') : null),
     onState: (reading) => void seen.push(reading ? 'reading' : 'empty'),
+    shown,
     page,
     every: 1,
   });
@@ -47,6 +48,13 @@ test('an empty list is asked for again until the stories arrive, and once more w
   await sleep(80);
   assert.deepEqual(w.seen, ['reading', 'reading', 'stories', 'reading', 'reading', 'stories', 'empty']);
   assert.equal(w.asked(), 5);
+});
+
+test('a list that already has stories is asked for once more, when the read is over', async () => {
+  const w = waiting([[fetching, true], [fetching, true], [done, true]], true);
+  await sleep(60);
+  assert.deepEqual(w.seen, ['reading', 'reading', 'stories', 'empty']);
+  assert.equal(w.asked(), 3);
 });
 
 test('a finished read that brought nothing says so and stops', async () => {

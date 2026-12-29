@@ -71,7 +71,7 @@ export function Browse() {
     );
   }, [get, scope]);
 
-  const first = useFirstRead(stories?.length === 0, scope, async () => {
+  const first = useFirstRead(stories?.length ?? null, scope, async () => {
     const r = await get<{ stories: Story[] }>(`/api/top/?c=${scope}`);
     return r.stories.length ? () => setStories(r.stories) : null;
   });

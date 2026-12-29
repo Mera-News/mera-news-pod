@@ -1,5 +1,5 @@
 // The first read of the person's own sources: every list is empty until something has been fetched,
-// so an empty one is asked for again until the read is over.
+// so it is asked for again until the read is over.
 
 /** The part of `/api/sources/` this reads. */
 export interface ReadState {
@@ -14,8 +14,8 @@ export const firstReadPending = ({ feeds, status }: ReadState) =>
 const EVERY_MS = 3000;
 
 /**
- * Asks for an empty list every few seconds, until it has stories, and once more when the read is over,
- * for the sources that came in later. A hidden page asks nothing. Returns the function that stops it.
+ * Asks for an empty list every few seconds until it has stories, and for any list once more when the
+ * read is over, for the sources that came in later. A hidden page asks nothing. Returns the function that stops it.
  */
 export function awaitFirstStories<S extends ReadState>(o: {
   sources: () => Promise<S>;
@@ -23,12 +23,14 @@ export function awaitFirstStories<S extends ReadState>(o: {
   list: () => Promise<(() => void) | null>;
   /** `reading` while the read goes on; false, with the list still empty, once it is over. */
   onState: (reading: boolean, sources: S | null) => void;
+  /** The list already has stories. */
+  shown?: boolean;
   page: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
   every?: number;
 }): () => void {
   let live = true;
   let busy = false;
-  let shown = false;
+  let shown = !!o.shown;
   let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {

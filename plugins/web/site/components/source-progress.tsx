@@ -47,21 +47,25 @@ export const FIRST_READ = 'Mera News is reading your sources for the first time.
 const NOT_WAITING = { reading: false, line: null };
 
 /**
- * For a list of news that came back empty: while the person's own sources are read for the first time,
- * asks `list` again until it has stories, and once more at the end of the read. `of` names the list, so
- * another one starts anew. Null until it is known whether a read is under way.
+ * While the person's own sources are read for the first time, asks an empty `list` again until it has
+ * stories, and any list once more at the end of the read. `count` is how many stories show, null before
+ * the first answer; `of` names the list, so another one starts anew. For an empty list, null until it is
+ * known whether a read is under way.
  */
-export function useFirstRead(empty: boolean, of: string | null, list: () => Promise<(() => void) | null>): { reading: boolean; line: string | null } | null {
-  const waiting = useOwnSources() && empty;
+export function useFirstRead(count: number | null, of: string | null, list: () => Promise<(() => void) | null>): { reading: boolean; line: string | null } | null {
+  const own = useOwnSources();
+  const loaded = own && count !== null;
   const [since, setSince] = useState<string | null>(null);
   useEffect(() => {
-    if (waiting) setSince(of);
-  }, [waiting, of]);
+    if (loaded) setSince(of);
+  }, [loaded, of]);
   const waits = since !== null && since === of;
   const get = useApi();
   const [first, setFirst] = useState<{ reading: boolean; line: string | null } | null>(null);
   const again = useRef(list);
   again.current = list;
+  const shown = useRef(false);
+  shown.current = !!count;
 
   useEffect(() => {
     if (!waits) return;
@@ -70,11 +74,12 @@ export function useFirstRead(empty: boolean, of: string | null, list: () => Prom
       sources: () => get<SourcesReply>('/api/sources/'),
       list: () => again.current(),
       onState: (reading, d) => setFirst({ reading, line: d && progressLine(d.status) }),
+      shown: shown.current,
       page: document,
     });
   }, [waits, get]);
 
-  return waiting ? first : NOT_WAITING;
+  return own && count === 0 ? first : NOT_WAITING;
 }
 
 /**

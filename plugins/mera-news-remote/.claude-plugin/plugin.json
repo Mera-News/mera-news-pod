@@ -8,7 +8,7 @@
     "email": "support@mera.news",
     "url": "https://mera.news"
   },
-  "homepage": "https://mera.news/self-host",
+  "homepage": "https://mera.news/get/claude",
   "repository": "https://github.com/Mera-News/mera-news-pod",
   "license": "AGPL-3.0-only",
   "keywords": ["news", "headlines", "current events", "mera news"],

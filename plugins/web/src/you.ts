@@ -90,6 +90,8 @@ function writeJson(file: string, d: unknown) {
   fs.renameSync(tmp, file);
 }
 
+const LOCAL_ANSWER_MS = 3000;
+
 export function createYou(services: PodServices, dataDir: string) {
   const mcpDir = path.join(dataDir, '..', 'mcp');
   const digestFile = path.join(mcpDir, 'digest.json');
@@ -126,6 +128,16 @@ export function createYou(services: PodServices, dataDir: string) {
     return { facts };
   }
 
+  /** The models of a local AI program, given up on after a moment. */
+  async function localModels(baseUrl: string) {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([services.aiService.models({ baseUrl }), new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('no answer')), LOCAL_ANSWER_MS)))]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const reads: Record<string, () => Promise<unknown>> = {
     '/api/profile/': profile,
     '/api/digest/': async () => digestView(readDigest(digestFile)),
@@ -144,7 +156,7 @@ export function createYou(services: PodServices, dataDir: string) {
         local: p.local ?? null,
       })),
     }),
-    // The computer and the local AI programs on it. The pod's own call asks them: this plugin's fetch refuses loopback.
+    // The computer and the local AI programs on it. One that takes the connection and stays silent counts as not running. The pod's own call asks them: this plugin's fetch refuses loopback.
     '/api/ai/detect/': async () => {
       let disk: number | null = null;
       try {
@@ -160,7 +172,7 @@ export function createYou(services: PodServices, dataDir: string) {
           .filter((p) => p.local && p.baseUrl)
           .map(async (p) => {
             try {
-              const r = await services.aiService.models({ baseUrl: p.baseUrl! });
+              const r = await localModels(p.baseUrl!);
               return { id: p.id, name: p.name, running: true, models: r.models.filter((m) => typeof m === 'string') };
             } catch {
               return { id: p.id, name: p.name, running: false, models: [] as string[] };

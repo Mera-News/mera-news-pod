@@ -2,7 +2,8 @@
 // request, the token. The token is only ever answered to a POST, so it never sits in an address.
 import fs from 'node:fs';
 import path from 'node:path';
-import { agentCommand, appHome, installed } from './app-home';
+import { agentApps, connectAgent } from './agent-apps';
+import { AGENT_MARK, agentCommand, appHome, installed } from './app-home';
 import { readPrivate } from './link';
 import { NewsError } from './news';
 
@@ -22,7 +23,7 @@ function mcpPort(home: string): number | null {
   }
 }
 
-export function createAgent(dataDir: string) {
+export function createAgent(dataDir: string, write: (file: string, text: string) => void) {
   const home = path.resolve(dataDir, '..', '..', '..');
   const reads: Record<string, () => Promise<unknown>> = {
     '/api/agent/': async () => {
@@ -30,8 +31,16 @@ export function createAgent(dataDir: string) {
       const port = mcpPort(home);
       return { command: cmd?.command ?? null, args: cmd?.args ?? [], platform: process.platform, mcpUrl: port ? `http://127.0.0.1:${port}/mcp` : null, mcpb: MCPB_URL };
     },
+    '/api/agent/apps/': async () => ({ apps: installed(appHome()) ? agentApps() : [] }),
   };
   const writes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
+    async '/api/agent/connect/'(body) {
+      const app = appHome();
+      if (typeof body.id !== 'string' || !installed(app)) throw new NewsError('bad_input', 'This AI app is not known.', 'Reload the page and try again.');
+      if (!(await connectAgent(body.id, agentCommand(app)))) throw new NewsError('agent_not_connected', 'Mera News could not add itself to that app.', 'Settings has the line to paste, under Connect an AI agent.');
+      write(path.join(dataDir, AGENT_MARK), '');
+      return { connected: true };
+    },
     async '/api/agent/token/'() {
       try {
         const token = readPrivate(path.join(home, 'data', 'plugins', 'mcp', 'token'));

@@ -109,6 +109,9 @@ export function readLauncherState(app: string, platform: NodeJS.Platform = proce
   };
 }
 
+/** In the web plugin's data folder: an AI agent ran the installer or was connected in the first run, so the person has an AI that picks. */
+export const AGENT_MARK = 'agent-picks';
+
 export function agentCommand(app: string, platform: NodeJS.Platform = process.platform): { command: string; args: string[] } {
   if (platform === 'win32') {
     const w = path.win32;

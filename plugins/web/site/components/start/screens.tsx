@@ -79,7 +79,7 @@ export function AiScreen({ status, go }: { status: Status; go: (s: Step) => void
   return (
     <>
       <h1 className={H}>Add an AI</h1>
-      <AiTeach onDone={() => go('profile')} onSkip={() => go('login')} />
+      <AiTeach onDone={() => go('profile')} onSkip={() => go('login')} onConnected={() => go('login')} />
     </>
   );
 }
@@ -106,7 +106,7 @@ interface KeepRunning {
 }
 
 /** Screen 4: start at login, then into the news. */
-export function LoginScreen({ finish }: { finish: () => Promise<void> }) {
+export function LoginScreen({ agent, finish }: { agent: boolean; finish: () => Promise<void> }) {
   const get = useApi();
   const post = usePost();
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -154,6 +154,7 @@ export function LoginScreen({ finish }: { finish: () => Promise<void> }) {
   return (
     <>
       <h1 className={H}>Mera News is ready.</h1>
+      {agent && <p className="max-w-[60ch] text-pretty">Start a new session in your AI app and ask it for your news. What it picks for you shows here too.</p>}
       <Button className="self-start" disabled={busy} onClick={() => { setBusy(true); void finish().finally(() => setBusy(false)); }}>
         Show my news
       </Button>

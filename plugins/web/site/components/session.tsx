@@ -15,7 +15,7 @@ export interface Status {
   ai: { host: string; model: string; relevanceModel: string; reasons: boolean } | null;
   dataServer: { host: string };
   /** Present while the first-run setup is unfinished. */
-  firstRun?: { step: string };
+  firstRun?: { step: string; /** An AI agent is connected, and it does the picking. */ agent?: true };
 }
 
 export type Connection =

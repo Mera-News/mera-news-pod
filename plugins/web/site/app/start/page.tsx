@@ -19,6 +19,7 @@ function Start({ status }: { status: Status }) {
   const [step, setStep] = useState<Step>(() => (STEPS.includes(saved as Step) ? (saved as Step) : 'source'));
   const [live, setLive] = useState(status);
   const once = useRef(false);
+  const agent = !!live.firstRun?.agent;
 
   // A finished first run has nothing to show here.
   useEffect(() => {
@@ -30,8 +31,15 @@ function Start({ status }: { status: Status }) {
     (next: Step) => {
       void post('/api/first-run/', { step: next })
         .catch(() => undefined)
-        .then(() => get<Status>('/api/status/').then(setLive, () => undefined))
-        .finally(() => setStep(next));
+        .then(() => get<Status>('/api/status/'))
+        .then(
+          (s) => {
+            setLive(s);
+            // An agent takes these two over; the server leaves them out the same way.
+            setStep(s.firstRun?.agent && (next === 'ai' || next === 'profile') ? 'login' : next);
+          },
+          () => setStep(next),
+        );
     },
     [get, post],
   );
@@ -49,12 +57,12 @@ function Start({ status }: { status: Status }) {
 
   return (
     <main className="mx-auto flex w-full max-w-[960px] flex-1 flex-col gap-6 px-6 py-4 md:px-8">
-      <StartTopBar page={pageOf(step)} />
+      <StartTopBar page={agent && step === 'login' ? 2 : pageOf(step)} of={agent ? 2 : 4} />
       <div className="flex flex-col gap-4">
         {(step === 'source' || step === 'starters') && <SourceScreen starters={step === 'starters'} go={go} />}
         {step === 'ai' && <AiScreen status={live} go={go} />}
         {step === 'profile' && <ProfileScreen status={live} go={go} />}
-        {step === 'login' && <LoginScreen finish={finish} />}
+        {step === 'login' && <LoginScreen agent={agent} finish={finish} />}
       </div>
     </main>
   );

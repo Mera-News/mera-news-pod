@@ -383,3 +383,19 @@ test('detect asks the pod about each local service: running with its models, off
     assert.ok(res.machine.freeDiskGb === null || res.machine.freeDiskGb > 0);
   });
 });
+
+test('detect gives up on a local service that takes the question and stays silent, and finds it once it answers', { timeout: 20_000 }, async () => {
+  let silent = true;
+  const { r, get } = await signedIn({
+    aiService: {
+      ...AI,
+      providers: () => [{ id: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', listsModels: true, local: true }] as never,
+      models: () => (silent ? new Promise<never>(() => {}) : Promise.resolve({ models: ['qwen'] })),
+    },
+  });
+  await using(r, async () => {
+    assert.equal((await get('/api/ai/detect/')).body.local[0].running, false);
+    silent = false;
+    assert.equal((await get('/api/ai/detect/')).body.local[0].running, true);
+  });
+});

@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type * as Embed from 'mera-news-pod/embed';
 import { runBridge } from '../../../mcp/src/bin/bridge';
-import { agentCommand, appPaths, controlRequest, installed, readLauncherState, readRun } from '../../../web/src/app-home';
+import { AGENT_MARK, agentCommand, appPaths, controlRequest, installed, readLauncherState, readRun } from '../../../web/src/app-home';
 import { createKeepRunning, systemDeps } from '../../../web/src/keep-running';
 import { siteLink } from '../../../web/src/link';
 import { isMcp } from '../config';
@@ -288,7 +288,16 @@ export async function uninstall(app: string, deleteData: boolean): Promise<void>
 
 /** The installer's last step: this version, already unpacked under versions/, becomes the current one. */
 export async function runSetup(app: string, args: string[]): Promise<void> {
+  const fresh = !fs.existsSync(path.join(podHomeDir(), 'pod.json'));
   await setup({ appHome: app, versionDir: path.dirname(__dirname), platform: process.platform, home: os.homedir(), icon: !args.includes('--no-icon'), desktopIcon: args.includes('--desktop-icon') });
+  // Not in a terminal: an AI agent runs the installer. The first-run pages then leave out the steps the agent takes over.
+  // install.ps1 says it itself: PowerShell can put a pipe between a person's window and this program.
+  const agent = !process.stdout.isTTY && !args.includes('--terminal');
+  const web = path.join(podHomeDir(), 'data', 'plugins', 'web');
+  if (agent || fresh) fs.mkdirSync(web, { recursive: true, mode: 0o700 });
+  if (agent) fs.writeFileSync(path.join(web, AGENT_MARK), '', { mode: 0o600 });
+  // Without a saved step, the first fact an agent saves would count as a finished setup before a news source is chosen.
+  if (fresh) fs.writeFileSync(path.join(web, 'first-run.json'), '{"step":"source"}', { mode: 0o600 });
   if (!args.includes('--no-open')) {
     try {
       await open(app);
@@ -297,8 +306,7 @@ export async function runSetup(app: string, args: string[]): Promise<void> {
       await out(`${e.message}\n`); // installed fine; only the first open waits on the other app
     }
   } else await out('Mera News is installed. Open it with: mera-news open\n');
-  // Not in a terminal: an AI agent runs the installer, and reads here how to connect itself.
-  if (!process.stdout.isTTY) {
+  if (agent) {
     const { command, args: rest } = agentCommand(app);
     await out(`To use Mera News from an AI agent too, add this MCP server to it: ${[command, ...rest].map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' ')}\n`);
   }

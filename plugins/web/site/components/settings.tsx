@@ -293,7 +293,7 @@ export function Command({ text }: { text: string }) {
 export function AiServiceSection({ status, onSaved, ready = true }: { status: Status; onSaved: () => void; ready?: boolean }) {
   const ai = status.ai;
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [jump, setJump] = useState(0);
   const [teach, setTeach] = useState(false);
   const section = useRef<HTMLElement>(null);
@@ -322,13 +322,13 @@ export function AiServiceSection({ status, onSaved, ready = true }: { status: St
   }, [open]);
   useEffect(() => {
     if (!saved) return;
-    const t = setTimeout(() => setSaved(false), 4000);
+    const t = setTimeout(() => setSaved(null), 8000);
     return () => clearTimeout(t);
   }, [saved]);
 
-  const done = () => {
+  const done = (line = 'Saved and working.') => {
     setOpen(false);
-    setSaved(true);
+    setSaved(line);
     onSaved();
   };
 
@@ -359,22 +359,23 @@ export function AiServiceSection({ status, onSaved, ready = true }: { status: St
       {saved && (
         <p role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-accent-foreground">
           <Check aria-hidden className="size-4" />
-          Saved and working.
+          {saved}
         </p>
       )}
       {teach ? (
         <AiTeach
           onDone={() => (setTeach(false), done())}
           onSkip={() => setTeach(false)}
+          onConnected={() => (setTeach(false), done('Connected. Start a new session in your AI app and ask it for your news.'))}
         />
       ) : open ? (
-        <AiForm ai={ai} focus={jump > 0} onDone={done} onCancel={() => setOpen(false)} />
+        <AiForm ai={ai} focus={jump > 0} onDone={() => done()} onCancel={() => setOpen(false)} />
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button ref={toggle} variant="outline" onClick={() => (setOpen(true), setSaved(false))}>
+          <Button ref={toggle} variant="outline" onClick={() => (setOpen(true), setSaved(null))}>
             {ai ? 'Change' : 'Add an AI service'}
           </Button>
-          <Button variant="ghost" onClick={() => (setTeach(true), setSaved(false))}>
+          <Button variant="ghost" onClick={() => (setTeach(true), setSaved(null))}>
             Set up an AI step by step
           </Button>
         </div>

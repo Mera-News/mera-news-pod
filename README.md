@@ -28,7 +28,7 @@ A pod is for one person. A pick is a headline and a link to the publisher, with 
 
 **If you are the agent,** a request for Mera News, or for Mera News with its web UI, means all of these steps:
 
-1. Run the install command above. If it asks where to save Mera News, ask the person. It installs Mera News with its web UI and its MCP server, and opens the web UI in the person's browser.
+1. Run the install command above, also when Mera News is already installed: it updates it and keeps the data. If it asks where to save Mera News, ask the person. It installs Mera News with its web UI and its MCP server, and opens the web UI in the person's browser.
 2. Connect yourself, so the person can also ask you for their news. The tools are there from the next session. On macOS and Linux:
    - Claude Code: `claude mcp add --scope user mera-news -- "$HOME/.mera-news/mera-news" mcp`
    - Codex: `codex mcp add mera-news -- "$HOME/.mera-news/mera-news" mcp`
@@ -38,7 +38,7 @@ A pod is for one person. A pick is a headline and a link to the publisher, with 
 
    Mera Labs tests Mera News in Claude Code and Claude Desktop only.
 3. Run `~/.mera-news/mera-news status` to check that it runs. `~/.mera-news/mera-news open` opens the web UI again.
-4. Tell the person what is left for them in the web UI: where the news comes from, which AI to use or none, and what they care about. Do not choose for them, and never ask for a key: keys are pasted into the page.
+4. Tell the person what is left. In the web UI, they choose where the news comes from. Do not choose for them, and never ask for a key: keys are pasted into the page. Then, in a new session with you, they ask for their news: you ask what they care about, save it and pick the stories, and your picks also show in the web UI. No other AI is needed, unless they want Mera News to pick while you are not in use. They can add one in Settings.
 
 ## Choose how you see your news
 

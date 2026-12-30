@@ -70,7 +70,9 @@ function Install-MeraNews {
   $savedOptions = $env:NODE_OPTIONS
   $env:NODE_OPTIONS = $null
   try {
-    & (Join-Path $dir 'node\node.exe') (Join-Path $dir 'server\server.cjs') setup @SetupArgs
+    # A person's window, not an AI agent that captures the output.
+    $terminal = @(if (-not [Console]::IsOutputRedirected) { '--terminal' })
+    & (Join-Path $dir 'node\node.exe') (Join-Path $dir 'server\server.cjs') setup @SetupArgs @terminal
     $code = $LASTEXITCODE
   } finally {
     $env:NODE_OPTIONS = $savedOptions

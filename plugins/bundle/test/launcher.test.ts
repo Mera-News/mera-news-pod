@@ -362,11 +362,21 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
   }
   const REMOVED = 'Mera News is removed, with its profile, settings and sources.\n';
 
-  it('setup without a terminal prints the MCP server an agent adds to itself', { timeout: 60_000 }, async () => {
-    const { app, run } = await install(true);
+  it('setup without a terminal prints the MCP server an agent adds to itself, and marks the first run', { timeout: 60_000 }, async () => {
+    const { app, podHome, run } = await install(true);
+    fs.rmSync(path.join(podHome, 'pod.json')); // a new install
     const r = await run('setup', '--no-open', '--no-icon');
     assert.equal(r.code, 0, r.stderr);
     assert.ok(r.stdout.endsWith(`add this MCP server to it: ${path.join(app, 'mera-news')} mcp\n`), r.stdout);
+    const web = path.join(podHome, 'data', 'plugins', 'web');
+    assert.ok(fs.existsSync(path.join(web, 'agent-picks')));
+    // The first page is saved before an agent can save a fact, and an update never goes back to it.
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(web, 'first-run.json'), 'utf8')), { step: 'source' });
+    fs.writeFileSync(path.join(podHome, 'pod.json'), '{}');
+    fs.rmSync(path.join(web, 'first-run.json'));
+    fs.rmSync(path.join(web, 'agent-picks'));
+    assert.equal((await run('setup', '--no-open', '--no-icon', '--terminal')).code, 0);
+    assert.deepEqual([fs.existsSync(path.join(web, 'first-run.json')), fs.existsSync(path.join(web, 'agent-picks'))], [false, false]);
   });
 
   it('uninstall keeps the data and both links, and names the folder and both links', { timeout: 60_000 }, async () => {

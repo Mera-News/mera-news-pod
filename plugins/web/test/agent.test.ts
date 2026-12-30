@@ -114,3 +114,36 @@ test('with no token file the answer says to start Mera News once', async () => {
     await r.stop();
   }
 });
+
+test('an agent on this computer is found, connected with its own command and then left out of the first run', { skip: process.platform === 'win32' }, async () => {
+  const app = tmp();
+  const home = tmp();
+  const bin = path.join(home, '.local', 'bin');
+  const log = path.join(home, 'ran');
+  fs.mkdirSync(bin, { recursive: true });
+  const agent = (name: string, end: string) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nprintf '%s\\n' "$@" > '${log}'\n${end}\n`, { mode: 0o755 });
+  agent('claude', 'exit 0');
+  agent('codex', 'echo broken >&2; exit 1');
+  const old = { HOME: process.env.HOME, PATH: process.env.PATH };
+  Object.assign(process.env, { HOME: home, PATH: '/usr/bin:/bin', MERA_NEWS_APP_HOME: app });
+  const { r, get, post } = await signedIn({});
+  try {
+    assert.deepEqual((await get('/api/agent/apps/')).body, { apps: [] }, 'nothing to connect before Mera News is installed');
+    const launcher = path.join(app, 'mera-news');
+    fs.writeFileSync(launcher, '');
+    const { apps } = (await get('/api/agent/apps/')).body;
+    assert.ok(apps.includes('claude-code') && apps.includes('codex'), String(apps));
+    for (const id of ['nope', '__proto__', '../claude', 7]) assert.equal((await post('/api/agent/connect/', { id })).status, 400, String(id));
+    assert.equal(fs.existsSync(log), false, 'an unknown id runs nothing');
+    assert.equal((await post('/api/agent/connect/', { id: 'codex' })).body.error, 'agent_not_connected');
+    assert.equal((await get('/api/status/')).body.firstRun.agent, undefined);
+    assert.deepEqual((await post('/api/agent/connect/', { id: 'claude-code' })).body, { connected: true });
+    assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['mcp', 'add', '--scope', 'user', 'mera-news', '--', launcher, 'mcp']);
+    assert.equal((await get('/api/status/')).body.firstRun.agent, true);
+    agent('claude', 'echo "MCP server mera-news already exists in user config" >&2; exit 1');
+    assert.deepEqual((await post('/api/agent/connect/', { id: 'claude-code' })).body, { connected: true }, 'added before counts');
+  } finally {
+    Object.assign(process.env, old);
+    await r.stop();
+  }
+});

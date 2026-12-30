@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Headline } from '@/components/headline';
 import { PublisherLink } from '@/components/publisher-link';
-import { ApiError, useApi } from '@/components/session';
+import { ApiError, useApi, useConnection } from '@/components/session';
 import { FIRST_READ, useFirstRead } from '@/components/source-progress';
 import { Meta } from '@/components/story-card';
 import { detailLink } from '@/lib/detail';
@@ -16,6 +16,8 @@ const LINK = 'text-accent-foreground underline decoration-primary/60 underline-o
 
 /** The one line that points to an AI, shown over the lanes while no AI picks the news. */
 export function AiLine() {
+  const c = useConnection();
+  if (c.kind === 'ready' && c.status.firstRun?.agent) return <p className="text-pretty text-muted-foreground">Ask your AI app for your news. What it picks for you shows here.</p>;
   return (
     <p className="text-pretty text-muted-foreground">
       Add an AI to pick news by what you care about.{' '}

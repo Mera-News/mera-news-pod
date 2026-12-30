@@ -17,6 +17,9 @@ export function quote(s: string, shell: Shell): string {
   return shell === 'powershell' ? `'${s.replace(/['‘’‚‛]/g, '$&$&')}'` : `'${s.replaceAll("'", "'\\''")}'`;
 }
 
+/** The agents Mera News can connect by itself, by the pod's ids. */
+export const CONNECTABLE: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
+
 /** `command` is null when Mera News was not installed with its one command; only the lines that need no command remain. */
 export function agentLines(
   cmd: { command: string; args: string[] } | null,

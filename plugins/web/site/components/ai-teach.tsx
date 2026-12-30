@@ -1,23 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Command, AiForm, ProviderLink, type Provider } from '@/components/settings';
 import { useApi, usePost, ApiError } from '@/components/session';
 import { Button } from '@/components/ui/button';
+import { CONNECTABLE } from '@/lib/agent-lines';
 
 interface Detect {
   machine: { memoryGb: number; freeDiskGb: number | null; canRunLocal: boolean };
   local: { id: string; name: string; running: boolean; models: string[] }[];
 }
 
+const NOTHING: Detect = { machine: { memoryGb: 0, freeDiskGb: null, canRunLocal: true }, local: [] };
 const notLocal = (p: Provider) => !p.local;
 
-/** Teaches the person what an AI service is for and how to get one, in plain words. */
-export function AiTeach({ onDone, onSkip }: { onDone: () => void; onSkip: () => void }) {
-  const [step, setStep] = useState<'ask' | 'yes' | 'no' | 'local' | 'provider'>('ask');
+/** Teaches the person what an AI service is for and how to get one, in plain words. `onConnected`: an AI agent was connected, and it picks. */
+export function AiTeach({ onDone, onSkip, onConnected }: { onDone: () => void; onSkip: () => void; onConnected: () => void }) {
+  const [step, setStep] = useState<'found' | 'ask' | 'yes' | 'no' | 'local' | 'provider'>('found');
+  const none = useCallback(() => setStep('ask'), []);
   return (
     <div className="flex max-w-[60ch] flex-col gap-4">
       <p>Mera News reads the headlines and picks the ones that matter to you.</p>
+      {step === 'found' && <Found onDone={onDone} onSkip={onSkip} onConnected={onConnected} onOther={none} />}
       {step === 'ask' && (
         <>
           <p className="font-medium">Do you already use an AI?</p>
@@ -52,7 +56,8 @@ export function AiTeach({ onDone, onSkip }: { onDone: () => void; onSkip: () => 
   );
 }
 
-function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+/** The local AI programs on this computer, looked for again every few seconds, and the way to use one. */
+function useLocal(onDone: () => void) {
   const get = useApi();
   const post = usePost();
   const [detect, setDetect] = useState<Detect | null>(null);
@@ -62,20 +67,30 @@ function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void 
 
   useEffect(() => {
     let live = true;
-    const poll = () =>
-      get<Detect>('/api/ai/detect/').then(
-        (d) => live && setDetect(d),
-        () => {},
-      );
+    let t: ReturnType<typeof setTimeout>;
+    let known = false;
+    const poll = async () => {
+      await Promise.all([
+        get<Detect>('/api/ai/detect/').then(
+          (d) => live && setDetect(d),
+          // Nothing found, for now: the page must not wait on this check.
+          () => live && setDetect((d) => d ?? NOTHING),
+        ),
+        known ||
+          get<{ providers: Provider[] }>('/api/ai/providers/').then(
+            (r) => {
+              known = true;
+              if (live) setProviders(r.providers);
+            },
+            () => {},
+          ),
+      ]);
+      if (live) t = setTimeout(() => void poll(), 3000);
+    };
     void poll();
-    const t = setInterval(() => void poll(), 3000);
-    get<{ providers: Provider[] }>('/api/ai/providers/').then(
-      (r) => live && setProviders(r.providers),
-      () => {},
-    );
     return () => {
       live = false;
-      clearInterval(t);
+      clearTimeout(t);
     };
   }, [get]);
 
@@ -96,6 +111,83 @@ function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void 
     }
   };
 
+  return { detect, providers, error, busy, use };
+}
+
+/** What is already on this computer, each connected with one click. With nothing found it goes on to the question. */
+function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; onSkip: () => void; onConnected: () => void; onOther: () => void }) {
+  const get = useApi();
+  const post = usePost();
+  const { detect, providers, error, busy, use } = useLocal(onDone);
+  const [apps, setApps] = useState<string[] | null>(null);
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    get<{ apps: string[] }>('/api/agent/apps/').then((r) => setApps(r.apps.filter((id) => Object.hasOwn(CONNECTABLE, id))), () => setApps([]));
+  }, [get]);
+  const locals = detect?.local.filter((l) => l.running && l.models.length > 0) ?? [];
+  // Not while one is tested: a local AI that stops answering then still has its error to show.
+  const empty = !!apps && !!detect && !busy && !error && apps.length + locals.length === 0;
+  useEffect(() => {
+    if (empty) onOther();
+  }, [empty, onOther]);
+  if (!apps || !detect || empty) return <div aria-busy aria-hidden className="h-6 w-1/3 animate-pulse rounded bg-muted" />;
+
+  const connect = async (id: string) => {
+    setFailed(null);
+    setConnecting(id);
+    try {
+      await post('/api/agent/connect/', { id });
+      onConnected();
+    } catch (e) {
+      setFailed(e instanceof ApiError ? `${e.message} ${e.next}` : `Mera News could not connect ${CONNECTABLE[id]}.`);
+      setConnecting(null);
+    }
+  };
+  const off = busy || connecting !== null;
+  const card = 'flex items-center justify-between gap-4 rounded-[14px] border bg-card p-4';
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-medium">Found on this computer</p>
+      <ul className="flex flex-col gap-3">
+        {apps.map((id) => (
+          <li key={id} className={card}>
+            <div>
+              <p className="font-medium">{CONNECTABLE[id]}</p>
+              <p className="text-[13px] text-muted-foreground">Picks your news when you ask it.</p>
+            </div>
+            <Button disabled={off} aria-label={`Connect ${CONNECTABLE[id]}`} onClick={() => void connect(id)}>
+              {connecting === id ? 'Connecting' : 'Connect'}
+            </Button>
+          </li>
+        ))}
+        {locals.map((l) => (
+          <li key={l.id} className={card}>
+            <div>
+              <p className="font-medium">{l.name}</p>
+              <p className="text-[13px] text-muted-foreground">Picks your news by itself, on this computer.</p>
+            </div>
+            <Button disabled={off || providers.length === 0} aria-label={`Connect ${l.name}`} onClick={() => void use(l.id, l.name, l.models)}>
+              {busy ? 'Testing' : 'Connect'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {(failed ?? error) && <p role="alert" className="text-[13px] text-destructive">{failed ?? error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" disabled={off} onClick={onOther}>
+          Use another AI
+        </Button>
+        <Button variant="ghost" disabled={off} onClick={onSkip}>
+          Continue without an AI
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+  const { detect, providers, error, busy, use } = useLocal(onDone);
   const locals = providers.filter((p) => p.local);
   const running = detect?.local.filter((l) => l.running) ?? [];
   return (

@@ -68,6 +68,26 @@ test('a step is saved privately, shows in status, and a bad step is refused', as
   }
 });
 
+test('with an agent connected, the AI and profile steps are left out until there is an AI service', async () => {
+  const mark = (d: string) => fs.writeFileSync(path.join(d, 'agent-picks'), '');
+  const { r, get, post } = await signedIn({}, mark, withCounts(0));
+  try {
+    assert.deepEqual((await get('/api/status/')).body.firstRun, { step: 'source', agent: true });
+    for (const [step, shown] of [['starters', 'starters'], ['ai', 'login'], ['profile', 'login'], ['login', 'login'], ['done', 'done']]) {
+      await post('/api/first-run/', { step });
+      assert.deepEqual((await get('/api/status/')).body.firstRun, { step: shown, agent: true }, step);
+    }
+  } finally {
+    await r.stop();
+  }
+  const own = await signedIn({}, (d) => (mark(d), fs.writeFileSync(file(d), '{"step":"profile"}')), withCounts(0, { model: 'm' }));
+  try {
+    assert.deepEqual((await own.get('/api/status/')).body.firstRun, { step: 'profile' });
+  } finally {
+    await own.r.stop();
+  }
+});
+
 test('an unreadable file falls back to the migration', async () => {
   const { r, get } = await signedIn({}, (d) => fs.writeFileSync(file(d), '{nope'), withCounts(0));
   try {

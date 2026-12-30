@@ -1,0 +1,340 @@
+/* Every movement on the site. A piece's plain CSS is its resting picture; keyframes only leave it and come back. */
+:root {
+  --arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --across: cubic-bezier(0.65, 0, 0.35, 1);
+  --leave: cubic-bezier(0.32, 0, 0.67, 0);
+  --dir: 1;
+}
+[dir="rtl"] {
+  --dir: -1;
+}
+
+/* A layer, so a className (a colour, `hidden`) still wins over a piece's own look. */
+@layer components {
+  /* Still: reduced motion or Lite. Paused: off screen or a hidden tab. `.m` is the root of every piece. */
+  [data-motion="off"] .m, [data-motion="off"] .m *,
+  [data-motion="off"] .m::before, [data-motion="off"] .m *::before,
+  [data-motion="off"] .m::after, [data-motion="off"] .m *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-motion="off"] .mm-fill ~ button {
+    transition: none !important;
+  }
+  [data-run="off"] .m, [data-run="off"] .m *, .m[data-run="off"], .m[data-run="off"] *,
+  [data-run="off"] .m::before, [data-run="off"] .m *::before, .m[data-run="off"]::before, .m[data-run="off"] *::before,
+  [data-run="off"] .m::after, [data-run="off"] .m *::after, .m[data-run="off"]::after, .m[data-run="off"] *::after {
+    animation-play-state: paused !important;
+  }
+
+  /* ---------- Shared drawing ---------- */
+  .mm-draw { display: block; flex: none; overflow: visible; }
+  .mm-s { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .mm-f { fill: currentColor; }
+  .mm-pt { fill: var(--mark); }
+  .mm-pt0 { fill: none; stroke: var(--ink-3); stroke-width: 9; }
+  .mm-beam { fill: currentColor; opacity: 0.3; transform: rotate(-15deg); transform-origin: 512px 760px; }
+  .mm-ghost { opacity: 0.18; }
+  .mm-center { transform-box: fill-box; transform-origin: center; }
+  [dir="rtl"] .mm-mirror { transform: scaleX(-1); }
+  @keyframes mm-in { from { opacity: 0; } }
+  @keyframes mm-draw { from { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } }
+
+  /* ---------- The mark ---------- */
+  .mm-here .mm-light { animation: mm-sweep 2s ease-in-out infinite alternate; }
+  .mm-work .mm-light { animation: mm-sweep 2s ease-in-out infinite alternate; }
+  .mm-work .mm-run { animation: mm-run 3.2s linear infinite; }
+  .mm-light { transform: rotate(-15deg); transform-origin: 50% 83.88%; }
+  @keyframes mm-sweep { from { transform: rotate(-15deg); } to { transform: rotate(15deg); } }
+  /* One card pitch (170 of 732). */
+  @keyframes mm-run { to { transform: translateX(-23.224%); } }
+
+  .mm-switch.mm-play .mm-beam { animation: mm-on-beam 0.62s var(--arrive) 0.14s both; }
+  .mm-switch.mm-play .mm-pt { animation: mm-in 0.16s linear both; }
+  .mm-switch.mm-play .mm-hi { animation: mm-in 0.22s linear 0.5s both; }
+  @keyframes mm-on-beam { 0% { opacity: 0; transform: rotate(0) scale(0.5, 0.12); } 45% { opacity: 0.3; transform: rotate(0) scale(1); } 100% { opacity: 0.3; transform: rotate(-15deg); } }
+
+  .mm-off-l { transform: translateX(-30px); animation: mm-off-l 4.4s var(--across) infinite; }
+  .mm-off-r { transform: translateX(30px); animation: mm-off-r 4.4s var(--across) infinite; }
+  @keyframes mm-off-l { 0%, 18%, 72%, 100% { transform: translateX(-30px); } 40%, 50% { transform: translateX(-17px); } }
+  @keyframes mm-off-r { 0%, 18%, 72%, 100% { transform: translateX(30px); } 40%, 50% { transform: translateX(17px); } }
+
+  /* ---------- Empty pages ---------- */
+  .mm-eq-a, .mm-eq-b, .mm-eq-c { transform-origin: 512px 760px; }
+  .mm-eq-a { animation: mm-eq-a 12.7s ease-in-out -4s infinite alternate; }
+  .mm-eq-b { animation: mm-eq-b 7.9s ease-in-out -2s infinite alternate; }
+  .mm-eq-c { animation: mm-eq-c 17.3s linear infinite; }
+  .mm-eq-c .mm-beam { transform: none; }
+  @keyframes mm-eq-a { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+  @keyframes mm-eq-b { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+  @keyframes mm-eq-c { 0%, 30%, 46%, 100% { transform: none; } 38% { transform: scale(1.22); } }
+
+  .mm-ep-w { transform-origin: 352px 0; transform: scaleX(0); animation: mm-ep-w1 6.4s linear infinite; }
+  .mm-ep-w2 { transform-origin: 456px 0; animation-name: mm-ep-w2; }
+  .mm-ep-w3 { transform-origin: 604px 0; animation-name: mm-ep-w3; }
+  .mm-ep-all { animation: mm-ep-all 6.4s linear infinite; }
+  .mm-ep-caret { animation: mm-ep-caret 6.4s linear infinite; }
+  .mm-ep-blink { animation: mm-ep-blink 1.06s steps(1) infinite; }
+  .mm-ep-beam { opacity: 0; transform-origin: 512px 760px; animation: mm-ep-beam 6.4s var(--arrive) infinite; }
+  .mm-ep-pt { opacity: 0; animation: mm-ep-pt 6.4s linear infinite; }
+  @keyframes mm-ep-w1 { 0%, 9% { transform: scaleX(0); } 16%, 100% { transform: none; } }
+  @keyframes mm-ep-w2 { 0%, 19% { transform: scaleX(0); } 29%, 100% { transform: none; } }
+  @keyframes mm-ep-w3 { 0%, 32% { transform: scaleX(0); } 38%, 100% { transform: none; } }
+  @keyframes mm-ep-caret { 0%, 9% { transform: none; } 16%, 17% { transform: translateX(88px); } 19% { transform: translateX(104px); } 29%, 30% { transform: translateX(236px); } 32% { transform: translateX(252px); } 38%, 90% { transform: translateX(332px); } 97%, 100% { transform: none; } }
+  @keyframes mm-ep-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes mm-ep-all { 0%, 84% { opacity: 1; } 91%, 100% { opacity: 0; } }
+  @keyframes mm-ep-beam { 0%, 43% { opacity: 0; transform: scale(0.5, 0.1); } 54%, 84% { opacity: 0.3; transform: none; } 91%, 100% { opacity: 0; transform: none; } }
+  @keyframes mm-ep-pt { 0%, 41% { opacity: 0; } 44%, 84% { opacity: 1; } 91%, 100% { opacity: 0; } }
+
+  .mm-es-t { stroke-dasharray: 1; animation: mm-es-t 5.8s linear infinite; }
+  .mm-ground { fill: var(--ground, var(--base)); }
+  .mm-es-b { transform-origin: 448px 0; opacity: 0.18; animation: mm-es-b 5.8s var(--arrive) infinite; }
+  .mm-es-d { opacity: 0; animation: mm-es-d 5.8s var(--arrive) infinite; }
+  .mm-es-2 { animation-delay: 0.55s; }
+  .mm-es-3 { animation-delay: 1.1s; }
+  @keyframes mm-es-t { 0%, 4% { stroke-dashoffset: 1; } 36%, 86% { stroke-dashoffset: 0; opacity: 1; } 93% { stroke-dashoffset: 0; opacity: 0; } 94%, 100% { stroke-dashoffset: 1; opacity: 0; } }
+  @keyframes mm-es-b { 0%, 14% { opacity: 0; transform: scaleX(0); } 16% { opacity: 1; transform: scaleX(0.06); } 27%, 66% { opacity: 1; transform: none; } 73%, 100% { opacity: 0; transform: none; } }
+  @keyframes mm-es-d { 0%, 13% { opacity: 0; transform: scale(0.2); } 19%, 66% { opacity: 1; transform: none; } 73%, 100% { opacity: 0; transform: none; } }
+
+  .mm-ev-r { animation: mm-ev-r 5.2s infinite; }
+  @keyframes mm-ev-r { 0%, 8% { transform: translateY(-160px); animation-timing-function: var(--arrive); } 22%, 80% { transform: none; animation-timing-function: var(--leave); } 87%, 100% { transform: translateY(-160px); } }
+
+  .mm-ea-c { transform: translateY(-64px); animation: mm-ea-c 5s infinite; }
+  .mm-ea-l { transform-origin: 688px 520px; animation: mm-ea-l 5s infinite; }
+  @keyframes mm-ea-c { 0%, 4% { opacity: 0; transform: translateY(-190px); animation-timing-function: var(--arrive); } 16%, 24% { opacity: 1; transform: translateY(-130px); animation-timing-function: var(--across); } 42%, 100% { opacity: 1; transform: translateY(60px); } }
+  @keyframes mm-ea-l { 0%, 44% { transform: none; } 48% { transform: translateY(9px); } 54%, 100% { transform: none; } }
+
+  .mm-ey-b { transform-box: fill-box; transform-origin: 50% 100%; animation: mm-ey-b 6.3s var(--across) infinite; animation-delay: calc(var(--i) * 0.7s); }
+  .mm-ey-p { transform: translateX(312px); animation: mm-ey-p 6.3s linear infinite; }
+  @keyframes mm-ey-b { 0% { transform: none; } 9% { transform: scaleY(var(--h)); } 32%, 100% { transform: none; } }
+  @keyframes mm-ey-p { 0% { transform: none; } 78%, 92% { transform: translateX(312px); opacity: 1; } 95% { transform: translateX(312px); opacity: 0; } 96% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+  .mm-ei-n { opacity: 0; animation: mm-ei-n 0.52s var(--across) 0.1s backwards; }
+  .mm-ei-k { stroke-dasharray: 1; animation: mm-draw 0.34s var(--arrive) 0.6s backwards; }
+  @keyframes mm-ei-n { 0% { opacity: 0; transform: translateY(-120px); } 30% { opacity: 1; } 75% { opacity: 1; transform: translateY(40px); } 100% { opacity: 0; transform: translateY(70px); } }
+
+  .mm-eh-g { transform: translateX(-510px); animation: mm-eh-g 2.4s cubic-bezier(0.2, 0.5, 0.2, 1) backwards; }
+  .mm-eh-b { fill: currentColor; opacity: 0.3; transform-origin: 512px 760px; animation: mm-eh-b 2.4s ease-in-out backwards; }
+  @keyframes mm-eh-g { from { transform: none; } }
+  @keyframes mm-eh-b { 0% { transform: rotate(-20deg); } 35% { transform: rotate(20deg); } 70% { transform: rotate(-10deg); } 100% { transform: none; } }
+
+  .mm-eb-m { opacity: 0; animation: mm-eb-m 6s infinite; }
+  .mm-eb-1 { opacity: 1; }
+  .mm-eb-2 { animation-delay: -4s; }
+  .mm-eb-3 { animation-delay: -2s; }
+  @keyframes mm-eb-m { 0% { opacity: 1; transform: none; } 27% { opacity: 1; transform: none; animation-timing-function: var(--leave); } 31% { opacity: 0; transform: translateY(-34px); } 32%, 94% { opacity: 0; transform: translateY(34px); animation-timing-function: var(--arrive); } 100% { opacity: 1; transform: none; } }
+
+  .mm-eg-c { opacity: 0; animation: mm-eg-c 0.6s var(--leave) 0.1s backwards; }
+  @keyframes mm-eg-c { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(26px, -70px) rotate(8deg); } }
+
+  .mm-ef-c { stroke-dasharray: 74 26; stroke-dashoffset: -6; animation: mm-ef-c 0.5s var(--arrive) 0.1s backwards; }
+  .mm-ef-w { fill: var(--warning); animation: mm-in 0.2s linear 0.55s backwards; }
+  .mm-done .mm-ef-c { stroke-dasharray: 100 0; animation: none; transition: stroke-dasharray 0.26s var(--arrive); }
+  .mm-done .mm-ef-w { opacity: 0; animation: none; }
+  @keyframes mm-ef-c { from { stroke-dasharray: 0 100; opacity: 0; } 5% { opacity: 1; } }
+
+  /* ---------- State and step glyphs: they move only while `.mm-go` ---------- */
+  .mm-go .mm-sg-l path { stroke-dasharray: 1; animation: mm-sg-l1 1.6s var(--arrive) infinite; }
+  .mm-go .mm-sg-l path:nth-of-type(2) { animation-name: mm-sg-l2; }
+  .mm-go .mm-sg-l path:nth-of-type(3) { animation-name: mm-sg-l3; }
+  @keyframes mm-sg-l1 { 0%, 7% { stroke-dashoffset: 1; opacity: 0; } 8% { stroke-dashoffset: 1; opacity: 1; } 28%, 86% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes mm-sg-l2 { 0%, 25% { stroke-dashoffset: 1; opacity: 0; } 26% { stroke-dashoffset: 1; opacity: 1; } 46%, 86% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes mm-sg-l3 { 0%, 43% { stroke-dashoffset: 1; opacity: 0; } 44% { stroke-dashoffset: 1; opacity: 1; } 64%, 86% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+  .mm-sg-t path:nth-of-type(1) { transform: translateY(-3.8px); opacity: 0.5; }
+  .mm-sg-t path:nth-of-type(3) { transform: translateY(4.2px); }
+  .mm-sg-t path:nth-of-type(4) { opacity: 0; }
+  .mm-go .mm-sg-t path { animation: mm-sg-t 3.2s var(--arrive) infinite; }
+  .mm-go .mm-sg-t path:nth-of-type(2) { animation-delay: -0.8s; }
+  .mm-go .mm-sg-t path:nth-of-type(3) { animation-delay: -1.6s; }
+  .mm-go .mm-sg-t path:nth-of-type(4) { animation-delay: -2.4s; }
+  @keyframes mm-sg-t { 0% { transform: translateY(-7.4px); opacity: 0; } 15%, 25% { transform: translateY(-3.8px); opacity: 0.5; } 40%, 50% { transform: none; opacity: 1; } 65%, 75% { transform: translateY(4.2px); opacity: 1; } 90%, 100% { transform: translateY(4.2px); opacity: 0; } }
+  .mm-go .mm-sg-s { animation: mm-sg-s 1.6s var(--across) infinite; }
+  @keyframes mm-sg-s { 0%, 6%, 94%, 100% { transform: translateY(-3px); } 44%, 56% { transform: translateY(3px); } }
+  .mm-go .mm-sg-p { animation: mm-sg-p 1.6s var(--across) infinite; }
+  .mm-go .mm-sg-q { stroke-dasharray: 1; animation: mm-sg-q 1.6s var(--across) infinite; }
+  @keyframes mm-sg-p { 0%, 10%, 98%, 100% { transform: translateX(-6.2px); } 60% { transform: none; } 70%, 82% { transform: translateY(-1.3px); } }
+  @keyframes mm-sg-q { 0%, 10% { stroke-dashoffset: 1; opacity: 1; } 60%, 84% { stroke-dashoffset: 0; opacity: 1; } 95% { stroke-dashoffset: 0; opacity: 0; } 96%, 100% { stroke-dashoffset: 1; opacity: 0; } }
+
+  .mm-red { stroke: var(--mark); stroke-width: 1.6; }
+  .mm-go .mm-st-d circle { animation: mm-st-d 1.2s linear infinite; }
+  .mm-go .mm-st-d circle:nth-child(2) { animation-delay: 0.2s; }
+  .mm-go .mm-st-d circle:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes mm-st-d { 0%, 60%, 100% { opacity: 0; } 25% { opacity: 1; } }
+  .mm-go .mm-st-w { animation: mm-st-w 3.2s ease-in-out infinite; }
+  @keyframes mm-st-w { 50% { transform: translate(-7px, -5px); } }
+  .mm-go .mm-st-f { animation: mm-st-f 2.8s ease-in-out infinite; }
+  @keyframes mm-st-f { 50% { transform: translateX(-6px); } }
+  .mm-go .mm-st-p { animation: mm-st-p 1.2s infinite; }
+  .mm-go .mm-st-q { animation: mm-st-p 1.2s ease-in-out infinite; }
+  @keyframes mm-st-p { 0%, 100% { transform: none; animation-timing-function: var(--arrive); } 35% { transform: translateY(-1.8px); animation-timing-function: var(--across); } }
+  .mm-st-o { opacity: 0; stroke: var(--mark); }
+  .mm-go .mm-st-o { animation: mm-st-o 1.2s ease-out infinite; }
+  @keyframes mm-st-o { 0% { opacity: 0; transform: scale(0.4); } 6% { opacity: 1; } 97%, 100% { opacity: 0; transform: scale(1.4); } }
+  .mm-st-b { transform-origin: 10px 0; }
+  .mm-go .mm-st-b { animation: mm-st-b 1.4s infinite; }
+  @keyframes mm-st-b { 0%, 10% { transform: none; opacity: 1; animation-timing-function: var(--across); } 50% { transform: scaleX(-1); opacity: 1; } 60% { transform: scaleX(-1); opacity: 0; } 61% { transform: none; opacity: 0; } 75%, 100% { transform: none; opacity: 1; } }
+  .mm-go .mm-st-r { animation: mm-st-r 1.4s infinite; }
+  @keyframes mm-st-r { 0%, 18% { transform: none; opacity: 1; animation-timing-function: var(--leave); } 60% { transform: translateX(5px); opacity: 0; } 82% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .mm-go .mm-st-l1 { animation: mm-st-l1 2.4s var(--across) infinite; }
+  .mm-go .mm-st-l2 { animation: mm-st-l2 2.4s var(--across) infinite; }
+  .mm-go .mm-st-l3 { animation: mm-st-l3 2.4s linear infinite; }
+  @keyframes mm-st-l1 { 0%, 12%, 100% { transform: translateX(-2px); } 40%, 84% { transform: none; } }
+  @keyframes mm-st-l2 { 0%, 12%, 100% { transform: translateX(2px); } 40%, 84% { transform: none; } }
+  @keyframes mm-st-l3 { 0%, 38%, 92%, 100% { opacity: 0; } 44%, 84% { opacity: 1; } }
+
+  /* ---------- Waiting ---------- */
+  .mm-hr-s { stroke-dasharray: 26 74; animation: mm-turn 1.4s linear infinite; }
+  @keyframes mm-turn { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+  .mm-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [data-motion="off"] .mm-words { position: static; width: auto; height: auto; clip-path: none; }
+
+  .mm-ring-p { stroke-dasharray: 100; transition: stroke-dashoffset 0.3s linear; }
+  .mm-ring-row { transition: opacity 0.2s linear; }
+  .mm-ring-w { fill: var(--warning); animation: mm-in 0.2s linear backwards; }
+
+  .mm-nr-drift { animation: mm-nr-in 4s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+  .mm-nr-drift > div { animation: mm-nr-in 16s linear infinite; }
+  @keyframes mm-nr-in { to { transform: translateY(-736px); } }
+  .mm-nr-land { animation: mm-nr-land 0.4s cubic-bezier(0.2, 0.2, 0.2, 1) backwards; }
+  @keyframes mm-nr-land { from { transform: translateY(100%); } }
+
+  .mm-seg { transform-origin: 0 50%; transition: transform 0.3s var(--arrive); }
+  [dir="rtl"] .mm-seg { transform-origin: 100% 50%; }
+
+  /* A pass of 2.5 s, then 200 ms of rest. At rest the segment is out of sight. */
+  .mm-bar { transform: translateX(-100%); animation: mm-bar 2.7s var(--across) infinite; }
+  @keyframes mm-bar { 0% { transform: translateX(-100%); } 92.6%, 100% { transform: translateX(290%); } }
+
+  /* ---------- Moments ---------- */
+  .mm-sd-f { stroke-dasharray: 1; animation: mm-sd-f 0.6s var(--across) backwards; }
+  .mm-sd-c rect { transform-box: fill-box; transform-origin: center; animation: mm-sd-c 0.34s var(--arrive) backwards; animation-delay: calc(0.34s + var(--i) * 0.045s); }
+  .mm-sd-p { animation: mm-sd-p 0.3s var(--arrive) 0.74s backwards; }
+  .mm-sd .mm-beam { animation: mm-sd-b 0.7s var(--arrive) 0.86s both; }
+  .mm-sd-h { animation: mm-sd-h 0.32s var(--arrive) 1.26s backwards; }
+  @keyframes mm-sd-f { from { stroke-dashoffset: 1; } }
+  @keyframes mm-sd-c { from { opacity: 0; transform: translateY(-60px); } }
+  @keyframes mm-sd-p { from { opacity: 0; transform: scale(3); } }
+  @keyframes mm-sd-b { 0% { opacity: 0; transform: rotate(18deg) scale(0.5, 0.1); } 40% { opacity: 0.3; transform: rotate(18deg); } 100% { opacity: 0.3; transform: rotate(-15deg); } }
+  @keyframes mm-sd-h { from { opacity: 0; transform: scale(1.18); } }
+
+  .mm-tick { stroke-dasharray: 1; }
+  .mm-play .mm-tick { animation: mm-draw 0.26s var(--arrive) 0.1s backwards; }
+  .mm-play .mm-drop { animation: mm-drop 0.24s var(--arrive) backwards; animation-delay: calc(var(--i) * 0.07s); }
+  @keyframes mm-drop { from { opacity: 0; transform: translateY(-10px); } }
+
+  .mm-fm-v { transform: translateX(-6px); }
+  .mm-fm-h { transform-origin: 16px 0; }
+  .mm-fm-a, .mm-fm-c { stroke-dasharray: 1; }
+  .mm-play .mm-fm-v { animation: mm-fm-v 0.3s var(--across) 0.12s backwards; }
+  .mm-play .mm-fm-h { animation: mm-fm-h 0.3s var(--across) 0.12s backwards; }
+  .mm-play .mm-fm-a { animation: mm-draw 0.22s var(--arrive) 0.36s backwards; }
+  .mm-play .mm-fm-c { animation: mm-draw 0.22s var(--arrive) 0.44s backwards; }
+  .mm-play .mm-fm-d { animation: mm-fm-d 0.24s var(--arrive) 0.52s backwards; }
+  @keyframes mm-fm-v { from { transform: none; } }
+  @keyframes mm-fm-h { from { transform: scaleX(1.5); } }
+  @keyframes mm-fm-d { from { opacity: 0; transform: scale(2.4); } }
+
+  .mm-sv-f { transform: scaleY(0); transform-origin: 0 3px; }
+  .mm-saved .mm-sv-f { transform: none; }
+  .mm-saved.mm-play .mm-sv-f { animation: mm-sv-f 0.28s var(--arrive) 0.06s backwards; }
+  .mm-saved.mm-play .mm-sv-all { animation: mm-sv-all 0.34s var(--arrive); }
+  .mm-play:not(.mm-saved) .mm-sv-f { animation: mm-sv-drain 0.16s linear backwards; }
+  @keyframes mm-sv-f { from { transform: scaleY(0); } }
+  @keyframes mm-sv-drain { from { transform: none; } }
+  @keyframes mm-sv-all { 45% { transform: translateY(2px); } }
+
+  .mm-fb-x { opacity: 0; transform-origin: 0 14px; }
+  .mm-play .mm-fb-x { animation: mm-fb-x 0.16s var(--leave) backwards; }
+  .mm-play .mm-fb-k { animation: mm-draw 0.28s var(--arrive) 0.16s backwards; }
+  @keyframes mm-fb-x { from { opacity: 1; transform: none; } to { opacity: 0; transform: scaleY(0.1); } }
+
+  .mm-ar.mm-play .mm-ar-c rect { animation: mm-in 0.3s linear backwards; animation-delay: calc(var(--i) * 0.07s); }
+  .mm-ar .mm-beam { opacity: 0; transform: rotate(15deg) scale(0.2, 0.1); }
+  .mm-ar.mm-play .mm-beam { animation: mm-ar-b 0.95s var(--across) backwards; }
+  @keyframes mm-ar-b { 0% { opacity: 0.3; transform: rotate(-15deg); } 60% { opacity: 0.3; transform: rotate(15deg); } 100% { opacity: 0; transform: rotate(15deg) scale(0.2, 0.1); } }
+
+  .mm-pill { animation: mm-pill 0.24s var(--arrive) backwards; }
+  .mm-pill-a { animation: mm-pill-a 0.4s var(--across) 0.26s; }
+  @keyframes mm-pill { from { opacity: 0; transform: translateY(-14px); } }
+  @keyframes mm-pill-a { 50% { transform: translateY(-3px); } }
+  .mm-roll { display: inline-block; height: 1lh; overflow: hidden; vertical-align: top; font-variant-numeric: tabular-nums; }
+  .mm-roll > span { display: block; }
+  .mm-roll b { display: block; font-weight: inherit; }
+  .mm-roll-go { transform: translateY(-1lh); animation: mm-roll 0.26s var(--arrive) backwards; }
+  @keyframes mm-roll { from { transform: none; } }
+
+  .mm-toast { animation: mm-toast 0.22s var(--arrive) backwards; }
+  @keyframes mm-toast { from { opacity: 0; transform: translateY(-12px); } }
+
+  /* ---------- News server ---------- */
+  .mm-fw-o { fill: none; stroke: var(--ink-3); stroke-width: 1.3; opacity: 0.45; }
+  .mm-fw-f { fill: var(--ink); opacity: 0.42; transform-box: fill-box; transform-origin: 50% 100%; }
+  .mm-fw-r { fill: none; stroke: var(--work); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 30 70; animation: mm-turn 0.6s linear infinite; }
+  .mm-fw-x { fill: none; stroke: var(--warning); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 74 26; stroke-dashoffset: -6; }
+  .mm-warn { fill: var(--warning); }
+  .mm-play .mm-fw-f { animation: mm-fw-f 0.26s var(--arrive) backwards, mm-fw-new 1.6s ease-in backwards; }
+  .mm-play .mm-fw-x, .mm-play .mm-warn { animation: mm-in 0.2s linear backwards; }
+  @keyframes mm-fw-f { from { transform: scaleY(0); } }
+  @keyframes mm-fw-new { from { opacity: 1; } }
+  .mm-fd-r { stroke-dasharray: 30 70; animation: mm-turn 1.2s linear infinite; }
+
+  .mm-sp-c { transform: translateX(var(--r)); }
+  .mm-go .mm-sp-c { animation: mm-sp-c 3.6s linear infinite; }
+  .mm-go .mm-sp-2 { animation-delay: -1.2s; }
+  .mm-go .mm-sp-3 { animation-delay: -2.4s; }
+  .mm-sp-3 { opacity: 0; }
+  @keyframes mm-sp-c { 0% { transform: none; opacity: 0; } 12%, 84% { opacity: 1; } 100% { transform: translateX(74px); opacity: 0; } }
+  .mm-sp-l { transform-origin: 112px 0; }
+  .mm-go .mm-sp-l { animation: mm-sp-l 7.2s infinite backwards; animation-delay: calc(var(--i) * 0.7s); }
+  .mm-go .mm-sp-on { animation: mm-sp-on 7.2s linear infinite; }
+  @keyframes mm-sp-l { 0%, 12% { transform: scaleX(0); animation-timing-function: var(--arrive); } 20%, 50% { transform: none; opacity: 1; } 56%, 68% { opacity: 0.4; transform: none; } 72%, 100% { opacity: 0; transform: none; } }
+  @keyframes mm-sp-on { 0%, 6% { opacity: 0; } 10%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }
+
+  .mm-sc { transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .mm-sa { stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--v)); animation: mm-sa 0.6s var(--arrive) 0.1s backwards; }
+  @keyframes mm-sa { from { stroke-dashoffset: 100; opacity: 0; } 4% { opacity: 1; } }
+  .mm-play .mm-lk { animation: mm-lk 0.3s var(--arrive) 0.3s backwards; }
+  @keyframes mm-lk { from { transform: translateY(-3px); } }
+
+  /* ---------- Hands on ---------- */
+  .mm-play .mm-ti-n path { transform-origin: 10.5px 0; animation: mm-ti-n 0.3s var(--across); }
+  .mm-play .mm-ti-n path:nth-child(2) { animation-delay: 0.05s; }
+  .mm-play .mm-ti-n path:nth-child(3) { animation-delay: 0.1s; }
+  .mm-play .mm-ti-s g { animation: mm-ti-s 0.28s var(--across); }
+  .mm-play .mm-ti-s g:nth-child(2) { animation-delay: 0.05s; }
+  .mm-play .mm-ti-s g:nth-child(3) { animation-delay: 0.1s; }
+  .mm-play .mm-ti-w { transform-origin: 12px 12px; animation: mm-ti-w 0.38s var(--across); }
+  .mm-play .mm-ti-b { transform-origin: 12px 3.5px; animation: mm-ti-b 0.34s var(--arrive); }
+  .mm-play .mm-ti-g { transform-origin: 12px 12px; animation: mm-ti-g 0.4s var(--arrive) backwards; }
+  @keyframes mm-ti-n { 45% { transform: scaleX(0.3); } }
+  @keyframes mm-ti-s { 45% { transform: translateX(3px); } }
+  @keyframes mm-ti-w { 0% { transform: none; } 50% { transform: scaleX(0); } 100% { transform: scaleX(-1); } }
+  @keyframes mm-ti-b { 40% { transform: scaleY(1.16); } }
+  @keyframes mm-ti-g { from { transform: rotate(-60deg); } }
+
+  .mm-pane-in { animation: mm-pane 0.2s var(--arrive) backwards; }
+  .mm-pane-out { animation: mm-out 0.12s linear forwards; }
+  @keyframes mm-pane { from { opacity: 0; transform: translateX(calc(var(--dir) * 16px)); } }
+  @keyframes mm-out { to { opacity: 0; } }
+  .mm-land { animation: mm-land 0.22s var(--arrive) backwards; }
+  @keyframes mm-land { from { opacity: 0; transform: translateY(8px); } }
+
+  .mm-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 99px; background: var(--ink); transition: transform 0.15s var(--across); pointer-events: none; }
+  /* The words change ink in one step, halfway. */
+  .mm-fill ~ button { transition: color 0s linear 75ms; }
+  .mm-knob { position: absolute; top: 3px; inset-inline-start: 3px; width: 22px; height: 22px; border-radius: 99px; background: var(--base); transition: transform 0.16s var(--arrive); }
+  .mm-chip-new { animation: mm-chip 0.2s var(--arrive) backwards; }
+  @keyframes mm-chip { from { opacity: 0; transform: scale(0.86); } }
+
+  /* ---------- Setup: only the glow's opacity breathes ---------- */
+  .mm-glow { position: relative; border-radius: 9999px; }
+  .mm-glow::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: mm-breathe 2.8s ease-in-out infinite; }
+  .mm-glow-next::before { box-shadow: 0 0 6px 2px color-mix(in srgb, var(--work) 90%, transparent), 0 0 28px 8px color-mix(in srgb, var(--work) 60%, transparent); }
+  .mm-glow-ask::before { box-shadow: 0 0 4px 1px color-mix(in srgb, var(--work) 50%, transparent), 0 0 14px 2px color-mix(in srgb, var(--work) 18%, transparent); }
+  @keyframes mm-breathe { 50% { opacity: 0.5; } }
+  .mm-ray { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); overflow: visible; color: var(--work); pointer-events: none; }
+  .mm-ray-t { animation: mm-ray-t 19.2s linear; }
+  .mm-ray-r { opacity: 0; stroke-dasharray: 16 84; animation: mm-ray 3.2s linear 6; }
+  @keyframes mm-ray { from { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: -100; opacity: 1; } }
+  @keyframes mm-ray-t { 0%, 97% { opacity: 0.45; } }
+}

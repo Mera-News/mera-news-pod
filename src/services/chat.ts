@@ -112,7 +112,7 @@ const resolution = () =>
   }>('chat-tools/fact-choice-resolution');
 const plan = () =>
   client<{
-    factCardPlan(i: object): { questionnaireAttribute: string | null; skillId: string | null; isReplace: boolean; acceptBlocked: boolean; keepBothOffered: boolean };
+    factCardPlan(i: object): { questionnaireAttribute: string | null; skillId: string | null; isReplace: boolean; acceptBlocked: boolean; canKeepBoth: boolean; keepBothOffered: boolean };
   }>('chat-session/cards/fact-card-plan');
 const trackOptions = () =>
   client<{ readTrackOutcomes(r: unknown): Record<string, 'following' | 'already' | 'failed'>; normaliseTrackText(s: string): string; trackCardStatus(i: object): 'pending' | 'followed' | 'addedToProfile' | 'dismissed' | 'expired' }>('chat-session/cards/track-options');
@@ -358,7 +358,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
               kind: 'facts',
               id: card,
               options: group.options,
-              replaces: group.replaces && replaces && p.isReplace && p.keepBothOffered ? { id: group.replaces, statement: replaces.statement, topicCount: replaces.topicCount } : null,
+              replaces: group.replaces && replaces && p.isReplace && p.keepBothOffered ? { id: group.replaces, statement: replaces.statement, topicCount: replaces.topicCount, ...(p.canKeepBoth && { canKeepBoth: true as const }) } : null,
               status: done === undefined ? 'pending' : done.status === 'dismissed' ? 'skipped' : 'saved',
               saved: done?.status === 'saved' ? (done.statements ?? []) : [],
               stale: earlier,

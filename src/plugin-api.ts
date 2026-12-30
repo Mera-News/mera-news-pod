@@ -424,7 +424,7 @@ export type ChatCardView =
    * replace. `stale` cards are from an earlier conversation and take no tap. `factId` is the fact a
    * saved card made; `undo` takes a skip back. `days`: read out of what was said, when it has any.
    */
-  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string; topicCount?: number } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean; factId?: string; undo?: string; days?: FactReading['days'] }
+  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string; topicCount?: number; /** Both can be true at once: the card asks to add it too. */ canKeepBoth?: true } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean; factId?: string; undo?: string; days?: FactReading['days'] }
   /** Facts saved, removed or changed. */
   | { kind: 'factChange'; id: string; action: 'saved' | 'deleted' | 'deleteKept' | 'updated'; statements: string[] }
   /** Facts Mera offers to remove; nothing is removed until `delete` with `remove`. */

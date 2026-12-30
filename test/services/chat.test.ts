@@ -290,6 +290,28 @@ test('chat: a fact card offers Replace only where the client would replace, and 
   }
 });
 
+test('chat: a fact card says when both facts can be true, so the page asks to add it too', async () => {
+  const w = await world({ model: { responder: chatResponder } });
+  try {
+    let pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const job = (await pod.ask('plantFact', { statement: 'Works as a chess coach', attribute: 'profession' })) as { id: string };
+    await ok(pod, 'chat.open', { page: 'profile' });
+    await ok(pod, 'chat.send', `I follow Zelborg rowing, replacing ${job.id} as profession`);
+    const factCards = (v: any) => v.messages.flatMap((m: any) => m.cards).filter((c: any) => c.kind === 'facts');
+    const [card] = factCards(await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && factCards(v).length === 1, 'the fact card'));
+    assert.deepEqual(card.replaces, { id: job.id, statement: 'Works as a chess coach', topicCount: 0 }, 'one profession or the other');
+    await pod.ask('stop');
+
+    pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await pod.ask('patchRow', { table: 'facts', id: job.id, raw: { questionnaire_attribute: 'profession: weekend job' } });
+    assert.equal(factCards(await ok(pod, 'chat.view'))[0].replaces.canKeepBoth, true);
+  } finally {
+    await w.close();
+  }
+});
+
 const cards = (v: any) => v.messages.flatMap((m: any) => m.cards);
 /** Sends a turn and waits for it to end with a card of this kind. */
 async function turn(pod: any, text: string, kind: string) {

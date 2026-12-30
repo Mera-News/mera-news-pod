@@ -51,7 +51,8 @@ function exec(command: string, args: string[], options: { env: NodeJS.ProcessEnv
     const child = execFile(command, args, { ...options, timeout: 30_000 }, (err, stdout, stderr) =>
       resolve({ code: err ? Number(err.code) : 0, stdout, stderr }),
     );
-    child.stdin?.end(stdin);
+    // A script that refuses early exits before it has read everything.
+    child.stdin?.on('error', () => undefined).end(stdin);
   });
 }
 

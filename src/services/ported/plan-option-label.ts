@@ -1,4 +1,4 @@
-// Ported from the Mera News app (components/custom/floating-chat/plan-option-label.ts). The plan's
+// Ported from the Mera News app (components/custom/floating-chat/plan-option-label.ts). A plan card's
 // two fallback options carry the literals 'Apply' and 'Skip'; only those are the app's own words.
 export function genericOptionLabel(
   opt: { label: string; action: string },

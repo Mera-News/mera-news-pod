@@ -103,7 +103,7 @@
         "connect": "Connect {{name}}",
         "linked": "{{name}} is connected. Start a new session in it.",
         "download": "Download the Mera News extension",
-        "downloadHint": "Download this extension and open it with Claude Desktop.",
+        "downloadHint": "Download this extension and open it with {{name}}.",
         "other": "Other",
         "otherHint": "For an app that takes a server address and a header.",
         "cursorHint": "Put this in {{file}}.",

@@ -28,7 +28,7 @@ export function agentLines(
   platform: string,
   urls: { mcpb: string; mcpUrl: string | null },
 ): AgentLine[] {
-  const desktop: AgentLine = { id: 'desktop', name: 'Claude Desktop', kind: 'download', text: urls.mcpb, hint: t('web.settings.apps.downloadHint') };
+  const desktop: AgentLine = { id: 'desktop', name: 'Claude Desktop', kind: 'download', text: urls.mcpb, hint: t('web.settings.apps.downloadHint', { name: 'Claude Desktop' }) };
   const other: AgentLine = {
     id: 'other',
     name: t('web.settings.apps.other'),

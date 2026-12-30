@@ -32,9 +32,9 @@ export const useChatRequest = () =>
     () => null,
   );
 
-// Requests whose seed (follow, draft) the pod already took: a remount opens the same chat without it.
+// Requests whose seed (follow, feedback, note, draft) the pod already took: a remount opens the same chat without it.
 const seeded = new WeakSet<ChatOpen>();
-const unseeded = (o: ChatOpen): ChatOpen => (seeded.has(o) ? ('article' in o ? { article: o.article } : 'followStory' in o ? { followStory: true } : o) : o);
+const unseeded = (o: ChatOpen): ChatOpen => (seeded.has(o) ? ('article' in o ? { article: o.article } : 'followStory' in o ? { followStory: true } : { page: o.page, ...(o.subject ? { subject: o.subject } : {}) }) : o);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** No line, not even a heartbeat (every 15 s), for this long: the stream is dead. */

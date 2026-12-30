@@ -1,22 +1,11 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { StatusReply } from '@/lib/api';
+import { onChange } from '@/lib/live';
 
-/** The part of the pod's status this site reads. */
-export interface Status {
-  reading: 'on' | 'pausing' | 'paused';
-  everyMinutes: number;
-  readingNow: boolean;
-  lastRunAt: string | null;
-  nextReadAt: string | null;
-  counts: { facts: number; topics: number; topicsPending: number; picks: number };
-  problems: { code: string; who: 'assistant' | 'person'; fix: string }[];
-  /** `model` serves chat and topics, `relevanceModel` rates articles; `reasons` is false while no reason is written for a pick. */
-  ai: { host: string; model: string; relevanceModel: string; reasons: boolean } | null;
-  dataServer: { host: string };
-  /** Present while the first-run setup is unfinished. */
-  firstRun?: { step: string; /** An AI agent is connected, and it does the picking. */ agent?: true };
-}
+/** What `/api/status/` answers. */
+export type Status = StatusReply;
 
 export type Connection =
   | { kind: 'connecting' }
@@ -125,11 +114,18 @@ export const usePost = () => useContext(ApiContext).post;
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<Connection>({ kind: 'connecting' });
 
-  const refresh = useCallback(async () => {
+  /** `keep`: a ready page stays through an answer that never came; the live connection says so itself. */
+  const refresh = useCallback(async (keep = false) => {
     const { session, next } = await connect(stored.get());
     stored.set(next.kind === 'ended' ? null : session);
-    setConnection(next);
+    const lost = next.kind === 'offline' || next.kind === 'unavailable';
+    // The same answer keeps its identity, so a change in the pod redraws only what it changed.
+    setConnection((old) => ((keep && lost && old.kind === 'ready') || JSON.stringify(old) === JSON.stringify(next) ? old : next));
   }, []);
+
+  // The status follows the pod: setup moving on in another browser moves this one too.
+  const ready = connection.kind === 'ready';
+  useEffect(() => (ready ? onChange(() => void refresh(true)) : undefined), [ready, refresh]);
 
   useEffect(() => {
     void refresh();
@@ -138,9 +134,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const onHash = () => /^#c=/.test(location.hash) && void refresh();
     // Signing out in one tab removes the session from storage; the others follow.
     const onStorage = (e: StorageEvent) => e.key === KEY && void refresh();
-    // A fact saved or removed in Mera's chat changes the counts every page reads.
-    const onProfile = () => void refresh();
-    window.addEventListener('mera:profile-changed', onProfile);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('hashchange', onHash);
     window.addEventListener('storage', onStorage);
@@ -148,7 +141,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('storage', onStorage);
-      window.removeEventListener('mera:profile-changed', onProfile);
     };
   }, [refresh]);
 

@@ -1,217 +1,160 @@
 @import "tailwindcss";
 @import "../components/motion/motion.css";
 
-/* dark: follows the same choice as the tokens below. */
-@custom-variant dark {
-  &:where([data-theme="dark"] *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]) *) {
-      @slot;
-    }
-  }
-}
+/* The head script always sets data-theme: dark unless the reader chose otherwise. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Mera News colours: emerald on near-black, with a light theme. */
+/* The app's colours. Flat and opaque: no gradient, glass, blur or glow. */
 :root {
-  color-scheme: light;
-  --background: #f7f7f7;
-  --foreground: #0a0a0a;
-  --card: #ffffff;
-  --muted: #ececec;
-  --muted-foreground: #5c5c5c;
-  --border: #e0e0e0;
-  --primary: #10b981;
-  --primary-foreground: #000000;
-  --accent: #10b98124;
-  --accent-foreground: #047857;
-  --ring: #10b981;
-  --radius: 12px;
-  /* The box behind a reason. */
-  --note: #0000000d;
-  /* Used only by the phone version; defined here so every token resolves. */
-  --read: #15803d;
-  --tabbar: #fffffff5;
-  --tab-active: #e78a5324;
-  --header: #f7f7f7d9;
-}
-
-/* Dark follows the computer unless You > Appearance says otherwise (data-theme, set before first paint). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --background: #0a0a0a;
-    --foreground: #e5e5e5;
-    --card: #141414;
-    --muted: #1c1c1c;
-    --muted-foreground: #8a8a8a;
-    --border: #262626;
-    --accent: #10b98122;
-    --accent-foreground: #34d399;
-    --note: #ffffff0d;
-  }
-}
-
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #0a0a0a;
-  --foreground: #e5e5e5;
-  --card: #141414;
-  --muted: #1c1c1c;
-  --muted-foreground: #8a8a8a;
-  --border: #262626;
-  --accent: #10b98122;
-  --accent-foreground: #34d399;
-  --note: #ffffff0d;
+  --base: #1f1f1f;
+  --surface: #262626;
+  --raised: #313131;
+  --line: #3c3c3c;
+  --ink: #cccccc;
+  --ink-2: #9d9d9d;
+  --ink-3: #909090;
+  --on-accent: #1f1f1f;
+  --mark: #d93a3a;
+  --positive: #4fb477;
+  --negative: #f0706a;
+  --warning: #e3a33b;
+  --info: #4daafc;
+  --info-strong: #4daafc;
+  --work: #2f8bff;
+  --gold: #e3a33b;
+  --dim: rgb(0 0 0 / 0.6);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --base: #eeeef2;
+  --surface: #f7f7f9;
+  --raised: #ffffff;
+  --line: #d6d6dc;
+  --ink: #1e1e1e;
+  --ink-2: #424242;
+  --ink-3: #5f5f66;
+  --on-accent: #f7f7f9;
+  --positive: #276b44;
+  --negative: #b42828;
+  --warning: #8f610c;
+  --info: #2f6ab0;
+  --info-strong: #245a99;
+  --work: #2f6ab0;
+  --gold: #8f610c;
+  --dim: rgb(0 0 0 / 0.45);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-ring: var(--ring);
-  --color-note: var(--note);
-  --color-read: var(--read);
-  --color-tabbar: var(--tabbar);
-  --color-tab-active: var(--tab-active);
-  --color-header: var(--header);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --color-base: var(--base);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-on-accent: var(--on-accent);
+  --color-mark: var(--mark);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-info-strong: var(--info-strong);
+  --color-work: var(--work);
+  --color-gold: var(--gold);
+  --color-dim: var(--dim);
+
+  /* Old names, for the kept components only. Do not use in new code. */
+  --color-background: var(--base);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-popover: var(--raised);
+  --color-border: var(--line);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--ink-2);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--on-accent);
+  --color-accent: var(--raised);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--negative);
+  --color-ring: var(--info);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+
+  --radius-card: 14px;
+  --radius-group: 16px;
+  --radius-dialog: 24px;
+  --radius-chip: 10px;
+
+  --text-chip: 0.6875rem;
+  --text-chip--line-height: 1rem;
+  --text-chip--letter-spacing: 0.05em;
+  --text-chip--font-weight: 700;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.0625rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.4375rem;
+  --text-title--font-weight: 600;
+  --text-headline: 1.1875rem;
+  --text-headline--line-height: 1.5625rem;
+  --text-headline--font-weight: 700;
+  --text-page: 1.375rem;
+  --text-page--line-height: 1.75rem;
+  --text-page--font-weight: 700;
+  --text-article: 1.625rem;
+  --text-article--line-height: 2.0625rem;
+  --text-article--font-weight: 700;
+  --text-sentence: 1.75rem;
+  --text-sentence--line-height: 2.625rem;
+  --text-sentence--font-weight: 600;
+  --text-figure: 2.5rem;
+  --text-figure--line-height: 2.75rem;
+  --text-figure--font-weight: 700;
 }
 
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--line);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
   }
   html {
-    background: var(--background);
-    scrollbar-color: var(--border) transparent;
+    background: var(--base);
   }
   body {
-    font-size: 14px;
-    line-height: 1.45;
-    caret-color: var(--primary);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    caret-color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
   }
   ::selection {
-    background: color-mix(in srgb, var(--primary) 32%, transparent);
+    background: color-mix(in srgb, var(--info) 35%, transparent);
   }
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--info);
     outline-offset: 2px;
   }
   code {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.92em;
   }
-}
-
-/*
- * The phone version: the Mera News app's world. A warm-to-teal gradient ground, frosted cards and
- * the app's orange, scoped below 768px so the desktop keeps its own look. Light follows the phone.
- */
-@media (max-width: 767.98px) {
-  :root {
-    --background: #f7ece6;
-    --foreground: #1c1416;
-    --card: #ffffffa8;
-    --muted: #3c281e12;
-    --muted-foreground: #66574f;
-    --border: #3c1e141a;
-    --primary: #e78a53;
-    --primary-foreground: #1a0e07;
-    --accent: #e78a5329;
-    --accent-foreground: #9c4416;
-    --ring: #d9733a;
-    --note: #3c1e140f;
-    --read: #15803d;
-    /* Nearly opaque: where a phone draws no blur, text scrolled under the bar must not read through. */
-    --tabbar: #fffffff5;
-    --tab-active: #e78a5324;
-    --header: #f7ece6f2;
-    -webkit-tap-highlight-color: transparent;
-  }
-  body {
-    background: transparent;
-    font-size: 16px;
-  }
-  /* Fixed to the screen, so the ground stays put while the page scrolls, as in the app. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background:
-      radial-gradient(120% 55% at 0% 0%, #f2cdb8 0%, transparent 62%),
-      radial-gradient(95% 55% at 100% 100%, #c9e3ea 0%, transparent 66%),
-      var(--background);
-  }
   /* Safari zooms into any field under 16px. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
+  @media (max-width: 767.98px) {
+    input,
+    select,
+    textarea {
+      font-size: 1rem;
+    }
   }
 }
 
-@media (max-width: 767.98px) and (prefers-color-scheme: dark) {
-  /* The app's ground: warm at the top right, rose down the left, a teal pool low in the middle. */
-  :root:not([data-theme="light"]) {
-    --background: #1d1a1c;
-    --foreground: #f3eeef;
-    --card: #ffffff1c;
-    --muted: #ffffff14;
-    --muted-foreground: #b5aaac;
-    --border: #ffffff1a;
-    --accent: #e78a5329;
-    --accent-foreground: #f2a77a;
-    --ring: #e78a53;
-    --note: #00000047;
-    --read: #4ade80;
-    --tabbar: #2a2628f5;
-    --tab-active: #ffffff1a;
-    --header: #413f40f2;
-  }
-  :root:not([data-theme="light"]) body::before {
-    background:
-      radial-gradient(90% 45% at 100% 6%, #4c2c1a 0%, transparent 72%),
-      radial-gradient(85% 50% at 0% 42%, #3d1c24 0%, transparent 72%),
-      radial-gradient(90% 45% at 50% 82%, #0e3242 0%, transparent 72%),
-      var(--background);
-  }
-}
-
-@media (max-width: 767.98px) {
-  :root[data-theme="dark"] {
-    --background: #1d1a1c;
-    --foreground: #f3eeef;
-    --card: #ffffff1c;
-    --muted: #ffffff14;
-    --muted-foreground: #b5aaac;
-    --border: #ffffff1a;
-    --accent: #e78a5329;
-    --accent-foreground: #f2a77a;
-    --ring: #e78a53;
-    --note: #00000047;
-    --read: #4ade80;
-    --tabbar: #2a2628f5;
-    --tab-active: #ffffff1a;
-    --header: #413f40f2;
-  }
-  :root[data-theme="dark"] body::before {
-    background:
-      radial-gradient(90% 45% at 100% 6%, #4c2c1a 0%, transparent 72%),
-      radial-gradient(85% 50% at 0% 42%, #3d1c24 0%, transparent 72%),
-      radial-gradient(90% 45% at 50% 82%, #0e3242 0%, transparent 72%),
-      var(--background);
+@layer components {
+  .text-chip {
+    text-transform: uppercase;
   }
 }

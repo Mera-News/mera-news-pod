@@ -5,13 +5,16 @@
  * site's own: the pod sends keys.
  */
 
+import type { FeedbackHandoff } from 'mera-news-pod/plugin-api';
+
 /** mera-app's page keys; the site uses the first six. */
 export type MeraPageKey = 'feed' | 'interest' | 'stories' | 'world' | 'checks' | 'library' | 'profile' | 'facts' | 'sources' | 'settings';
 
 export type ChatOpen =
-  | { page: MeraPageKey; subject?: string }
-  /** An article: the pod loads its data by id. follow: send "I want to follow this story" at once. */
-  | { article: string; follow?: true }
+  /** note: sent at once as the reader's first message, for a note of the Inbox. */
+  | { page: MeraPageKey; subject?: string; note?: string }
+  /** An article: the pod loads its data by id. follow: send "I want to follow this story" at once. feedback: the feedback sheet's answers so far. */
+  | { article: string; follow?: true; feedback?: FeedbackHandoff }
   /** Following's box: the follow-story chat with the typed text as a draft, never sent. */
   | { followStory: true; draft?: string };
 

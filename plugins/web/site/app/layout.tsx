@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Gate } from '@/components/gate';
+import { MarkDefs } from '@/components/glyphs/defs';
+import { OldAddress } from '@/components/old-address';
 import { SessionProvider } from '@/components/session';
+import { Frame } from '@/components/shell/frame';
 import { APPEARANCE_SCRIPT } from '@/lib/appearance';
 import './globals.css';
 
@@ -16,15 +19,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: 'light dark',
+  colorScheme: 'dark light',
   viewportFit: 'cover',
-  // The first match wins: a phone gets the top of its gradient ground.
-  themeColor: [
-    { media: '(prefers-color-scheme: dark) and (max-width: 767.98px)', color: '#140d10' },
-    { media: '(prefers-color-scheme: light) and (max-width: 767.98px)', color: '#f7ece6' },
-    { media: '(prefers-color-scheme: light)', color: '#f7f7f7' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
+  themeColor: '#1f1f1f',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -34,11 +31,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
       </head>
-      <body className="flex min-h-dvh bg-background font-sans text-foreground antialiased">
+      <body className="flex h-dvh flex-col overflow-hidden bg-base font-sans text-ink antialiased">
+        <MarkDefs />
         <SessionProvider>
-          <main className="flex min-w-0 flex-1 flex-col">
-            <Gate>{children}</Gate>
-          </main>
+          <Gate>
+            {/* Inside the gate, so a link's one-time code is spent before an old address moves on. */}
+            <OldAddress />
+            <Suspense>
+              <Frame>{children}</Frame>
+            </Suspense>
+          </Gate>
         </SessionProvider>
       </body>
     </html>

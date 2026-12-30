@@ -1,1 +1,30 @@
-{}
+{
+  "web": {
+    "shell": {
+      "tabs": "Tabs",
+      "top": "Scroll to top",
+      "settingsAlert": "Settings, your news server needs you",
+      "notFound": "This page is not here",
+      "now": "now",
+      "minutes": "{{count}}m",
+      "hours": "{{count}}h",
+      "days": "{{count}}d",
+      "gate": {
+        "connecting": "Connecting to Mera News",
+        "restarting": "Mera News is restarting",
+        "restartFailed": "Mera News did not come back.",
+        "noLink": "Open Mera News",
+        "open": "Open Mera News from its icon, or ask your assistant to open it.",
+        "ownPod": "Running your own pod? Get a link with <code>mera-news-pod-web link</code>.",
+        "expired": "This link has expired",
+        "once": "A link works once and for 10 minutes.",
+        "ended": "This page needs a new link",
+        "signedOut": "This page was signed out, left unused for 30 days, or opened in too many other tabs.",
+        "offline": "Mera News is not running",
+        "startIt": "Open Mera News, or start your pod, then try again.",
+        "unavailable": "The Mera News website could not start",
+        "seeLog": "Restart your AI app or your pod. If it happens again, the pod's log says why."
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { columnsFor, visibleLevels } from '../site/components/shell/panes';
+import { APPEARANCE_SCRIPT } from '../site/lib/appearance';
+import { layoutFor } from '../site/lib/layout';
+
+const at = (width: number, chat = false, setup = false) => {
+  const l = layoutFor(width, { chat, setup });
+  return `${l.panes} ${l.rail} ${l.docked}${l.phone ? ' phone' : ''}`;
+};
+
+test('the pane count follows the free area at each window of the table, with and without the chat', () => {
+  assert.deepEqual(
+    [1920, 1600, 1440, 1280, 1024, 768, 767, 390].map((w) => at(w)),
+    ['3 wide null', '3 wide null', '3 narrow null', '3 narrow null', '2 narrow null', '1 narrow null', '2 none null phone', '1 none null phone'],
+  );
+  assert.deepEqual(
+    [1920, 1440, 1280, 1024, 768, 390].map((w) => at(w, true)),
+    ['3 wide chat', '2 narrow chat', '2 narrow chat', '1 narrow chat', '1 narrow null', '1 none null phone'],
+  );
+});
+
+test('in setup the card takes its column from 1024 and at most two panes show', () => {
+  assert.deepEqual(
+    [1920, 1440, 1280, 1024, 768].map((w) => at(w, false, true)),
+    ['2 wide setup', '2 narrow setup', '2 narrow setup', '1 narrow setup', '1 narrow null'],
+  );
+});
+
+test('the last panes up to the deepest open level are drawn, for every depth', () => {
+  const full = [false, false, false];
+  assert.deepEqual([0, 1, 2].map((d) => visibleLevels(full, d, 1)), [[0], [1], [2]]);
+  assert.deepEqual([0, 1, 2].map((d) => visibleLevels(full, d, 2)), [[0, 1], [0, 1], [1, 2]]);
+  assert.deepEqual([0, 1, 2].map((d) => visibleLevels(full, d, 3)), [[0, 1, 2], [0, 1, 2], [0, 1, 2]]);
+});
+
+test('an empty level is not drawn, and the one before it takes its room', () => {
+  assert.deepEqual(visibleLevels([false, false, true], 0, 3), [0, 1]);
+  assert.deepEqual(visibleLevels([false, false, true], 2, 2), [0, 1]);
+  assert.deepEqual(visibleLevels([false, true, true], 0, 3), [0]);
+  assert.deepEqual(visibleLevels([false, true], 1, 1), [0]);
+  assert.equal(columnsFor('settings', 1), 'minmax(0,1fr)');
+  assert.equal(columnsFor('settings', 2), '280px minmax(0,1fr)');
+  assert.equal(columnsFor('library', 3).split(' ')[0], '200px');
+});
+
+test('before first paint the page is dark unless the reader chose, and stands still when asked', () => {
+  const head = (stored: Record<string, string>, lightComputer = false, reduced = false) => {
+    const root = { dataset: {} as Record<string, string>, style: { fontSize: '' } };
+    const media = (q: string) => ({ matches: q.includes('light') ? lightComputer : reduced, addEventListener: () => {} });
+    runInNewContext(APPEARANCE_SCRIPT, { document: { documentElement: root }, localStorage: { getItem: (k: string) => stored[k] ?? null }, matchMedia: media, addEventListener: () => {} });
+    return [root.dataset.theme, root.dataset.motion, root.style.fontSize];
+  };
+  assert.deepEqual(head({}, true), ['dark', undefined, '']);
+  assert.deepEqual(head({ 'mera-news-appearance': 'system' }, true), ['light', undefined, '']);
+  assert.deepEqual(head({ 'mera-news-appearance': 'light', 'mera-lite': '1', 'mera-text-size': 'larger' }), ['light', 'off', '130%']);
+  assert.deepEqual(head({}, false, true), ['dark', 'off', '']);
+});

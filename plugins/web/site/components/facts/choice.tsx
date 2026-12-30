@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -10,15 +10,18 @@ import { cn } from '@/lib/utils';
 import { dayFromToday, dayWords } from './logic';
 
 type AddFact = Parameters<PodServices['onboarding']['addFact']>;
+export type FactDays = AddFact[3];
 type Start = 'weekBefore' | 'now' | 'pick';
 
 export interface FactChoiceProps {
   card: FactReading;
   onAdd: (option: number, mode: AddFact[2], days: AddFact[3]) => void;
   onSkip: () => void;
+  /** The days as they are picked now, for a button that saves several cards at once. */
+  onDays?: (days: FactDays) => void;
 }
 /** What Mera understood, asked before anything is saved: which reading, from which day, and what it takes the place of. */
-export function FactChoice({ card, onAdd, onSkip }: FactChoiceProps): ReactNode {
+export function FactChoice({ card, onAdd, onSkip, onDays }: FactChoiceProps): ReactNode {
   const [option, setOption] = useState(0);
   const { startsAt: firstDay, weekBefore, endsAt } = card.days;
   const [start, setStart] = useState<Start>(weekBefore ? 'weekBefore' : 'now');
@@ -27,7 +30,9 @@ export function FactChoice({ card, onAdd, onSkip }: FactChoiceProps): ReactNode 
   const replaces = plan?.isReplace ? card.replaces : null;
   const both = !!plan?.canKeepBoth && !!replaces;
   const startsAt = start === 'weekBefore' ? weekBefore : start === 'pick' ? picked || null : null;
-  const add = (mode: AddFact[2]) => onAdd(option, mode, firstDay || endsAt ? { ...(firstDay && { startsAt }), ...(endsAt && { endsAt }) } : undefined);
+  const days: FactDays = firstDay || endsAt ? { ...(firstDay && { startsAt }), ...(endsAt && { endsAt }) } : undefined;
+  useEffect(() => onDays?.(days), [startsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const add = (mode: AddFact[2]) => onAdd(option, mode, days);
   const title = plan?.isReplace ? (plan.canKeepBoth ? 'factChoice.titleAlsoAdd' : 'factChoice.titleReplace') : card.options.length === 1 ? 'factChoice.titleSingle' : 'factChoice.titleChoose';
   return (
     <div role="group" aria-label={t(title)} className="flex flex-col gap-3 rounded-card border border-line bg-raised p-4">

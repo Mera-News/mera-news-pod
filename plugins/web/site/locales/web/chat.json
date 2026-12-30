@@ -1,1 +1,32 @@
-{}
+{
+  "floatingChat": {
+    "cardWaitingHint": "Choose an option above, or type yes",
+    "cardTapHint": "Choose an option above."
+  },
+  "web": {
+    "chat": {
+      "ask": "Ask Mera",
+      "welcomeShare": "Share as much or as little as you like. Your profile stays on this computer. What you write here goes to the AI service you chose.",
+      "welcomeShareLocal": "Share as much or as little as you like. Your profile stays on this computer. What you write here stays on this computer too.",
+      "agentLine": "Ask your AI app about your news. It can change your profile too.",
+      "noneLine": "Mera needs an AI service to chat.",
+      "addAi": "Add an AI service",
+      "connectApp": "Connect an AI app",
+      "chatHere": "Chat here instead",
+      "copied": "Copied",
+      "unreachable": "Mera could not reach your AI service.",
+      "aiSettings": "AI service settings",
+      "blocked": "Mera has ended this chat for safety.",
+      "deleteExpired": "This is from an earlier chat, so nothing can be removed here.",
+      "reportBug": "Report a bug",
+      "copy": {
+        "feed": "In Mera News, I want more news about ",
+        "facts": "In Mera News, change my facts",
+        "interest": "In Mera News, change my fact \"{{statement}}\" to ",
+        "stories": "In Mera News, keep me updated on ",
+        "world": "In Mera News, a place I care about is ",
+        "today": "What did Mera News pick for me today?"
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { columnsFor, visibleLevels } from '../site/components/shell/panes';
@@ -42,7 +44,7 @@ test('an empty level is not drawn, and the one before it takes its room', () => 
   assert.deepEqual(visibleLevels([false, true], 1, 1), [0]);
   assert.equal(columnsFor('settings', 1), 'minmax(0,1fr)');
   assert.equal(columnsFor('settings', 2), '280px minmax(0,1fr)');
-  assert.equal(columnsFor('library', 3).split(' ')[0], '200px');
+  assert.deepEqual([2, 3].map((n) => columnsFor('menu', n).split(' ')[0]), ['200px', '200px']);
 });
 
 test('before first paint the page is dark unless the reader chose, and stands still when asked', () => {
@@ -56,4 +58,11 @@ test('before first paint the page is dark unless the reader chose, and stands st
   assert.deepEqual(head({ 'mera-news-appearance': 'system' }, true), ['light', undefined, '']);
   assert.deepEqual(head({ 'mera-news-appearance': 'light', 'mera-lite': '1', 'mera-text-size': 'larger' }), ['light', 'off', '130%']);
   assert.deepEqual(head({}, false, true), ['dark', 'off', '']);
+});
+
+test('no effect returns a scroll: newer browsers answer it with a promise, and React calls that as a clean-up', () => {
+  const site = path.join(__dirname, '../site');
+  for (const dir of ['app', 'components', 'lib'])
+    for (const name of fs.readdirSync(path.join(site, dir), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)))
+      assert.doesNotMatch(fs.readFileSync(path.join(site, dir, name), 'utf8'), /Effect\(\(\) => (?!void\b)[^{\n]*\.scroll(To|By|IntoView)\(/, name);
 });

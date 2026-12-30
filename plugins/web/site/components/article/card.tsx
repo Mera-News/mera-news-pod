@@ -125,7 +125,7 @@ function Frame({
   selected?: boolean | 'preview';
   dimmed?: boolean;
   onOpen(): void;
-  onMenu(e: MouseEvent): void;
+  onMenu?: (e: MouseEvent) => void;
   children: ReactNode;
 }) {
   return (
@@ -195,7 +195,8 @@ function Small(props: ArticleCardProps & { framed: boolean; publicationOpens?: b
         selected={selected}
         dimmed={props.dimmed ?? (surface === 'feed' && a.feedback)}
         onOpen={props.onOpen}
-        onMenu={atPointer(actions.openMenu)}
+        // As in the app, a search result has no menu.
+        onMenu={surface === 'search' ? undefined : atPointer(actions.openMenu)}
       >
         <div className="flex flex-col gap-2 p-3">
           <MetaRow a={a} badge={badge} plain={!publicationOpens} chip={level ? <LevelChip level={level} /> : showPublication ? undefined : <span />} />
@@ -213,9 +214,11 @@ function Small(props: ArticleCardProps & { framed: boolean; publicationOpens?: b
               {label && <span className="shrink-0">{label}</span>}
               <Sources count={sources} />
             </span>
-            <ActionButton label={t('articleMenu.openA11y')} onClick={(el) => actions.openMenu(el)}>
-              <Icon name="more-horiz" size={16} />
-            </ActionButton>
+            {surface !== 'search' && (
+              <ActionButton label={t('articleMenu.openA11y')} onClick={(el) => actions.openMenu(el)}>
+                <Icon name="more-horiz" size={16} />
+              </ActionButton>
+            )}
           </div>
           <MoreReports count={moreReports} />
         </div>

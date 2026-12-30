@@ -57,6 +57,11 @@ export function languageName(code: string): string {
 
 export const countryName = (alpha3: string): string => countryNameFor3(alpha3);
 
+// The client's list (home-statement), with the short names some browsers give.
+const TAKES_THE = new Set(['Netherlands', 'United States', 'United Kingdom', 'Philippines', 'United Arab Emirates', 'Bahamas', 'Gambia', 'Czech Republic', 'Maldives', 'Seychelles', 'Comoros', 'Marshall Islands', 'Solomon Islands', 'Central African Republic', 'Dominican Republic', 'Cayman Islands', 'Cook Islands', 'Faroe Islands', 'Turks and Caicos Islands', 'Turks & Caicos Islands']);
+/** A country's name as it stands in a sentence: "the Netherlands". */
+export const inSentence = (name: string): string => (TAKES_THE.has(name) ? `the ${name}` : name);
+
 // The packed table lives in key-request.ts; this reads it the other way round, once.
 let alpha2: Map<string, string> | undefined;
 export function flag(alpha3: string): string {

@@ -16,7 +16,7 @@ export interface ChipRowProps {
   onMove?: (id: string, to: number) => void;
   className?: string;
 }
-/** Chips in one line that scrolls sideways. With `onMove`, drag a removable chip or press Alt and an arrow. */
+/** Chips in one line that scrolls sideways. With `onMove`, drag a chip or press Alt and an arrow; Delete removes one that can go. */
 export function ChipRow({ label, value, chips, onPick, onRemove, onMove, className }: ChipRowProps): ReactNode {
   const row = useRef<HTMLDivElement>(null);
   const dragged = useRef<string | null>(null);
@@ -25,17 +25,15 @@ export function ChipRow({ label, value, chips, onPick, onRemove, onMove, classNa
   }, [value]);
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const chip = chips[i]!;
+    if (e.key === 'Delete' && chip.removable) return onRemove?.(chip.id);
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const to = i + step * (getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1);
     if (!chips[to]) return;
-    if (e.altKey) {
-      if (chip.removable && chips[to]!.removable) onMove?.(chip.id, to);
-    } else {
-      onPick(chips[to]!.id);
-      (row.current?.querySelectorAll('[role="tab"]')[to] as HTMLElement).focus();
-    }
+    if (e.altKey) return onMove?.(chip.id, to);
+    onPick(chips[to]!.id);
+    (row.current?.querySelectorAll('[role="tab"]')[to] as HTMLElement).focus();
   };
   return (
     <div ref={row} role="tablist" aria-label={label} className={cn('flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]', className)}>
@@ -45,9 +43,9 @@ export function ChipRow({ label, value, chips, onPick, onRemove, onMove, classNa
           <ChipIn key={chip.id}>
             <div
               role="presentation"
-              draggable={!!onMove && chip.removable}
+              draggable={!!onMove}
               onDragStart={() => (dragged.current = chip.id)}
-              onDragOver={(e) => onMove && chip.removable && e.preventDefault()}
+              onDragOver={(e) => onMove && e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
                 if (dragged.current && dragged.current !== chip.id) onMove?.(dragged.current, i);

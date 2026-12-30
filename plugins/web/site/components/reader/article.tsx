@@ -28,7 +28,7 @@ function useSurface(): ArticleSurface {
 }
 
 /** `picked`: the address names it. A preview shows unasked and marks nothing. */
-export function ReaderArticle({ id, picked, from }: { id: string; picked: boolean; from: string | null }) {
+export function ReaderArticle({ id, picked, from, onBack }: { id: string; picked: boolean; from: string | null; onBack?: () => void }) {
   const post = useWrite();
   const surface = useSurface();
   const { scroller } = usePane();
@@ -38,14 +38,14 @@ export function ReaderArticle({ id, picked, from }: { id: string; picked: boolea
     if (picked) void post('/api/article/opened/', { id, surface }).catch(() => {});
   }, [id, picked]); // eslint-disable-line react-hooks/exhaustive-deps
   // Another article in the same pane starts at its top.
-  useEffect(() => scroller.current?.scrollTo(0, 0), [scroller]);
+  useEffect(() => void scroller.current?.scrollTo(0, 0), [scroller]);
   // Only a picked story is read again on changes, for its reason: a plain one asks the news server each time.
   const [live, setLive] = useState(false);
   const { data, error, reload } = useRead<ArticleReply>(`/api/article/?id=${encodeURIComponent(id)}`, { live });
   useEffect(() => setLive(data?.kind === 'pick'), [data?.kind]);
   // Inside the reader, Back returns to the article this one was opened from.
   const { go } = useAddress();
-  const back = from ? () => go({ article: from, from: null }, { replace: true }) : undefined;
+  const back = from ? () => go({ article: from, from: null }, { replace: true }) : onBack;
   if (data) return <Article data={data} from={from} onBack={back} />;
   return (
     <>

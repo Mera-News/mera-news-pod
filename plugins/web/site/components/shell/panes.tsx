@@ -24,7 +24,7 @@ export interface PanesProps {
   levels: Level[];
   /** The deepest level the address names, from 0. */
   depth: number;
-  template?: 'default' | 'feed' | 'library' | 'settings';
+  template?: 'default' | 'feed' | 'menu' | 'settings';
 }
 
 /** Which levels stand in `n` panes: the last n that have content, ending at max(depth, n - 1). */
@@ -37,7 +37,8 @@ const TWO = 'clamp(320px,38%,440px) minmax(0,1fr)';
 const COLUMNS: Record<NonNullable<PanesProps['template']>, [two: string, three: string]> = {
   default: [TWO, 'clamp(280px,24%,340px) clamp(340px,31%,460px) minmax(0,1fr)'],
   feed: ['clamp(360px,36%,440px) minmax(0,1fr)', 'clamp(360px,36%,440px) minmax(0,1fr)'],
-  library: [TWO, '200px clamp(340px,34%,520px) minmax(0,1fr)'],
+  // Library with its menu beside it: the menu's width stays when there is no third pane.
+  menu: ['200px minmax(0,1fr)', '200px clamp(340px,34%,520px) minmax(0,1fr)'],
   settings: ['280px minmax(0,1fr)', '280px clamp(360px,38%,520px) minmax(0,1fr)'],
 };
 
@@ -174,8 +175,9 @@ export function PaneHeader({ title, long, start, end, onBack }: PaneHeaderProps)
       <header className={cn('sticky top-0 z-10 flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-base py-1.5', side)}>
         {goBack && <IconButton icon="arrow-back" label={t('common.back')} onClick={goBack} size={24} className="-ms-1.5 rtl:-scale-x-100" />}
         {start}
+        {/* Beside another pane a long name takes more lines next to the buttons, not a line of its own. */}
         {title && !long && (
-          <h2 data-pane-title tabIndex={-1} className={cn('min-w-0 outline-none', size)}>
+          <h2 data-pane-title tabIndex={-1} className={cn('min-w-0 break-words outline-none', !alone && 'flex-1 basis-20', size)}>
             {title}
           </h2>
         )}

@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError, useApi, usePost } from '@/components/session';
+import { inOrder } from './in-order';
 import { onChange } from './live';
 
 /** Every reply type, from the pod's own contract. */
@@ -28,12 +29,12 @@ export function useRead<T>(path: string | null, opts: { live?: boolean; body?: o
   const body = opts.body ? JSON.stringify(opts.body) : '';
   const key = `${path}\n${body}`;
   const [kept, setKept] = useState<{ key: string; text: string; data: T | null; error: ApiError | null }>({ key: '', text: '', data: null, error: null });
-  const asked = useRef(0);
-  const shown = useRef(0);
+  const [order] = useState(inOrder);
 
   const reload = useCallback(async () => {
     if (path === null) return;
-    const n = ++asked.current;
+    const n = order.ask(key);
+    if (n === null) return;
     let data: T | null = null;
     let error: ApiError | null = null;
     try {
@@ -41,9 +42,7 @@ export function useRead<T>(path: string | null, opts: { live?: boolean; body?: o
     } catch (e) {
       error = e instanceof ApiError ? e : new ApiError('Mera News could not answer.', 'Try again in a minute.');
     }
-    // An older answer never replaces a newer one, and a slow one still shows while newer ones are on their way.
-    if (n <= shown.current) return;
-    shown.current = n;
+    if (!order.take(n)) return;
     setKept((old) => {
       const same = old.key === key;
       if (error) return { key, text: same ? old.text : '', data: same ? old.data : null, error };
@@ -51,13 +50,12 @@ export function useRead<T>(path: string | null, opts: { live?: boolean; body?: o
       if (!same || old.text !== text) return { key, text, data, error };
       return old.error ? { ...old, error } : old;
     });
-  }, [path, body, key, get, post]);
+  }, [path, body, key, get, post, order]);
 
   useEffect(() => {
+    order.open(key);
     void reload();
-    // What is still on its way belongs to the old path.
-    return () => void (shown.current = asked.current);
-  }, [reload]);
+  }, [order, key, reload]);
   useEffect(() => (live && path !== null ? onChange(() => void reload()) : undefined), [live, path, reload]);
 
   const mine = path !== null && kept.key === key;

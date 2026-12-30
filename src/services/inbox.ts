@@ -177,7 +177,7 @@ export function createInbox(deps: AreaDeps): { inbox: PodServices['inbox']; clea
         if (proposal.kind === 'incoherent_topics' && !deps.hasAi()) return { ...nothing, needsAi: true };
         const r = await hygiene().acceptProposal(offerId);
         const done = r.applied && r.ok && !r.floorHeld;
-        return { done, needsAi: !!r.needsCloud, followed: done && proposal.kind === 'follow_instead' ? (proposal.subject?.topics[0] ?? null) : null };
+        return { done, ...(r.floorHeld && { held: true as const }), needsAi: !!r.needsCloud, followed: done && proposal.kind === 'follow_instead' ? (proposal.subject?.topics[0] ?? null) : null };
       }),
 
     addBack: (noteId) =>

@@ -417,14 +417,14 @@ export type ChatOpenedOn =
 
 /** A card under one of Mera's messages. `id` names it to `chat.act`. */
 export type ChatCardView =
-  /** A question with answers to tap; `answered` once a later message exists. `facts`: each option is a separate fact, so all can be saved. */
-  | { kind: 'choice'; id: string; question: string | null; options: string[]; answered: boolean; facts?: true }
+  /** A question with answers to tap; `answered` once a later message exists. `facts`: each option is a separate fact, so all can be saved. `asWritten`: the person's own words can be saved instead; with no option, that is all the card offers. */
+  | { kind: 'choice'; id: string; question: string | null; options: string[]; answered: boolean; facts?: true; asWritten?: true }
   /**
    * Readings of something the person said, to save as a fact. `replaces` is the fact a save would
    * replace. `stale` cards are from an earlier conversation and take no tap. `factId` is the fact a
-   * saved card made; `undo` takes a skip back.
+   * saved card made; `undo` takes a skip back. `days`: read out of what was said, when it has any.
    */
-  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string; topicCount?: number } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean; factId?: string; undo?: string }
+  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string; topicCount?: number } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean; factId?: string; undo?: string; days?: FactReading['days'] }
   /** Facts saved, removed or changed. */
   | { kind: 'factChange'; id: string; action: 'saved' | 'deleted' | 'deleteKept' | 'updated'; statements: string[] }
   /** Facts Mera offers to remove; nothing is removed until `delete` with `remove`. */
@@ -482,12 +482,13 @@ export type ChatAction = { card: string } & (
   | { type: 'choice'; option: string }
   | { type: 'follow'; labels: string[] }
   | { type: 'dismissFollow' }
-  | { type: 'saveFacts'; option: number; keepBoth?: boolean }
+  /** Days as in `onboarding.addFact`; one left out is saved as the card shows it, with `startsAt` its `weekBefore`. */
+  | { type: 'saveFacts'; option: number; keepBoth?: boolean; startsAt?: string | null; endsAt?: string | null }
   | { type: 'skipFacts' }
   | { type: 'delete'; choice: 'remove' | 'keep' }
   | { type: 'proposal'; choice: 'apply' | 'cancel'; option?: number }
-  /** On a `facts` card: follow it as a story instead. */
-  | { type: 'factsToStory' }
+  /** On a `facts` card: follow a reading as a story instead, the first one when none is named. */
+  | { type: 'factsToStory'; option?: number }
   /** On a `follow` card: save it as a fact instead, or ask for more stories. */
   | { type: 'followToFact' }
   | { type: 'moreStories' }
@@ -567,7 +568,7 @@ export interface PickArticle extends ArticleView {
 export type FeedSort = 'picked' | 'priority' | 'newest';
 
 export type FeedRow =
-  | { kind: 'card'; key: string; compact: boolean; isNew: boolean; reserveNote: boolean; moreReports: number | null; article: PickArticle }
+  | { kind: 'card'; key: string; compact: boolean; isNew: boolean; seen: boolean; reserveNote: boolean; moreReports: number | null; article: PickArticle }
   /** Above the stories Mera has not read: `count` of them follow. */
   | { kind: 'divider'; count: number };
 
@@ -677,6 +678,8 @@ export interface FactCard {
   startsAt: string | null;
   endsAt: string | null;
   level: FactFeedLevel;
+  /** It says where the reader lives. */
+  home: boolean;
 }
 
 export interface FactPage {
@@ -1032,8 +1035,11 @@ export interface PodServices {
      * once answered stay.
      */
     hotTopics(): Promise<{ rows: string[] | null; loading: boolean; fromMera: boolean }>;
-    /** Story options for what was typed (1 to 80 characters); the typed words lead (`own`) unless Mera has a row for them. */
-    completeFollow(typed: string): Promise<{ options: { label: string; search: string; own?: true }[] }>;
+    /**
+     * Story options for what was typed (1 to 80 characters); the typed words lead (`own`) unless Mera has
+     * a row for them. `headline`: the words are an article's own headline, up to 500 characters.
+     */
+    completeFollow(typed: string, options?: { headline?: boolean }): Promise<{ options: { label: string; search: string; own?: true }[] }>;
     /** Follows a story for a follow page, replacing the one that page held. Fails with `follow_failed`. */
     follow(slot: 'follow1' | 'follow2', choice: { label: string; search: string }): Promise<{ storyId: string }>;
     /**
@@ -1178,7 +1184,8 @@ export interface PodServices {
     get(id: string, options?: { after?: string; limit?: number; markSeen?: boolean }): Promise<{ story: FollowedStoryView; entries: { head: FollowedArticle; copies: number }[]; cursor: string | null; more: boolean }>;
     /**
      * Follows a story by what to search for: `text` is 1 to 80 characters, kept as written. `label`
-     * (default `text`) is its title; `fromArticleId` seeds it with that article. Following the same
+     * (default `text`) is its title; `fromArticleId` seeds it with that article, and then both can be a
+     * headline of up to 500 characters. Following the same
      * search again answers `already` with the story's id. The story grows only while the pod reads
      * the news, which needs an AI service; `hint` says so.
      */
@@ -1297,8 +1304,8 @@ export interface PodServices {
     list(): Promise<{ offers: Offer[]; notes: Note[] }>;
     read(): Promise<{ ok: true }>;
     remove(id: string): Promise<{ ok: true }>;
-    /** `followed` names the story a yes followed. */
-    answer(offerId: string, yes: boolean): Promise<{ done: boolean; needsAi: boolean; followed: string | null }>;
+    /** `followed` names the story a yes followed. `held`: nothing was changed and nothing failed, the offer is settled. */
+    answer(offerId: string, yes: boolean): Promise<{ done: boolean; held?: true; needsAi: boolean; followed: string | null }>;
     /** Puts a fact that ended back. */
     addBack(noteId: string): Promise<{ done: boolean }>;
     plan(): Promise<TuneUp | null>;

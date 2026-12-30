@@ -7,6 +7,7 @@ import { client } from './client';
 import { PodError } from './ledger';
 import { buildTimeline, foldTimeline } from './ported/merge-timeline';
 import { writePref } from './prefs';
+import { MAX_HEADLINE } from './onboarding';
 import { MAX_TOPIC } from './profile';
 
 const PAGE_DEFAULT = 20;
@@ -101,7 +102,7 @@ const iso = (d: Date | null | undefined) => (d instanceof Date && !Number.isNaN(
 const https = (u: unknown) => (typeof u === 'string' && /^https:\/\//.test(u) ? u.slice(0, 2000) : null);
 const ID = /^[\w.:-]{1,100}$/;
 /** The profile's topic rule: no control or format character, except the joiners Persian and Indic scripts need. */
-const plain = (t: string) => t.length >= 1 && t.length <= MAX_TOPIC && !/(?![\u200c\u200d])[\p{Cc}\p{Cf}]/u.test(t);
+const plain = (t: string, max: number) => t.length >= 1 && t.length <= max && !/(?![\u200c\u200d])[\p{Cc}\p{Cf}]/u.test(t);
 
 function article(s: Snapshot, url: string | null, image?: string | null): FollowedArticle {
   const title = (s.titleOriginal || s.title).slice(0, 500);
@@ -228,6 +229,17 @@ async function headlines(alpha3: string | null, language: string, max: number): 
   return Promise.race([asked, late]).finally(() => clearTimeout(timer));
 }
 
+/** A story already followed is not offered again. */
+async function notFollowed(ideas: StoryIdea[]): Promise<StoryIdea[]> {
+  const { normalizeTopicText } = client<{ normalizeTopicText(s: string): string }>('database/services/topic-service');
+  const followed = new Set(
+    (await database().get('tracked_stories').query().fetch())
+      .filter((r) => r.status === 'active')
+      .flatMap((r) => [r.topicText, r.llmHeadline, r.fallbackTitle].flatMap((t) => (t ? [normalizeTopicText(t)] : []))),
+  );
+  return ideas.filter((r) => !followed.has(normalizeTopicText(r.label)) && !followed.has(normalizeTopicText(r.search)));
+}
+
 /** One ask per list, country and language for the process. A list that is not `whole` is asked again after a pause. */
 function keptAsks() {
   const kept = new Map<string, { until: number; rows: Promise<StoryIdea[]> }>();
@@ -300,7 +312,7 @@ export function createFollowed(deps: { hasAi(): boolean }): PodServices['followe
         const found = await suggestFollowIdeas({ country, headlines: here.map((h) => h.title), world: there.map((h) => h.title) }, { language });
         return { rows: found?.rows ?? [], whole: !!found?.complete && found.rows.length > 0 };
       });
-      return { rows };
+      return { rows: await notFollowed(rows) };
     },
 
     async trending() {
@@ -317,14 +329,7 @@ export function createFollowed(deps: { hasAi(): boolean }): PodServices['followe
         const labels = stories ? trendingStories(stories, here.map((h) => h.publisherCount), there.map((h) => h.publisherCount)) : [];
         return { rows: labels.map((label) => ({ label, search: label })), whole: labels.length > 0 && there.length > 0 && (!alpha3 || here.length > 0) };
       });
-      // A story already followed is not offered again.
-      const { normalizeTopicText } = client<{ normalizeTopicText(s: string): string }>('database/services/topic-service');
-      const followed = new Set(
-        (await database().get('tracked_stories').query().fetch())
-          .filter((r) => r.status === 'active')
-          .flatMap((r) => [r.topicText, r.llmHeadline, r.fallbackTitle].flatMap((t) => (t ? [normalizeTopicText(t)] : []))),
-      );
-      return { rows: all.filter((r) => !followed.has(normalizeTopicText(r.label))), settled: true };
+      return { rows: await notFollowed(all), settled: true };
     },
 
     async list() {
@@ -356,9 +361,10 @@ export function createFollowed(deps: { hasAi(): boolean }): PodServices['followe
 
     async follow(input) {
       const text = typeof input?.text === 'string' ? input.text.trim().replace(/\s+/g, ' ') : '';
-      if (!plain(text)) throw bad(`text must be 1 to ${MAX_TOPIC} characters.`);
+      const max = input?.fromArticleId === undefined ? MAX_TOPIC : MAX_HEADLINE;
+      if (!plain(text, max)) throw bad(`text must be 1 to ${max} characters.`);
       const label = input.label === undefined ? text : typeof input.label === 'string' ? input.label.trim().replace(/\s+/g, ' ') : '';
-      if (!plain(label)) throw bad(`label must be 1 to ${MAX_TOPIC} characters.`);
+      if (!plain(label, max)) throw bad(`label must be 1 to ${max} characters.`);
       const from = input.fromArticleId;
       if (from !== undefined && (typeof from !== 'string' || !ID.test(from))) throw bad('fromArticleId must be an article id.');
 

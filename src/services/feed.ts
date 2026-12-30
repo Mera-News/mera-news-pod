@@ -279,6 +279,7 @@ export function createFeed(deps: AreaDeps): { feed: PodServices['feed']; clear?(
         key: item.id,
         compact: display.compact && index < picks,
         isNew: isNewCard(arrivedAtOf(item.suggestion), seen(item), s.newSince),
+        seen: seen(item),
         reserveNote: display.reserveNoteSpace,
         moreReports: display.similar?.count ?? null,
         article: pickOf(display.suggestion, c, facts),

@@ -2,10 +2,13 @@
 // engine and its cards. This file only does what the app's chat view does around them: keep the one
 // conversation, open it on a context, turn a tap into the client's card action, and draw a plain view.
 // Message text is never logged.
-import type { ChatAction, ChatCardView, ChatMessageView, ChatOpenedOn, ChatPage, ChatView, PodServices } from '../plugin-api';
-import { notReady } from './area';
+import type { ChatAction, ChatCardView, ChatMessageView, ChatOpenedOn, ChatPage, ChatView, FactReading, PodServices } from '../plugin-api';
+import { markViewed } from './card-state';
 import { client } from './client';
 import { PodError } from './ledger';
+import { checkDays } from './onboarding';
+import { bubbleCarries, lastTurnOffered, turnSteps, type LiveTool } from './ported/chat-steps';
+import { hold } from './undo';
 
 /** The setting holding the current conversation, so a restart resumes it. */
 const CONVERSATION_KEY = 'pod_chat_conversation_id';
@@ -15,6 +18,8 @@ const FOLLOW_SEED = 'I want to follow this story.';
 const dislikeSeed = (title: string) => `I don't want articles like this: "${title}". Help me adjust my suggestions.`;
 const MAX_TEXT = 2000;
 const OLDER_PAGE = 20;
+/** How long a card offers Undo, as `undo` holds its tokens. */
+const UNDO_MS = 600_000;
 const WATCH_MS = 50;
 const PAGES: readonly ChatPage[] = ['feed', 'interest', 'stories', 'world', 'checks', 'library', 'profile', 'facts', 'sources', 'settings'];
 /** The pages whose chat edits facts, as the app marks them. */
@@ -46,7 +51,7 @@ interface Cloud { messages: Message[]; isBlocked: boolean; error: string | null;
 const stores = () => ({
   floating: client<{ useFloatingChatStore: Store<Floating> }>('stores/floating-chat-store').useFloatingChatStore,
   cloud: client<{ useCloudChatStore: Store<Cloud> }>('stores/cloud-chat-store').useCloudChatStore,
-  phase: client<{ useChatPhaseStore: Store<{ view: { kind: string; id?: string } }> }>('llm/chat-phase-store').useChatPhaseStore,
+  phase: client<{ useChatPhaseStore: Store<{ view: { kind: string; id?: string }; liveTool: LiveTool | null }> }>('llm/chat-phase-store').useChatPhaseStore,
 });
 const session = () =>
   client<{
@@ -64,17 +69,50 @@ const conversations = () =>
   }>('database/services/conversation-service');
 const settings = () => client<{ getSetting(k: string): Promise<string | null>; setSetting(k: string, v: string): Promise<void> }>('database/services/setting-service');
 const proposals = () => client<{ deriveProposal(tc: ToolCall): Proposal | null; deriveTrackProposal(tc: ToolCall): Proposal | null }>('chat-session/cards/derive-proposals');
-const factCards = () => client<{ deriveCard(tc: ToolCall): { action: string; statements: string[]; factIds: string[] } | null }>('chat-session/cards/derive-fact-cards');
+interface Saved { id: string; statement: string }
+const factCards = () =>
+  client<{
+    deriveCard(tc: ToolCall): { action: string; statements: string[]; factIds: string[] } | null;
+    readSavedFacts(raw: unknown): Saved[] | null;
+    saveAsWrittenOf(tc: ToolCall, resultKey: string): { offer: object; saved: Saved[] | null } | null;
+  }>('chat-session/cards/derive-fact-cards');
+const factActions = () =>
+  client<{
+    resolveGroup(key: string, group: string, r: object | undefined, base: Rec): void;
+    confirmPendingDelete(p: object, choice: string): Promise<void>;
+    followFactInstead(card: object): Promise<boolean>;
+    commitSaveAsWritten(offer: object): Promise<void>;
+  }>('chat-session/cards/fact-choice-actions');
+const trackActions = () =>
+  client<{
+    followTickedOptions(s: object, p: Proposal, labels: string[]): Promise<unknown>;
+    dismissTrackCard(s: object, id: string): void;
+    addTrackAsFact(s: object, p: Proposal): Promise<boolean>;
+    loadMoreTrackOptions(s: object, p: Proposal): Promise<{ state: string | null }>;
+  }>('chat-session/cards/track-card-actions');
+const factPick = () => client<{ isFactPickChoice(options: unknown): boolean; joinFactPick(options: string[]): string }>('mera-harness/core/fact-pick');
+
+/** The answers a question offers, as the model gave them. */
+const optionsOf = (call: ToolCall): string[] => {
+  const options = ((call.input ?? {}) as Rec).options;
+  return Array.isArray(options) ? options.filter((o): o is string => typeof o === 'string') : [];
+};
+/** Answers that are each a fact of their own, so all of them can be saved. */
+const allFacts = (call: ToolCall) => ((call.input ?? {}) as Rec).somethingElse !== true && factPick().isFactPickChoice(optionsOf(call));
+/** Facts saved by a tap that left no fact card: the card the app draws for them. */
+const savedCard = (id: string, saved: Saved[], stale: boolean): ChatCardView => {
+  const statements = saved.map((f) => f.statement);
+  return { kind: 'facts', id, options: statements, replaces: null, status: 'saved', saved: statements, stale, factId: saved[0].id };
+};
 const resolution = () =>
   client<{
-    readGroupResolutions(r: Rec): Record<string, { status: string; statements?: string[] }> | null;
-    readPendingGroups(r: Rec): { index: number; options: string[]; questionnaireAttribute: string | null; replaces?: string | null; topicSkillId?: string | null }[];
+    readGroupResolutions(r: Rec): Record<string, { status: string; statements?: string[]; savedFacts?: Saved[]; label?: string }> | null;
+    readPendingGroups(r: Rec): { index: number; options: string[]; questionnaireAttribute: string | null; replaces?: string | null; topicSkillId?: string | null; endsAt?: string; firstDay?: string }[];
     groupIdOf(g: unknown): string;
   }>('chat-tools/fact-choice-resolution');
 const plan = () =>
   client<{
     factCardPlan(i: object): { questionnaireAttribute: string | null; skillId: string | null; isReplace: boolean; acceptBlocked: boolean; keepBothOffered: boolean };
-    commitFactCard(i: object): Promise<{ savedFacts: unknown[]; conflicts: unknown[] }>;
   }>('chat-session/cards/fact-card-plan');
 const trackOptions = () =>
   client<{ readTrackOutcomes(r: unknown): Record<string, 'following' | 'already' | 'failed'>; normaliseTrackText(s: string): string; trackCardStatus(i: object): 'pending' | 'followed' | 'addedToProfile' | 'dismissed' | 'expired' }>('chat-session/cards/track-options');
@@ -107,7 +145,11 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
   let resuming: Promise<void> | null = null;
   let creating: Promise<string> | null = null;
   let openedOn: ChatOpenedOn | null = null;
-  const replaceTargets = new Map<string, Promise<{ statement: string } | null>>();
+  const replaceTargets = new Map<string, Promise<{ statement: string; topicCount?: number } | null>>();
+  /** The Undo a card offers, by card id. `until: 0` once used, so it is not offered again. */
+  const undos = new Map<string, { token: string; until: number }>();
+  /** The article the chat is on, and what names its story, to mark it viewed when the person asks. */
+  let asked: { id: string; keys: string[] } | null = null;
   const watchers = new Set<() => void>();
 
   const bad = (message: string) => new PodError('bad_input', message, 'check the arguments');
@@ -167,6 +209,41 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     return session().attachChatSession({ conversationId, kind: 'cloud', agent, persistedIds: resume.map((m) => m.id) });
   }
 
+  /** Sends a turn. A question about a story marks it viewed, as in the app. */
+  async function ask(live: Engine, text: string) {
+    live.send(text);
+    const context = stores().floating.getState().context;
+    if (context.kind === 'article-suggestion' && asked && context.articleId === asked.id) await markViewed(asked.id, asked.keys).catch(() => {});
+  }
+
+  /** Keeps what takes a card's change back, while the same conversation is open. */
+  function offerUndo(card: string, revert: () => unknown) {
+    const conversation = stores().floating.getState().conversationId;
+    const entry = { token: '', until: Date.now() + UNDO_MS };
+    entry.token = hold(async () => {
+      if (stores().floating.getState().conversationId !== conversation) throw new PodError('expired', 'Undo is no longer available.', 'make the change by hand');
+      entry.until = 0;
+      await revert();
+      for (const w of watchers) w();
+    });
+    undos.set(card, entry);
+  }
+  const undoOf = (card: string): { undo?: string } => {
+    const entry = undos.get(card);
+    return entry && entry.until > Date.now() ? { undo: entry.token } : {};
+  };
+  const revertAll = async (ids: string[]) => {
+    const { revertChange } = client<{ revertChange(id: string): Promise<unknown> }>('database/services/persona-change-log-service');
+    let kept = 0;
+    // Newest first; one that cannot be taken back does not keep the others.
+    for (const id of [...ids].reverse()) await revertChange(id).catch(() => kept++);
+    if (kept) throw new PodError('write_failed', 'Some changes could not be undone.', 'check your profile');
+  };
+  const changeIds = (result: unknown): string[] => {
+    const ids = (result as Rec | null | undefined)?.changeLogIds;
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+  };
+
   /** The thread: persisted rows the live session does not hold, then the live ones. */
   function thread(): Message[] {
     const live = stores().cloud.getState().messages;
@@ -200,7 +277,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
         if (!proposal) continue;
         const { readTrackOutcomes, normaliseTrackText, trackCardStatus } = trackOptions();
         const outcomes = readTrackOutcomes(result.followed);
-        const status = trackCardStatus({ outcomes, dismissed: result.dismissed === true, superseded: earlier || laterTrack });
+        const status = trackCardStatus({ outcomes, dismissed: result.dismissed === true, superseded: earlier || laterTrack, added: result.profileStep === 'added' });
         out.push({
           kind: 'follow',
           id,
@@ -210,6 +287,18 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
           }),
           status,
         });
+        // "Add as a fact instead" saved one: it shows as any saved fact does, with its topics.
+        const added = factCards().readSavedFacts(result.profileSaved);
+        if (added) out.push(savedCard(`${id}#added`, added, earlier));
+        continue;
+      }
+      // A change the person agreed to in words: it can be taken back until their next message.
+      if (call.name === 'applyProposal') {
+        const ids = changeIds(result);
+        if (!earlier && !answered && Number(result.applied) > 0 && ids.length) {
+          if (!undos.has(id)) offerUndo(id, () => revertAll(ids));
+          out.push({ kind: 'proposal', id, explanation: '', expectedEffects: '', actions: [], chooseOne: false, status: 'applied', ...undoOf(id) });
+        }
         continue;
       }
       const proposal = proposals().deriveProposal(call);
@@ -223,16 +312,27 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
           actions: proposal.actions,
           chooseOne: proposal.chooseOne === true,
           status: done ?? (!earlier && state.proposal?.id === proposal.id ? 'pending' : 'expired'),
+          ...(done === 'applied' && !earlier ? undoOf(id) : {}),
         });
         continue;
       }
-      if (call.name === 'ask_choice') {
+      if (call.name === 'ask_choice' || call.name === 'saveAsWritten') {
         // Chips only for a question the loop accepted, as the app draws them.
-        if (call.result && call.result.awaiting !== 'user') continue;
-        const input = (call.input ?? {}) as Rec;
-        const options = Array.isArray(input.options) ? input.options.filter((o): o is string => typeof o === 'string').slice(0, 4) : [];
-        if (options.length < 2) continue;
-        out.push({ kind: 'choice', id, question: typeof input.question === 'string' ? input.question : null, options, answered: answered || earlier });
+        if (call.name === 'ask_choice' && call.result && call.result.awaiting !== 'user') continue;
+        const own = factCards().saveAsWrittenOf(call, id);
+        const asWritten = own && !own.saved ? { asWritten: true as const } : {};
+        if (call.name === 'saveAsWritten') {
+          // Written by the loop when a lookup placed nothing: the one chip that keeps the person's words.
+          if (own && !own.saved) out.push({ kind: 'choice', id, question: null, options: [], answered: answered || earlier, ...asWritten });
+        } else {
+          const facts = allFacts(call);
+          const options = optionsOf(call).slice(0, facts ? 4 : 3);
+          if (options.length < 2) continue;
+          const input = (call.input ?? {}) as Rec;
+          const question = typeof input.question === 'string' && !bubbleCarries(message.content, input.question) ? input.question : null;
+          out.push({ kind: 'choice', id, question, options, answered: answered || earlier, ...(facts ? { facts: true as const } : {}), ...asWritten });
+        }
+        if (own?.saved) out.push(savedCard(`${id}#written`, own.saved, earlier));
         continue;
       }
       if (call.name === 'saveExtractedFacts' && call.status === 'done') {
@@ -243,17 +343,28 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
           for (const group of groups) {
             const groupId = groupIdOf(group);
             const done = resolutions?.[groupId];
+            const card = `${id}#${groupId}`;
+            if (done?.status === 'followed') {
+              out.push({ kind: 'follow', id: card, options: [{ label: done.label ?? '', outcome: 'following' }], status: 'followed' });
+              continue;
+            }
+            // A skipped card leaves once the person has moved on, as in the app.
+            if (done?.status === 'dismissed' && answered) continue;
             const replaces = group.replaces ? await replaceTarget(group.replaces) : null;
+            const days = cardDays(group);
             // Replace and Keep both show only where the client's own plan offers them, as the tap decides.
             const p = plan().factCardPlan({ role: undefined, hostAttribute: group.questionnaireAttribute, topicSkillId: group.topicSkillId ?? null, replacesFactId: group.replaces ?? null, replaces });
             out.push({
               kind: 'facts',
-              id: `${id}#${groupId}`,
+              id: card,
               options: group.options,
-              replaces: group.replaces && replaces && p.isReplace && p.keepBothOffered ? { id: group.replaces, statement: replaces.statement } : null,
+              replaces: group.replaces && replaces && p.isReplace && p.keepBothOffered ? { id: group.replaces, statement: replaces.statement, topicCount: replaces.topicCount } : null,
               status: done === undefined ? 'pending' : done.status === 'dismissed' ? 'skipped' : 'saved',
               saved: done?.status === 'saved' ? (done.statements ?? []) : [],
               stale: earlier,
+              ...(days ? { days } : {}),
+              ...(done?.status === 'saved' && done.savedFacts?.[0] ? { factId: done.savedFacts[0].id } : {}),
+              ...(done?.status === 'dismissed' && !earlier ? undoOf(card) : {}),
             });
           }
           continue;
@@ -277,9 +388,15 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     return out;
   }
 
+  function cardDays({ firstDay, endsAt }: { firstDay?: string | null; endsAt?: string | null }): FactReading['days'] | null {
+    if (!firstDay && !endsAt) return null;
+    const { weekBefore } = client<{ weekBefore(firstDay: string, now: number): string | null }>('news-harness/persona-management/fact-rules');
+    return { startsAt: firstDay ?? null, weekBefore: firstDay ? weekBefore(firstDay, Date.now()) : null, endsAt: endsAt ?? null };
+  }
+
   function replaceTarget(factId: string) {
     if (!replaceTargets.has(factId)) {
-      const { readReplaceTarget } = client<{ readReplaceTarget(id: string): Promise<{ statement: string } | null> }>('chat-session/cards/fact-card-plan');
+      const { readReplaceTarget } = client<{ readReplaceTarget(id: string): Promise<{ statement: string; topicCount: number } | null> }>('chat-session/cards/fact-card-plan');
       replaceTargets.set(factId, readReplaceTarget(factId).catch(() => null));
     }
     return replaceTargets.get(factId)!;
@@ -288,11 +405,14 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
   async function messagesView(msgs: Message[], earlier: boolean): Promise<ChatMessageView[]> {
     const lastUser = msgs.map((m) => m.role).lastIndexOf('user');
     const lastTrack = msgs.findLastIndex((m) => m.toolCalls?.some((c) => c.name === 'proposeTrack'));
+    const { floating, phase } = stores();
+    const steps = turnSteps(msgs, { busy: floating.getState().isGenerating, liveTool: phase.getState().liveTool, stale: earlier });
     const views = await Promise.all(
       msgs.map(async (m, i) => {
         // A proposeTrack card is superseded by a newer one; within one message only the last counts.
         const cards = await cardsOf(m, i < lastUser, earlier, i < lastTrack);
-        const lastFollow = cards.map((c) => c.kind).lastIndexOf('follow');
+        // Only Mera's own follow cards supersede each other, not a fact card followed instead.
+        const lastFollow = cards.map((c) => c.kind === 'follow' && !c.id.includes('#')).lastIndexOf(true);
         const fixed = cards.map((c, j) => (c.kind === 'follow' && j < lastFollow && c.status === 'pending' ? { ...c, status: 'expired' as const } : c));
         return {
           id: m.id,
@@ -301,12 +421,13 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
           ...(m.failed ? { failed: true as const } : {}),
           ...(m.stopped ? { stopped: true as const } : {}),
           ...(earlier ? { earlier: true as const } : {}),
+          ...(steps.has(m.id) ? { steps: steps.get(m.id) } : {}),
           cards: fixed,
         };
       }),
     );
     // An empty reply bubble (the acknowledgement slot before any text) is drawn by no one, as in the app.
-    return views.filter((v) => v.role === 'user' || v.text || v.cards.length || v.failed || v.stopped);
+    return views.filter((v) => v.role === 'user' || v.text || v.cards.length || v.steps || v.failed || v.stopped);
   }
 
   async function build(): Promise<ChatView> {
@@ -326,7 +447,8 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
       openedOn,
       busy,
       phase: view.kind === 'phase' ? (view.id ?? null) : null,
-      terminal: busy ? null : (renderableTerminal(c.agentTerminal) ?? (c.error ? 'turn-failed' : null)),
+      // "Nothing to add" is not said beside a card the same turn offered.
+      terminal: busy ? null : (renderableTerminal(c.agentTerminal === 'no-proposal' && lastTurnOffered(thread()) ? null : c.agentTerminal) ?? (c.error ? 'turn-failed' : null)),
       canRetry: session().canRetryChatTurn(),
       blocked: c.isBlocked,
       messages: conversationId ? await messagesView(thread(), false) : [],
@@ -340,6 +462,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     if (row) {
       const clusters = (row.clusters as { stableClusterId?: string | null; confidence?: number }[] | undefined) ?? [];
       return {
+        storyKey: typeof row.storyKey === 'string' ? row.storyKey : null,
         title: String(row.title_en ?? row.title_original ?? ''),
         suggestionId: String(row._id),
         snapshot: null,
@@ -357,6 +480,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     if (!a) throw new PodError('not_found', 'The news server does not know that article.', 'open the chat on an article the pod listed');
     const title = a.title_en || a.title || '';
     return {
+      storyKey: null,
       title,
       suggestionId: undefined,
       snapshot: {
@@ -379,6 +503,144 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     return v;
   };
 
+  /** The cards being answered now. */
+  const acting = new Set<string>();
+  async function actOnce(action: ChatAction): Promise<ChatView> {
+    const found = find(action.card);
+    const source = { resultKey: keyOf(found.message.id, found.index), baseResult: found.base };
+    const { floating } = stores();
+    switch (action.type) {
+      case 'choice': {
+        if (found.call.name !== 'ask_choice') throw bad('That card takes no choice.');
+        const options = ((found.call.input ?? {}) as Rec).options;
+        if (!Array.isArray(options) || !options.includes(action.option)) throw bad('option must be one of the card\'s options.');
+        await chat.send(action.option);
+        break;
+      }
+      case 'follow':
+      case 'dismissFollow':
+      case 'followToFact':
+      case 'moreStories': {
+        const proposal = found.call.name === 'proposeTrack' ? proposals().deriveTrackProposal(found.call) : null;
+        if (!proposal) throw bad('That card is not a follow card.');
+        const actions = trackActions();
+        const { readTrackOutcomes, trackCardStatus } = trackOptions();
+        const status = trackCardStatus({ outcomes: readTrackOutcomes(found.result.followed), dismissed: found.result.dismissed === true, superseded: found.superseded, added: found.result.profileStep === 'added' });
+        if (status !== 'pending') throw new PodError('card_expired', 'That card was already answered.', 'look at chat.view for the card as it is now');
+        if (action.type === 'dismissFollow') {
+          actions.dismissTrackCard(source, proposal.id);
+          break;
+        }
+        if (action.type === 'followToFact') {
+          if (!(await actions.addTrackAsFact(source, proposal))) throw new PodError('card_blocked', 'The fact could not be saved.', 'try again');
+          break;
+        }
+        if (action.type === 'moreStories') {
+          await engine();
+          const more = await actions.loadMoreTrackOptions(source, proposal);
+          if (more.state === 'failed') throw new PodError('more_failed', 'No more options could be loaded.', 'try again');
+          break;
+        }
+        const labels = proposal.actions.map((a) => a.label);
+        if (!Array.isArray(action.labels) || action.labels.length === 0 || action.labels.some((l) => !labels.includes(l))) throw bad('labels must name options of the card.');
+        await actions.followTickedOptions({ ...source, dismissed: false, superseded: false }, proposal, action.labels);
+        break;
+      }
+      case 'saveFacts':
+      case 'skipFacts':
+      case 'factsToStory': {
+        const groupId = action.card.split('#')[1];
+        const { readGroupResolutions, readPendingGroups, groupIdOf } = resolution();
+        const group = found.call.name === 'saveExtractedFacts' ? readPendingGroups(found.result).find((g) => groupIdOf(g) === groupId) : undefined;
+        if (!group) throw bad('That card is not a fact card.');
+        if (readGroupResolutions(found.result)?.[groupId] !== undefined) throw new PodError('card_expired', 'That card was already answered.', 'look at chat.view for the card as it is now');
+        const { resolveGroup, followFactInstead } = factActions();
+        if (action.type === 'skipFacts') {
+          resolveGroup(source.resultKey, groupId, { status: 'dismissed', options: group.options, questionnaireAttribute: group.questionnaireAttribute }, found.base);
+          offerUndo(action.card, () => resolveGroup(source.resultKey, groupId, undefined, found.base));
+          break;
+        }
+        // The reading picked on the card; the first one when none is named.
+        const picked = action.option ?? (action.type === 'factsToStory' ? 0 : -1);
+        if (!Number.isInteger(picked) || picked < 0 || picked >= group.options.length) throw bad('option must be the index of one of the card\'s readings.');
+        const replaces = group.replaces ? await replaceTarget(group.replaces) : null;
+        const p = plan().factCardPlan({ role: undefined, hostAttribute: group.questionnaireAttribute, topicSkillId: group.topicSkillId ?? null, replacesFactId: group.replaces ?? null, replaces });
+        if (action.type === 'factsToStory') {
+          if (p.isReplace) throw bad('A card that replaces a fact is not followed as a story.');
+          if (!(await followFactInstead({ ...source, groupId, options: group.options, statement: group.options[picked] }))) throw new PodError('card_blocked', 'The story could not be followed.', 'try again');
+          break;
+        }
+        if (p.acceptBlocked) throw new PodError('card_blocked', 'The fact this card would replace is gone or could not be read, so the card cannot save.', 'ask Mera again');
+        if (action.keepBoth && !p.keepBothOffered) throw bad('Keep both is offered only on a card that replaces a fact.');
+        const statement = group.options[picked];
+        // Committed as the app's card does it: a fact about something with a day keeps its days, and
+        // its stories start a week before an event still ahead.
+        checkDays(action);
+        const days = cardDays(group);
+        const endsAt = action.endsAt === undefined ? days?.endsAt : action.endsAt;
+        const startsAt = action.startsAt === undefined ? days?.weekBefore : action.startsAt;
+        const { commitFactChoices } = client<{ commitFactChoices(c: object[]): Promise<{ savedFacts: unknown[]; conflicts: { existingFactId?: string }[] }> }>('chat-tools/fact-commit');
+        const { savedFacts, conflicts } = await commitFactChoices([{
+          statement,
+          ...(p.questionnaireAttribute ? { questionnaire: { attribute: p.questionnaireAttribute } } : {}),
+          ...(group.replaces && p.isReplace && !action.keepBoth ? { replaces: group.replaces } : {}),
+          ...(p.skillId ? { skillId: p.skillId } : {}),
+          ...(endsAt ? { endsAt } : {}),
+          ...(startsAt ? { startsAt } : {}),
+        }]);
+        // Both facts were kept on purpose, so their clash is not asked about.
+        const shown = action.keepBoth ? conflicts.filter((c) => c.existingFactId !== group.replaces) : conflicts;
+        resolveGroup(source.resultKey, groupId, { status: 'saved', statements: [statement], savedFacts, conflicts: shown }, found.base);
+        break;
+      }
+      case 'delete': {
+        const card = found.call.name === 'deleteUserFacts' ? factCards().deriveCard(found.call) : null;
+        if (!card || card.action !== 'deletePending') throw new PodError('card_expired', 'That card is not waiting for an answer.', 'look at chat.view for the card as it is now');
+        if (action.choice !== 'remove' && action.choice !== 'keep') throw bad('choice must be remove or keep.');
+        await factActions().confirmPendingDelete({ ...source, factIds: card.factIds }, action.choice);
+        break;
+      }
+      case 'proposal': {
+        const proposal = proposals().deriveProposal(found.call);
+        if (!proposal) throw bad('That card is not a proposal.');
+        if (floating.getState().proposal?.id !== proposal.id) throw new PodError('card_expired', 'That proposal is no longer waiting.', 'ask Mera again');
+        if (action.choice === 'cancel') {
+          floating.getState().resolveProposal('cancelled');
+          break;
+        }
+        if (action.choice !== 'apply') throw bad('choice must be apply or cancel.');
+        const option = action.option ?? 0;
+        if (proposal.chooseOne && (!Number.isInteger(option) || option < 0 || option >= proposal.actions.length)) throw bad('option must be the index of one of the actions.');
+        const { executeProposalActions } = client<{ executeProposalActions(a: unknown[], o: object): Promise<unknown> }>('chat-tools/proposal-handlers');
+        const ids = changeIds(await executeProposalActions(proposal.chooseOne ? [proposal.actions[option]] : proposal.actions, { confirmedByUser: true }));
+        if (ids.length) offerUndo(keyOf(found.message.id, found.index), () => revertAll(ids));
+        floating.getState().resolveProposal('applied');
+        break;
+      }
+      case 'allChoices':
+      case 'asWritten': {
+        const { name } = found.call;
+        if (name !== 'ask_choice' && !(name === 'saveAsWritten' && action.type === 'asWritten')) throw bad('That card takes no choice.');
+        const msgs = thread();
+        if (msgs.slice(msgs.indexOf(found.message) + 1).some((m) => m.role === 'user')) throw new PodError('card_expired', 'That question was already answered.', 'look at chat.view for the card as it is now');
+        if (action.type === 'allChoices') {
+          if (!allFacts(found.call)) throw bad('Save all is offered only when each answer is a fact.');
+          await chat.send(factPick().joinFactPick(optionsOf(found.call)));
+          break;
+        }
+        const own = factCards().saveAsWrittenOf(found.call, source.resultKey);
+        if (!own) throw bad('That card does not keep your words as written.');
+        if (own.saved) throw new PodError('card_expired', 'That card was already answered.', 'look at chat.view for the card as it is now');
+        await factActions().commitSaveAsWritten(own.offer);
+        if (!floating.getState().toolCallResults[source.resultKey]?.saveAsWrittenSaved) throw new PodError('card_blocked', 'The fact could not be saved.', 'try again');
+        break;
+      }
+      default:
+        throw bad('type is not an action chat.act knows.');
+    }
+    return views();
+  }
+
   const chat: PodServices['chat'] = {
     async open(on) {
       needAi();
@@ -388,6 +650,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
       if (on && 'article' in on) {
         if (typeof on.article !== 'string' || !/^[\w.:-]{1,100}$/.test(on.article)) throw bad('article must be an article id.');
         const a = await resolveArticle(on.article);
+        asked = { id: on.article, keys: [a.stableClusterId, a.storyKey && `sk:${a.storyKey}`].filter((k): k is string => !!k) };
         const context: Rec = {
           kind: 'article-suggestion',
           articleId: on.article,
@@ -405,7 +668,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
         } else {
           floating.getState().expand(context);
         }
-        if (floating.getState().context === context) openedOn = { kind: 'article', article: on.article, title: a.title };
+        if (floating.getState().context === context) openedOn = { kind: 'article', article: on.article, title: a.title, ...(a.suggestionId ? { pick: true as const } : {}) };
       } else if (on && 'followStory' in on && on.followStory === true) {
         if (on.draft !== undefined && (typeof on.draft !== 'string' || on.draft.length > MAX_TEXT)) throw bad(`draft must be at most ${MAX_TEXT} characters.`);
         floating.getState().expand({ kind: 'follow-story', page: 'stories' });
@@ -425,7 +688,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
       const live = await engine();
       // A seed ("Follow this story", a note, feedback) is sent once, as the app's chat view sends it.
       const seed = floating.getState().isGenerating ? null : floating.getState().consumePendingInitialMessage();
-      if (seed) live.send(seed);
+      if (seed) await ask(live, seed);
       return views();
     },
 
@@ -434,7 +697,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
       if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) throw bad(`text must be 1 to ${MAX_TEXT} characters.`);
       const { floating, cloud } = stores();
       if (floating.getState().isGenerating || cloud.getState().isBlocked) return { accepted: false };
-      (await engine()).send(text.trim());
+      await ask(await engine(), text.trim());
       return { accepted: true };
     },
 
@@ -464,102 +727,14 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
 
     async act(action) {
       if (!action || typeof action.card !== 'string' || action.card.length > 300) throw bad('card must be a card id from chat.view.');
-      const found = find(action.card);
-      const source = { resultKey: keyOf(found.message.id, found.index), baseResult: found.base };
-      const { floating } = stores();
-      switch (action.type) {
-        case 'choice': {
-          if (found.call.name !== 'ask_choice') throw bad('That card takes no choice.');
-          const options = ((found.call.input ?? {}) as Rec).options;
-          if (!Array.isArray(options) || !options.includes(action.option)) throw bad('option must be one of the card\'s options.');
-          await chat.send(action.option);
-          break;
-        }
-        case 'follow':
-        case 'dismissFollow': {
-          const proposal = found.call.name === 'proposeTrack' ? proposals().deriveTrackProposal(found.call) : null;
-          if (!proposal) throw bad('That card is not a follow card.');
-          const actions = client<{
-            followTickedOptions(s: object, p: Proposal, labels: string[]): Promise<unknown>;
-            dismissTrackCard(s: object, id: string): void;
-          }>('chat-session/cards/track-card-actions');
-          const { readTrackOutcomes, trackCardStatus } = trackOptions();
-          const status = trackCardStatus({ outcomes: readTrackOutcomes(found.result.followed), dismissed: found.result.dismissed === true, superseded: found.superseded });
-          if (status !== 'pending') throw new PodError('card_expired', 'That card was already answered.', 'look at chat.view for the card as it is now');
-          if (action.type === 'dismissFollow') {
-            actions.dismissTrackCard(source, proposal.id);
-            break;
-          }
-          const labels = proposal.actions.map((a) => a.label);
-          if (!Array.isArray(action.labels) || action.labels.length === 0 || action.labels.some((l) => !labels.includes(l))) throw bad('labels must name options of the card.');
-          await actions.followTickedOptions({ ...source, dismissed: false, superseded: false }, proposal, action.labels);
-          break;
-        }
-        case 'saveFacts':
-        case 'skipFacts': {
-          const groupId = action.card.split('#')[1];
-          const { readGroupResolutions, readPendingGroups, groupIdOf } = resolution();
-          const group = found.call.name === 'saveExtractedFacts' ? readPendingGroups(found.result).find((g) => groupIdOf(g) === groupId) : undefined;
-          if (!group) throw bad('That card is not a fact card.');
-          if (readGroupResolutions(found.result)?.[groupId] !== undefined) throw new PodError('card_expired', 'That card was already answered.', 'look at chat.view for the card as it is now');
-          const { resolveGroup } = client<{ resolveGroup(key: string, group: string, r: object | undefined, base: Rec): void }>('chat-session/cards/fact-choice-actions');
-          if (action.type === 'skipFacts') {
-            resolveGroup(source.resultKey, groupId, { status: 'dismissed', options: group.options, questionnaireAttribute: group.questionnaireAttribute }, found.base);
-            break;
-          }
-          if (!Number.isInteger(action.option) || action.option < 0 || action.option >= group.options.length) throw bad('option must be the index of one of the card\'s readings.');
-          const replaces = group.replaces ? await replaceTarget(group.replaces) : null;
-          const p = plan().factCardPlan({ role: undefined, hostAttribute: group.questionnaireAttribute, topicSkillId: group.topicSkillId ?? null, replacesFactId: group.replaces ?? null, replaces });
-          if (p.acceptBlocked) throw new PodError('card_blocked', 'The fact this card would replace is gone or could not be read, so the card cannot save.', 'ask Mera again');
-          if (action.keepBoth && !p.keepBothOffered) throw bad('Keep both is offered only on a card that replaces a fact.');
-          const statement = group.options[action.option];
-          const { savedFacts, conflicts } = await plan().commitFactCard({
-            statement,
-            questionnaireAttribute: p.questionnaireAttribute,
-            replacesFactId: group.replaces ?? null,
-            isReplace: p.isReplace,
-            skillId: p.skillId,
-            mode: action.keepBoth ? 'keep-both' : 'replace-or-add',
-            replaces,
-          });
-          resolveGroup(source.resultKey, groupId, { status: 'saved', statements: [statement], savedFacts, conflicts }, found.base);
-          break;
-        }
-        case 'delete': {
-          const card = found.call.name === 'deleteUserFacts' ? factCards().deriveCard(found.call) : null;
-          if (!card || card.action !== 'deletePending') throw new PodError('card_expired', 'That card is not waiting for an answer.', 'look at chat.view for the card as it is now');
-          if (action.choice !== 'remove' && action.choice !== 'keep') throw bad('choice must be remove or keep.');
-          const { confirmPendingDelete } = client<{ confirmPendingDelete(p: object, c: string): Promise<void> }>('chat-session/cards/fact-choice-actions');
-          await confirmPendingDelete({ ...source, factIds: card.factIds }, action.choice);
-          break;
-        }
-        case 'proposal': {
-          const proposal = proposals().deriveProposal(found.call);
-          if (!proposal) throw bad('That card is not a proposal.');
-          if (floating.getState().proposal?.id !== proposal.id) throw new PodError('card_expired', 'That proposal is no longer waiting.', 'ask Mera again');
-          if (action.choice === 'cancel') {
-            floating.getState().resolveProposal('cancelled');
-            break;
-          }
-          if (action.choice !== 'apply') throw bad('choice must be apply or cancel.');
-          const option = action.option ?? 0;
-          if (proposal.chooseOne && (!Number.isInteger(option) || option < 0 || option >= proposal.actions.length)) throw bad('option must be the index of one of the actions.');
-          const { executeProposalActions } = client<{ executeProposalActions(a: unknown[], o: object): Promise<unknown> }>('chat-tools/proposal-handlers');
-          await executeProposalActions(proposal.chooseOne ? [proposal.actions[option]] : proposal.actions, { confirmedByUser: true });
-          floating.getState().resolveProposal('applied');
-          break;
-        }
-        case 'factsToStory':
-        case 'followToFact':
-        case 'moreStories':
-        case 'allChoices':
-        case 'asWritten':
-          await notReady();
-          break;
-        default:
-          throw bad('type is not an action chat.act knows.');
+      // A second press, here or in another tab, while the first still runs would make the change twice.
+      if (acting.has(action.card)) throw new PodError('card_expired', 'That card is being answered now.', 'look at chat.view for the card as it is now');
+      acting.add(action.card);
+      try {
+        return await actOnce(action);
+      } finally {
+        acting.delete(action.card);
       }
-      return views();
     },
 
     view: () => build(),

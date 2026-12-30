@@ -88,11 +88,10 @@ export function savedFile(items: SavedItem[], q: ExportRequest): ExportFile {
   return { name: fileName('mera-saved-articles', q), text: q.format === 'markdown' ? buildSavedMarkdown(out, wordsOf(q)) : buildSavedJson(out, options) };
 }
 
-/** The head of each timeline entry, with the link and the note from the copy kept for the story. */
+/** One article of each timeline entry, the head or the copy the page's filter shows, with the link and the note from the copy kept for the story. */
 export function storyFile(page: Pick<StoryPage, 'story' | 'entries'>, retained: ReadonlyMap<string, StoryRetainedRow>, q: ExportRequest): ExportFile {
   const members = page.entries
-    .map((e) => e.article)
-    .filter((a) => q.ids === 'all' || q.ids.includes(a.id))
+    .flatMap((e) => (q.ids === 'all' ? e.article : ([e.article, ...e.copies].find((a) => q.ids.includes(a.id)) ?? [])))
     .map((a) => ({
       articleId: a.id,
       title: a.titleEn ?? a.title,

@@ -300,7 +300,6 @@ export function createExplore(deps: AreaDeps): { explore: PodServices['explore']
       serial('explore', async () => {
         const known = (await tabs())[side].map((t) => t.id);
         const next = [...new Set([...ids.filter((id) => known.includes(id)), ...known])];
-        if (side === 'places') next.sort((a, b) => Number(b === 'world') - Number(a === 'world'));
         await writePref('nav_order_world', JSON.stringify(withSideOrder(parsePageOrder(await readPref('nav_order_world')), side, next)));
         return tabs();
       }),

@@ -46,6 +46,8 @@ const STORY_CARDS = 20;
 const STORY_IDS = 50;
 const MAX_CARDS_HELD = 50;
 const MAX_FOLLOW = 80;
+/** A story followed from its article takes the whole headline. */
+export const MAX_HEADLINE = 500;
 const MAX_FACT = 300;
 
 const steps = () =>
@@ -79,12 +81,22 @@ const answers = () =>
 const ai = () =>
   client<{
     suggestFollowHints(input: { country: { code: string; name: string }; headlines: readonly string[]; world?: readonly string[] }, opts: { language: string }): Promise<string[] | null>;
-    completeFollow(input: { typed: string; country: { code: string; name: string }; picked: readonly string[] }, opts: { language: string }): Promise<{ label: string; search: string; own?: true }[] | null>;
+    completeFollow(input: { typed: string; headline?: true; country: { code: string; name: string }; picked: readonly string[] }, opts: { language: string }): Promise<{ label: string; search: string; own?: true }[] | null>;
     cleanFact(
       input: { typed: string; country: { code: string; name: string; newsOnly?: boolean } },
       opts: { language: string },
     ): Promise<{ display: string; statement: string; skillId: string; part?: number; same?: boolean; ask?: { question: string; options: string[] } }[] | null>;
+    followPool(countryCode: string, language: string, typing: boolean): Promise<readonly object[] | null>;
+    namesFromPool(typed: string, pool: readonly object[]): { label: string; search: string }[];
   }>('onboarding-ai');
+interface FollowOption { label: string; search: string; own?: true }
+/** Names in today's headlines that finish the typed words, above Mera's own rows, as in the app. */
+async function withNames(typed: string, rows: FollowOption[], country: string): Promise<FollowOption[]> {
+  const pool = await ai().followPool(country, language(), true).catch(() => null);
+  const names = pool ? ai().namesFromPool(typed, pool) : [];
+  const same = (a: FollowOption, b: FollowOption) => a.label.trim().toLowerCase() === b.label.trim().toLowerCase();
+  return [...rows.filter((r) => r.own), ...names, ...rows.filter((r) => !r.own && !names.some((n) => same(n, r)))];
+}
 const factService = () => client<{ getFacts(): Promise<Fact[]> }>('database/services/fact-service');
 const settings = () => client<{ getSetting(key: string): Promise<string | null> }>('database/services/setting-service');
 const language = () => client<{ useAppLanguageStore: { getState(): { appLanguage: string } } }>('stores/app-language-store').useAppLanguageStore.getState().appLanguage;
@@ -400,23 +412,24 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       return { ...(await rows), loading: false };
     },
 
-    async completeFollow(typed) {
-      const words = text(typed, MAX_FOLLOW, 'The story');
+    async completeFollow(typed, { headline = false } = {}) {
+      const words = text(typed, headline ? MAX_HEADLINE : MAX_FOLLOW, 'The story');
       const { lookupFollowCache, storeFollowCache } = client<{
         lookupFollowCache(t: string): { label: string; search: string; own?: true }[] | null;
         storeFollowCache(t: string, rows: { label: string; search: string; own?: true }[]): void;
       }>('onboarding-data/follow-cache');
-      const cached = lookupFollowCache(words);
-      if (cached) return { options: cached };
       const own = [{ label: words, search: words, own: true as const }];
       const code = (await counts()).country;
+      const cached = headline ? null : lookupFollowCache(words);
+      if (cached) return { options: code ? await withNames(words, cached, code) : cached };
       if (!code) return { options: own };
       const { observeActive } = client<{ observeActive(): Observable<Story[]> }>('database/services/tracked-story-service');
       const picked = (await firstValueFrom(observeActive())).map((s) => s.topicText ?? (s.fallbackTitle || s.llmHeadline || ''));
-      const rows = await ai().completeFollow({ typed: words, country: country(code), picked }, { language: language() });
+      const rows = await ai().completeFollow({ typed: words, ...(headline && { headline: true as const }), country: country(code), picked }, { language: language() });
       if (!rows) return { options: own };
+      if (headline) return { options: rows };
       storeFollowCache(words, rows);
-      return { options: rows };
+      return { options: await withNames(words, rows, code) };
     },
 
     async follow(slot, choice) {

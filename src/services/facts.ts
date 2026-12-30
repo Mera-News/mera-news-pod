@@ -140,8 +140,8 @@ export function createFacts(deps: AreaDeps): { facts: PodServices['facts']; clea
       }).rows.map((r) => [r.factId, r]),
     );
     const { isHomeEntry } = client<{ isHomeEntry(e: { statement: string; questionnaire_attribute: string }): boolean }>('mera-harness/core/fact-normalise');
-    const home = (f: Fact) => Number(isHomeEntry({ statement: f.statement, questionnaire_attribute: f.questionnaireAttribute ?? '' }));
-    facts.sort((a, b) => home(b) - home(a) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+    const home = (f: Fact) => isHomeEntry({ statement: f.statement, questionnaire_attribute: f.questionnaireAttribute ?? '' });
+    facts.sort((a, b) => Number(home(b)) - Number(home(a)) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 
     const { useForYouStore } = client<{ useForYouStore: { getState(): { relevanceRun: RelevanceRun | null; reasonsInFlightIds: Set<string> } } }>('stores/for-you-store');
     const { relevanceRun, reasonsInFlightIds } = useForYouStore.getState();
@@ -207,6 +207,7 @@ export function createFacts(deps: AreaDeps): { facts: PodServices['facts']; clea
         startsAt: waiting ? expiry().factStartsAt(fact) : null,
         endsAt: expiry().factEndsAt(fact),
         level: factService().factFeedLevel(fact.metadata),
+        home: home(fact),
       };
     };
     return { facts, rows, card };

@@ -63,7 +63,7 @@ test('tabs: the order each kind takes, one side reordered at a time, adds at onc
     assert.equal((await ok(pod, 'explore.add', KADEBLAD)).publications.length, 2);
 
     const places = ids(tabs.places);
-    const moved = [places[0], places[4], ...places.slice(1, 4), ...places.slice(5)];
+    const moved = [places[4], ...places.slice(0, 4), ...places.slice(5)]; // World moves like any other tab
     tabs = await ok(pod, 'explore.order', 'places', moved);
     assert.deepEqual(ids(tabs.places), moved);
     tabs = await ok(pod, 'explore.order', 'publications', [...ids(tabs.publications)].reverse());

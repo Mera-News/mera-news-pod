@@ -88,7 +88,7 @@ test('saved: kept copies stay out, save and move, undo keeps the saved date, gro
 
 test('story export: the head of each entry, with the link and the note of the kept copy', () => {
   const article = (id: string) => ({ id, title: `Kop ${id}`, titleEn: `Headline ${id}`, lang: 'nl', publisher: 'Het Parool', country: 'NLD', image: null, publishedAt: '2026-01-02T03:04:05.000Z' });
-  const page = { story: { title: 'Tram', titleIsAi: true }, entries: [{ article: article('a1'), copies: [], isNew: false }, { article: article('a2'), copies: [], isNew: false }] } as unknown as StoryPage;
+  const page = { story: { title: 'Tram', titleIsAi: true }, entries: [{ article: article('a1'), copies: [], isNew: false }, { article: article('a2'), copies: [article('a3')], isNew: false }] } as unknown as StoryPage;
   const kept = new Map([['a1', { article_url: 'https://news.example/a1', reason: 'You ride it.', title_en: null, image_url: null }]]);
   const q = { what: 'story' as const, ids: ['a1'], reasons: true, images: false, format: 'markdown' as const, labels: LABELS };
   const md = storyFile(page, kept, q);
@@ -97,4 +97,6 @@ test('story export: the head of each entry, with the link and the note of the ke
   assert.match(md.text, /## Headline a1\nHet Parool · 2026-01-02 · Dutch\nhttps:\/\/news\.example\/a1\n\n> Why Mera picked it: You ride it\./);
   assert.doesNotMatch(md.text, /a2/);
   assert.equal(JSON.parse(storyFile(page, kept, { ...q, ids: 'all', format: 'json' }).text).count, 2);
+  // A filter can show a copy in place of the head.
+  assert.match(storyFile(page, kept, { ...q, ids: ['a3'] }).text, /## Headline a3/);
 });

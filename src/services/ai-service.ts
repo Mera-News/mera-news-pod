@@ -6,7 +6,6 @@ import path from 'node:path';
 import { AI_PROVIDERS, LARGE_MODEL, modelsPath, reasoningFor } from '../ai-providers';
 import type { PodPaths } from '../config';
 import type { PodServices } from '../plugin-api';
-import { notReady } from './area';
 import { client } from './client';
 import { PodError } from './ledger';
 
@@ -55,7 +54,7 @@ function keyOf(value: unknown): string | undefined {
   return value;
 }
 
-function readJson(file: string): Record<string, unknown> {
+export function readJson(file: string): Record<string, unknown> {
   if (!fs.existsSync(file)) return {};
   const value = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${path.basename(file)} is not a JSON object`);
@@ -63,7 +62,7 @@ function readJson(file: string): Record<string, unknown> {
 }
 
 /** Written whole, by temp file and rename, readable only by this user. */
-function writeJson(file: string, value: unknown) {
+export function writeJson(file: string, value: unknown) {
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`);
   fs.rmSync(tmp, { force: true });
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
@@ -280,7 +279,26 @@ export function createAiService(deps: AiServiceDeps) {
       return { set: true as const };
     },
 
-    clear: notReady,
+    clear() {
+      return queued(async () => {
+        noEnvKey();
+        // The key goes first, so a failure between the two writes leaves no key behind.
+        const { aiApiKey, ...secrets } = readFiles().secrets;
+        if (aiApiKey !== undefined) writeJson(deps.paths.secretsFile, secrets);
+        const { ai: _removed, ...config } = readFiles().config;
+        writeJson(deps.paths.configFile, config);
+        try {
+          deps.apply('none');
+        } catch (error) {
+          throw new PodError(
+            'ai_not_applied',
+            `The AI service was removed, but the pod could not switch over (${scrub((error as Error).message, undefined)}). It is used until the next start.`,
+            'Restart the pod.',
+          );
+        }
+        return { set: true as const };
+      });
+    },
   };
   return service;
 }

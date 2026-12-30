@@ -459,3 +459,31 @@ test('a switch that fails after saving is undone: the old service stays in use, 
     await w.close();
   }
 });
+
+test('removing the AI service takes its key and address at once, keeps the other secrets, and the pod reads no more', async () => {
+  const w = await world();
+  const f = files(w.home);
+  fs.writeFileSync(f.secretsFile, JSON.stringify({ aiApiKey: KEY, dataApiKey: 'data-key-0123456789' }), { mode: 0o600 });
+  fs.chmodSync(f.secretsFile, 0o600);
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    assert.deepEqual(await ok(pod, 'aiService.clear'), { set: true });
+    assert.equal(f.pod().ai, undefined);
+    assert.equal(f.pod().language, 'en');
+    assert.deepEqual(f.secrets(), { dataApiKey: 'data-key-0123456789' });
+    const status = await ok(pod, 'reading.status');
+    assert.equal(status.ai, null);
+    assert.ok(status.problems.some((p: { code: string }) => p.code === 'no_ai_service'));
+    assert.deepEqual(await ok(pod, 'aiService.clear'), { set: true }, 'removing none is fine');
+    noKeyInLogs(pod.logs);
+    await pod.ask('stop');
+
+    const env = startServicesPod(w.home, { MERA_POD_AI_API_KEY: KEY });
+    assert.deepEqual(await env.first, { ready: true });
+    assert.equal((await call(env, 'aiService.clear')).error?.code, 'bad_input');
+    await env.ask('stop');
+  } finally {
+    await w.close();
+  }
+});

@@ -1,1 +1,33 @@
-{}
+{
+  "library": {
+    "saved": {
+      "emptyBody": "Use the bookmark on any article to keep it here. Saved articles stay on this computer until you remove them.",
+      "emptyArchiveBody": "Use the bookmark on a saved article and choose Archive, or use the ••• menu. Archived articles stay on this computer until you remove them."
+    },
+    "stats": { "counted": "Counted on this computer. Nothing left it." },
+    "history": {
+      "intro": "At the source, in the last 30 days, most visited first. Kept on this computer.",
+      "footnote": "Choose one to see what you read there, and to subscribe or support it."
+    },
+    "activity": {
+      "countriesHint": "Choose a country to see its publications.",
+      "languagesIntro_one": "The {{count}} language of what you opened in the last 30 days. Choose it to see those articles.",
+      "languagesIntro_other": "The {{count}} languages of what you opened in the last 30 days. Choose one to see those articles.",
+      "logIntro_one": "{{count}} article at the source in the last 30 days. Choose a day to see only that day.",
+      "logIntro_other": "{{count}} articles at the source in the last 30 days. Choose a day to see only that day."
+    }
+  },
+  "shareStats": { "card": { "privacyMine": "Counted on my computer. Nothing left it." } },
+  "calibration": {
+    "notificationBody": "Mera's ranking on this computer disagreed with its own judgement {{count}} times lately. Recalibrate to close the gap."
+  },
+  "web": {
+    "library": {
+      "detail": "Details",
+      "more": "Show more",
+      "askMera": "Ask Mera",
+      "needsAi": "This cleanup needs an AI service",
+      "addAi": "Add an AI"
+    }
+  }
+}

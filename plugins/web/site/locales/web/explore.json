@@ -1,1 +1,7 @@
-{}
+{
+  "web": {
+    "explore": {
+      "sort": "Sort"
+    }
+  }
+}

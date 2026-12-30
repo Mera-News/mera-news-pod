@@ -1,1 +1,12 @@
-{}
+{
+  "trackedStories": {
+    "keepFor": { "label": "Keep articles on this computer for" },
+    "timelineLoadFailed": "Couldn't load this story. Refresh to try again."
+  },
+  "web": {
+    "stories": {
+      "storyPane": "Story",
+      "needsAi": "New articles are added only while an AI service is set."
+    }
+  }
+}

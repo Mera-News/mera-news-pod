@@ -3,10 +3,14 @@ import { chmodSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { mock, test } from 'node:test';
+import type { PodServices } from 'mera-news-pod/plugin-api';
 import { MAX_SESSIONS, SESSION_IDLE_MS } from '../src';
 import { LINK_TTL_MS, mintCode, readPrivate, siteLink } from '../src/link';
-import { run, STATUS } from './helpers';
+import { run as runPlugin, STATUS } from './helpers';
 
+// The status also says where setup is.
+const setup = { state: async () => ({ done: true, step: 'ending' }) } as unknown as PodServices['setup'];
+const run = (opts: Parameters<typeof runPlugin>[0] = {}) => runPlugin({ ...opts, services: { setup, ...opts.services } });
 const codeOf = (url: string) => /#c=(.+)$/.exec(url)![1];
 const key = (dataDir: string) => readFileSync(path.join(dataDir, 'link-key'), 'utf8').trim();
 
@@ -24,7 +28,7 @@ test('a link opens one session, which reads the status; the code then works no m
     // The site adds the first-run step (a pod with facts has none left), who picks, and the version.
     const { version, ...rest } = JSON.parse(status.body);
     assert.match(version, /^\d+\.\d+\.\d+/);
-    assert.deepEqual(rest, { ...STATUS, agent: false, firstRun: { step: 'done' } });
+    assert.deepEqual(rest, { ...STATUS, agent: false, firstRun: { step: 'done', setup: { done: true, step: 'ending' } } });
     assert.equal((await r.session(codeOf(url))).status, 401, 'a code works once');
     for (const f of ['link-key', 'address.json']) {
       const stat = lstatSync(path.join(r.dataDir, f));

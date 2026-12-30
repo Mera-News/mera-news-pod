@@ -58,7 +58,7 @@ function fake() {
     trending: async () => (note('trending'), { rows: [], settled: true }),
   };
   const onboarding: Partial<PodServices['onboarding']> = {
-    completeFollow: async (typed) => (note('options', typed), { options: [{ label: typed, search: typed, own: true }] }),
+    completeFollow: async (typed, o) => (note('options', typed, ...(o?.headline ? ['headline'] : [])), { options: [{ label: typed, search: typed, own: true }] }),
   };
   return { followed, onboarding, calls };
 }
@@ -129,6 +129,7 @@ test('every write checks every field before the pod is asked', async () => {
 
     assert.deepEqual((await call('/api/followed/options/', { text: '  harbour   bridge ' })).body, { options: [{ label: 'harbour bridge', search: 'harbour bridge', own: true }] });
     await refused('/api/followed/options/', [{}, { text: '' }, { text: 'x'.repeat(81) }]);
+    assert.equal((await call('/api/followed/options/', { text: 'x'.repeat(200), headline: true })).status, 200, 'the headline of an article is not cut');
 
     assert.deepEqual(
       pod.calls.map((c) => [c.op, ...c.args]),
@@ -142,6 +143,7 @@ test('every write checks every field before the pod is asked', async () => {
         ['seen', 'ts1'],
         ['seen', undefined],
         ['options', 'harbour bridge'],
+        ['options', 'x'.repeat(200), 'headline'],
       ],
     );
   } finally {

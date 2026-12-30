@@ -6,6 +6,8 @@ import { idOf, NewsError, oneOf, textOf } from './args';
 
 /** A followed story's search, as the pod keeps it. */
 const MAX_TEXT = 80;
+/** One followed from its article is searched by the whole headline. */
+const MAX_HEADLINE = 500;
 
 /** The pod's errors are written for an assistant; these are the ones the page can meet, in its own words. */
 const POD_COPY: Record<string, [string, string]> = {
@@ -29,7 +31,7 @@ export function createFollowed(services: Pick<PodServices, 'followed' | 'onboard
   const f = () => services.followed;
   const story = (v: unknown) => idOf(v, 'story');
   const article = (v: unknown) => idOf(v, 'article');
-  const words = (v: unknown, what = 'What to follow') => textOf(v, 1, MAX_TEXT, what);
+  const words = (v: unknown, whole: boolean, what = 'What to follow') => textOf(v, 1, whole ? MAX_HEADLINE : MAX_TEXT, what);
   const reads: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
     '/api/followed/': () => f().list(),
     // Marks nothing: the page posts `seen` once the reader has picked the story and it is drawn.
@@ -42,9 +44,9 @@ export function createFollowed(services: Pick<PodServices, 'followed' | 'onboard
   };
   const writes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
     async '/api/followed/follow/'(body) {
-      const text = words(body.text);
-      const label = body.label === undefined ? undefined : words(body.label, "A story's title");
       const from = body.fromArticleId === undefined ? undefined : article(body.fromArticleId);
+      const text = words(body.text, !!from);
+      const label = body.label === undefined ? undefined : words(body.label, !!from, "A story's title");
       return inSiteWords(() => f().follow({ text, ...(label ? { label } : {}), ...(from ? { fromArticleId: from } : {}) }));
     },
     async '/api/followed/unfollow/'(body) {
@@ -67,8 +69,9 @@ export function createFollowed(services: Pick<PodServices, 'followed' | 'onboard
     },
     // POST because the typed words are private. With no AI service or no country they come back alone.
     async '/api/followed/options/'(body) {
-      const text = words(body.text);
-      return inSiteWords(() => services.onboarding.completeFollow(text));
+      const headline = body.headline === true;
+      const text = words(body.text, headline);
+      return inSiteWords(() => services.onboarding.completeFollow(text, { headline }));
     },
   };
   return { reads, writes };

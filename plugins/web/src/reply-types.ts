@@ -7,7 +7,7 @@ import type {
   ActivityFigures, AiProvider, ArticleReply, ArticleSurface, ArticleView, ChatAction, ChatMessageView, ChatPage, ChatView, CountryRow, DataView, ExploreAdd, ExploreList,
   ExploreTabs, ExportFile, ExportRequest, FactCard, FactEdit, FactPage, FactReading, FeedbackAnswer, FeedbackHandoff, FeedbackView, FeedCounts, FeedPage, FeedSort, FollowedStoryView, FoundPlaces, FoundPublications, Note, NotifyChange,
   NewsSourceChange, NewsSourceView, NotifyView, Offer, Page, PickArticle, PodStatus, Prefs, ProfileChange, PublicationChoice, PublicationPage, PublicationRef, PublicationRow, RelatedPage, SavedGroupBy, SavedList, SavedPage, SetupState,
-  SetupStep, Side, SourceCheck, StoryIdea, StoryKeepFor, StoryPage, TableRow, TuneUp, Undo, Visit, Words,
+  SetupStep, Side, SourceCheck, StoryIdea, StoryKeepFor, StoryPage, TableRow, TuneUp, Undo, Visit, Words, OnboardingGroup,
 } from 'mera-news-pod/plugin-api';
 import type { NewsServerView } from './app-home';
 
@@ -160,6 +160,8 @@ export interface Reads {
   '/api/followed/': { stories: FollowedStoryView[] };
   '/api/followed/story/': StoryPage;
   '/api/followed/ideas/': { rows: StoryIdea[] };
+  /** One group per answer with its first headlines: the Follow step shows the one of its new story. */
+  '/api/onboarding/news/': { groups: OnboardingGroup[] };
   '/api/followed/trending/': { rows: StoryIdea[]; settled: boolean };
   '/api/library/': SavedPage;
   '/api/activity/': ActivityFigures;
@@ -218,7 +220,7 @@ export interface Writes {
   '/api/publications/find/': [{ text: string }, { countries: CountryRow[]; publications: PublicationRow[] }];
   '/api/publications/country/': [{ alpha3: string; after: string | null }, Page<PublicationRow>];
   '/api/fact/read/': [{ text: string }, FactReading];
-  '/api/followed/options/': [{ text: string }, { options: (StoryIdea & { own?: true })[] }];
+  '/api/followed/options/': [{ text: string; headline?: true }, { options: (StoryIdea & { own?: true })[] }];
   '/api/library/export/': [ExportRequest, ExportFile];
   '/api/data/export/': [{ windowNote: string }, ExportFile];
 
@@ -259,7 +261,7 @@ export interface Writes {
   '/api/library/unsave/': [{ id: string }, Undo];
   '/api/inbox/read/': [Record<string, never>, Ok];
   '/api/inbox/remove/': [{ id: string }, Ok];
-  '/api/inbox/answer/': [{ id: string; yes: boolean }, { done: boolean; needsAi: boolean; followed: string | null }];
+  '/api/inbox/answer/': [{ id: string; yes: boolean }, { done: boolean; held?: true; needsAi: boolean; followed: string | null }];
   '/api/inbox/add-back/': [{ id: string }, { done: boolean }];
   '/api/inbox/plan/': [{ leaveOut: string[]; answers: Record<string, number> } | { drop: true }, { applied: boolean } | Ok];
 

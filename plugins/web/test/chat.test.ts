@@ -104,12 +104,16 @@ test('each argument is checked before the pod is asked', async () => {
     ['/api/chat/act/', { card: 'k', type: 'tap' }],
     ['/api/chat/act/', { card: 'k', type: 'skipFacts', extra: 1 }],
     ['/api/chat/act/', { card: 'k', type: 'choice', option: '' }],
-    ['/api/chat/act/', { card: 'k', type: 'follow', labels: ['1', '2', '3', '4', '5', '6', '7'] }],
+    ['/api/chat/act/', { card: 'k', type: 'follow', labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9'] }],
+    ['/api/chat/act/', { card: 'k', type: 'factsToStory', option: -1 }],
+    ['/api/chat/act/', { card: 'k', type: 'moreStories', labels: [] }],
+    ['/api/chat/act/', { card: 'k', type: 'asWritten', option: 0 }],
     ['/api/chat/act/', { card: 'k', type: 'follow', labels: ['x'.repeat(101)] }],
     ['/api/chat/act/', { card: 'k', type: 'follow', labels: [] }],
     ['/api/chat/act/', { card: 'k', type: 'saveFacts', option: -1 }],
     ['/api/chat/act/', { card: 'k', type: 'saveFacts', option: 1.5 }],
     ['/api/chat/act/', { card: 'k', type: 'saveFacts', option: 0, keepBoth: 'yes' }],
+    ['/api/chat/act/', { card: 'k', type: 'saveFacts', option: 0, endsAt: 'soon' }],
     ['/api/chat/act/', { card: 'k', type: 'delete', choice: 'maybe' }],
     ['/api/chat/act/', { card: 'k', type: 'proposal', choice: 'apply', option: '1' }],
     ['/api/chat/act/', { card: 'k', type: 'proposal', choice: 'later' }],
@@ -144,8 +148,15 @@ test('open, send and act reach the pod as given, and every action answers the po
     const acts = [
       { card: 'c:0', type: 'follow', labels: ['One', 'Two'] },
       { card: 'c:1', type: 'saveFacts', option: 0, keepBoth: true },
+      { card: 'c:1', type: 'saveFacts', option: 0, startsAt: null, endsAt: '2030-05-01' },
       { card: 'c:2', type: 'proposal', choice: 'apply', option: 1 },
       { card: 'c:3', type: 'dismissFollow' },
+      { card: 'c:4', type: 'factsToStory' },
+      { card: 'c:4', type: 'factsToStory', option: 1 },
+      { card: 'c:5', type: 'followToFact' },
+      { card: 'c:6', type: 'moreStories' },
+      { card: 'c:7', type: 'allChoices' },
+      { card: 'c:8', type: 'asWritten' },
     ];
     for (const a of acts) assert.deepEqual((await post('/api/chat/act/', a)).body, view({ conversationId: 'acted' }));
     const got = await r.request({ path: '/api/chat/', headers: auth });
@@ -176,7 +187,7 @@ test('no AI service and an answered card come back in the page words, with their
   await using(r, async () => {
     assert.deepEqual(await post('/api/chat/open/', { page: 'feed' }), {
       status: 400,
-      body: { error: 'no_ai_service', message: 'Mera needs an AI service to chat.', next: 'Choose one on the You page.' },
+      body: { error: 'no_ai_service', message: 'Mera needs an AI service to chat.', next: 'Add an AI service in Settings.' },
     });
     assert.deepEqual(await post('/api/chat/act/', { card: 'c:0', type: 'skipFacts' }), {
       status: 400,

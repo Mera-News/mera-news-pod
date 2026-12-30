@@ -84,7 +84,10 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) text += chunk;
     if (at === '/api/session/') return json(200, { session: 'demo' });
     if (!(at in post)) return json(404, { error: 'unknown_route', message: `The samples have no POST ${at}.`, next: 'Add it to fixtures/replies.ts.' });
-    moved[at]?.(JSON.parse(text || '{}'));
+    const body = JSON.parse(text || '{}') as Record<string, unknown>;
+    // As in the pod: only a new or restarted Feed starts from the top.
+    if (at === '/api/feed/') s.post['/api/feed/'].reset = body.session === null || body.reset === true;
+    moved[at]?.(body);
     json(200, post[at]);
     // As in the pod: a change is followed by a line on the change stream.
     if (moved[at]) for (const [stream, changes] of streams) if (changes) stream.write('{"changed":1}\n');

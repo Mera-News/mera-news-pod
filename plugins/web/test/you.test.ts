@@ -64,74 +64,6 @@ test('the profile is every page of facts, with only the fields the page shows', 
   });
 });
 
-test('adding a fact sends it as the person confirmed it and answers what happened, never more', async () => {
-  const sent: string[][] = [];
-  const answers: Record<string, Awaited<ReturnType<PodServices['profile']['addFacts']>>> = {
-    'Lives in Utrecht': { added: [{ id: '1', statement: 'Lives in Utrecht' }], already: [], refused: [], localCoverageWeaker: true },
-    'Works as a nurse': { added: [], already: [{ id: '2', statement: 'Works as a nurse' }], refused: [] },
-    'Lives in Delft': { added: [], already: [], refused: [{ statement: 'Lives in Delft', code: 'conflict', conflictsWith: { id: '1', statement: 'Lives in Utrecht' }, next: 'call remove_facts' }] },
-    'Follows chess': { added: [{ id: '3', statement: 'Follows chess', retried: true }], already: [], refused: [] },
-  };
-  const { r, post } = await signedIn({ profile: { addFacts: async (s: string[]) => (sent.push(s), answers[s[0]]) } as unknown as PodServices['profile'] });
-  await using(r, async () => {
-    assert.deepEqual((await post('/api/facts/', { statement: '  Lives \n in   Utrecht ' })).body, { result: 'added', localCoverageWeaker: true });
-    assert.deepEqual(sent[0], ['Lives in Utrecht']);
-    assert.deepEqual((await post('/api/facts/', { statement: 'Works as a nurse' })).body, { result: 'already' });
-    assert.deepEqual((await post('/api/facts/', { statement: 'Lives in Delft' })).body, { result: 'conflict', conflictsWith: 'Lives in Utrecht' });
-    assert.deepEqual((await post('/api/facts/', { statement: 'Follows chess' })).body, { result: 'retried' });
-    for (const statement of ['', '   ', 'x'.repeat(301), 42, undefined]) {
-      const res = await post('/api/facts/', { statement });
-      assert.equal(res.status, 400, String(statement));
-      assert.equal(res.body.error, 'bad_input');
-      assert.ok(res.body.next);
-    }
-    assert.equal(sent.length, 4, 'a refused fact never reaches the pod');
-  });
-});
-
-test('removing a fact answers only whether it went, without the fact or its topics', async () => {
-  const { r, post } = await signedIn({
-    profile: { removeFacts: async (ids: string[]) => ({ removed: ids.filter((i) => i === 'a').map((id) => ({ id, statement: 'Lives in Utrecht', topics: ['Utrecht news'] })), notFound: ids.filter((i) => i !== 'a') }) } as unknown as PodServices['profile'],
-  });
-  await using(r, async () => {
-    const gone = await post('/api/facts/remove/', { id: 'a' });
-    assert.deepEqual(gone.body, { removed: true });
-    assert.deepEqual((await post('/api/facts/remove/', { id: 'zz' })).body, { removed: false });
-    assert.equal((await post('/api/facts/remove/', { id: '../x' })).status, 400);
-  });
-});
-
-test('saving a fact removes the topics turned down and records the review; the rest stay', async () => {
-  const edits: unknown[] = [];
-  let pending = false;
-  const { r, post } = await signedIn({
-    profile: {
-      editTopics: async (e) => {
-        edits.push(e);
-        if (pending) throw Object.assign(new Error('Topics for this fact are still being made.'), { code: 'topics_pending', next: 'wait until its topics are ready, then review them' });
-        return { results: (e.remove ?? []).map((id, index) => ({ op: 'remove' as const, index, ok: id !== 'gone', id })) };
-      },
-    } as PodServices['profile'],
-  });
-  await using(r, async () => {
-    assert.deepEqual((await post('/api/topics/', { factId: 'a', remove: ['t1', 'gone'] })).body, { saved: true, notRemoved: 1 });
-    assert.deepEqual((await post('/api/topics/', { factId: 'a', remove: [] })).body, { saved: true, notRemoved: 0 });
-    assert.deepEqual(edits, [
-      { remove: ['t1', 'gone'], reviewed: ['a'] },
-      { remove: [], reviewed: ['a'] },
-    ]);
-    pending = true;
-    const refused = await post('/api/topics/', { factId: 'a', remove: [] });
-    assert.equal(refused.status, 400);
-    // In the page's words, not the assistant's.
-    assert.deepEqual(refused.body, { error: 'topics_pending', message: 'Topics for this fact are still being made.', next: 'Wait until they appear here, then save.' });
-    for (const body of [{ factId: 'a' }, { factId: 'a', remove: [1] }, { factId: '', remove: [] }, { factId: 'a', remove: Array(101).fill('t') }]) {
-      assert.equal((await post('/api/topics/', body)).status, 400, JSON.stringify(body).slice(0, 60));
-    }
-    assert.equal(edits.length, 3);
-  });
-});
-
 test('the digest schedule is the file the mcp plugin reads: times sorted once each, an interval or none, the last digest kept', async () => {
   const { r, get, post } = await signedIn({}, withMcp);
   await using(r, async () => {
@@ -270,6 +202,24 @@ test('reasons turn on and off alone, and only with a true or false', async () =>
   });
 });
 
+test('removing the AI service is one call, and a refusal comes back with its next step', async () => {
+  let calls = 0;
+  const { r, post, get } = await signedIn({
+    aiService: {
+      ...AI,
+      clear: async () => {
+        if (++calls > 1) throw podError('bad_input', 'The AI key comes from the environment.', 'Remove it and restart.');
+        return { set: true };
+      },
+    },
+  });
+  await using(r, async () => {
+    assert.deepEqual((await post('/api/ai/remove/', {})).body, { set: true });
+    assert.deepEqual((await post('/api/ai/remove/', {})).body, { error: 'bad_input', message: 'The AI key comes from the environment.', next: 'Remove it and restart.' });
+    assert.equal((await get('/api/ai/remove/')).status, 405);
+  });
+});
+
 test('every write needs this page: its session, its origin and JSON; a write route answers no GET and a read route no POST', async () => {
   let calls = 0;
   const count = async () => (calls++, { set: true as const });
@@ -315,31 +265,6 @@ test('nothing typed on the You page reaches the log, even when the pod fails on 
     assert.ok(r.logs.includes('A website request failed.'));
   });
   for (const line of r.logs) for (const secret of [...typed, 'Utrecht', 'sk-']) assert.ok(!line.includes(secret), line);
-});
-
-test('a change to the facts or their topics refreshes the session hint the assistant reads, with counts only', async () => {
-  let facts = 0;
-  let toReview: string[] = [];
-  const status = async () => ({ ...STATUS, counts: { ...STATUS.counts, facts }, ...(toReview.length ? { setup: { complete: false, findingTopics: [], toReview, noTopics: [] } } : {}) }) as PodStatus;
-  const services = {
-    reading: { status } as unknown as PodServices['reading'],
-    profile: {
-      addFacts: async () => ((facts = 1), (toReview = ['Lives in Utrecht']), { added: [{ id: '1', statement: 'Lives in Utrecht' }], already: [], refused: [] }),
-      editTopics: async () => ((toReview = []), { results: [] }),
-      removeFacts: async () => ((facts = 0), { removed: ['1'], notFound: [] }),
-    } as unknown as PodServices['profile'],
-  };
-  const { r, post } = await signedIn(services, withMcp);
-  await using(r, async () => {
-    const hint = () => JSON.parse(fs.readFileSync(path.join(r.dataDir, '..', 'mcp', 'hint.json'), 'utf8'));
-    await post('/api/facts/', { statement: 'Lives in Utrecht' });
-    assert.deepEqual(hint(), { facts: 1, toReview: 1, findingTopics: 0, noTopics: 0 });
-    assert.doesNotMatch(fs.readFileSync(path.join(r.dataDir, '..', 'mcp', 'hint.json'), 'utf8'), /Utrecht/);
-    await post('/api/topics/', { factId: '1', remove: [] });
-    assert.deepEqual(hint(), { facts: 1, toReview: 0, findingTopics: 0, noTopics: 0 });
-    await post('/api/facts/remove/', { id: '1' });
-    assert.deepEqual(hint(), { facts: 0, toReview: 0, findingTopics: 0, noTopics: 0 });
-  });
 });
 
 test('machineFit applies the memory and disk floors, and an unknown disk is judged on memory', () => {

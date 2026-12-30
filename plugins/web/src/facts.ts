@@ -28,7 +28,7 @@ async function inSiteWords<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** A day as typed by a date field, or null to clear it; the pod checks that it is one. */
-function dayOf(v: unknown): string | null {
+export function dayOf(v: unknown): string | null {
   if (v === null) return null;
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw bad('This day could not be read.');
   return v;

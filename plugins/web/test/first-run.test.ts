@@ -43,10 +43,14 @@ function supervise(app: string) {
 
 const file = (dataDir: string) => path.join(dataDir, 'first-run.json');
 const withCounts = (facts: number, ai: unknown = null) => async () => ({ ...STATUS, counts: { ...STATUS.counts, facts }, ai });
+const setupAt = (done: boolean, asked: unknown[] = []) => ({ state: async (o: unknown) => (asked.push(o), { done, step: done ? 'ending' : 'trust' }) }) as unknown as PodServices['setup'];
+const open = (before?: (dataDir: string) => void, status = withCounts(0), done = false) => signedIn({ setup: setupAt(done) }, before, status);
+const saved_ = (step: string) => (d: string) => fs.writeFileSync(file(d), JSON.stringify({ step }));
+const mark = (d: string) => fs.writeFileSync(path.join(d, 'agent-picks'), '');
 
-test('with no file, a pod with facts or an AI service is done and a new one starts at the source', async () => {
-  for (const [status, step] of [[withCounts(2), 'done'], [withCounts(0, { model: 'm' }), 'done'], [withCounts(0), 'source']] as const) {
-    const { r, get } = await signedIn({}, undefined, status);
+test('with no file, a pod with facts or an AI service is done and a new one starts at the welcome', async () => {
+  for (const [status, step] of [[withCounts(2), 'done'], [withCounts(0, { model: 'm' }), 'done'], [withCounts(0), 'welcome']] as const) {
+    const { r, get } = await open(undefined, status);
     try {
       assert.equal((await get('/api/status/')).body.firstRun.step, step);
     } finally {
@@ -55,43 +59,55 @@ test('with no file, a pod with facts or an AI service is done and a new one star
   }
 });
 
-test('a step is saved privately, shows in status, and a bad step is refused', async () => {
-  const { r, get, post } = await signedIn({}, undefined, withCounts(0));
+test('a step is saved privately, shows in status with where setup is, and a bad step is refused', async () => {
+  const { r, get, post } = await open();
   try {
-    assert.equal((await post('/api/first-run/', { step: 'nope' })).status, 400);
+    for (const step of ['nope', 'profile']) assert.equal((await post('/api/first-run/', { step })).status, 400, step);
     assert.equal(fs.existsSync(file(r.dataDir)), false);
-    assert.deepEqual((await post('/api/first-run/', { step: 'ai' })).body, { step: 'ai' });
-    assert.equal((await get('/api/status/')).body.firstRun.step, 'ai');
+    assert.deepEqual((await post('/api/first-run/', { step: 'setup' })).body, { step: 'setup' });
+    assert.deepEqual((await get('/api/status/')).body.firstRun, { step: 'setup', setup: { done: false, step: 'trust' } });
     if (process.platform !== 'win32') assert.equal(fs.statSync(file(r.dataDir)).mode & 0o777, 0o600);
   } finally {
     await r.stop();
   }
 });
 
-test('with an agent connected, the AI and profile steps are left out until there is an AI service', async () => {
-  const mark = (d: string) => fs.writeFileSync(path.join(d, 'agent-picks'), '');
-  const { r, get, post } = await signedIn({}, mark, withCounts(0));
-  try {
-    assert.deepEqual((await get('/api/status/')).body.firstRun, { step: 'source', agent: true });
-    for (const [step, shown] of [['starters', 'starters'], ['ai', 'login'], ['profile', 'login'], ['login', 'login'], ['done', 'done']]) {
-      await post('/api/first-run/', { step });
-      assert.deepEqual((await get('/api/status/')).body.firstRun, { step: shown, agent: true }, step);
+test('an older profile step reads as setup, and setup that has ended is done', async () => {
+  for (const [done, step] of [[false, 'setup'], [true, 'done']] as const) {
+    const { r, get } = await open(saved_('profile'), withCounts(0), done);
+    try {
+      assert.equal((await get('/api/status/')).body.firstRun.step, step);
+    } finally {
+      await r.stop();
     }
+  }
+});
+
+test('with an AI app connected, the AI step alone is left out, until there is an AI service', async () => {
+  const asked: unknown[] = [];
+  const { r, get, post } = await signedIn({ setup: setupAt(false, asked) }, mark, withCounts(0));
+  try {
+    for (const [step, shown] of [['source', 'source'], ['ai', 'login'], ['setup', 'setup'], ['done', 'done']]) {
+      await post('/api/first-run/', { step });
+      const body = (await get('/api/status/')).body;
+      assert.deepEqual([body.firstRun.step, body.agent], [shown, true], step);
+    }
+    assert.deepEqual(asked[0], { agent: true });
   } finally {
     await r.stop();
   }
-  const own = await signedIn({}, (d) => (mark(d), fs.writeFileSync(file(d), '{"step":"profile"}')), withCounts(0, { model: 'm' }));
+  const own = await open((d) => (mark(d), saved_('ai')(d)), withCounts(0, { model: 'm' }));
   try {
-    assert.deepEqual((await own.get('/api/status/')).body.firstRun, { step: 'profile' });
+    assert.equal((await own.get('/api/status/')).body.firstRun.step, 'ai');
   } finally {
     await own.r.stop();
   }
 });
 
 test('an unreadable file falls back to the migration', async () => {
-  const { r, get } = await signedIn({}, (d) => fs.writeFileSync(file(d), '{nope'), withCounts(0));
+  const { r, get } = await open((d) => fs.writeFileSync(file(d), '{nope'));
   try {
-    assert.equal((await get('/api/status/')).body.firstRun.step, 'source');
+    assert.equal((await get('/api/status/')).body.firstRun.step, 'welcome');
   } finally {
     await r.stop();
   }

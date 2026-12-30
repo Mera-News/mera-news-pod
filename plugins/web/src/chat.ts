@@ -3,12 +3,15 @@
 // never logged and never checked beyond its length.
 import type http from 'node:http';
 import type { ChatAction, ChatPage, ChatView, FeedbackHandoff, PodServices } from 'mera-news-pod/plugin-api';
+import { dayOf } from './facts';
 import { NewsError } from './news';
 
 export const HEARTBEAT_MS = 15_000;
 const PAGES: readonly ChatPage[] = ['feed', 'interest', 'stories', 'world', 'checks', 'library', 'profile', 'facts', 'sources', 'settings'];
 const ID = /^[\w.:-]{1,100}$/;
-const ACTS = ['choice', 'follow', 'dismissFollow', 'saveFacts', 'skipFacts', 'delete', 'proposal'] as const;
+const ACTS = ['choice', 'follow', 'dismissFollow', 'saveFacts', 'skipFacts', 'delete', 'proposal', 'factsToStory', 'followToFact', 'moreStories', 'allChoices', 'asWritten'] as const;
+/** A follow card grows to this many with "More options", as the client caps it. */
+const MAX_STORIES = 8;
 
 const bad = (message: string) => new NewsError('bad_input', message, 'Close the chat and try again.');
 const text = (v: unknown, min: number, max: number) => typeof v === 'string' && v.length >= min && v.length <= max && (min === 0 || v.trim() !== '');
@@ -16,11 +19,13 @@ const index = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v 
 
 /** The pod's errors are written for an assistant; these are the ones the chat can meet, in the page's words. */
 const POD_COPY: Record<string, [string, string]> = {
-  no_ai_service: ['Mera needs an AI service to chat.', 'Choose one on the You page.'],
+  no_ai_service: ['Mera needs an AI service to chat.', 'Add an AI service in Settings.'],
   not_found: ['Mera News cannot find this article.', 'Open the chat from another article.'],
   unknown_card: ['This is no longer in the chat.', 'Start a new chat and try again.'],
   card_expired: ['This was already answered.', 'Look at the chat as it is now.'],
   card_blocked: ["This can't be done right now.", 'Look at the chat as it is now, then try again.'],
+  bad_day: ['Pick a later day.', 'Choose today or a day after it.'],
+  more_failed: ["Couldn't load more options.", 'Try again.'],
 };
 async function inSiteWords<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -83,14 +88,21 @@ function actArgs(b: Record<string, unknown>): ChatAction {
     case 'follow': {
       only('labels');
       const labels = rest.labels;
-      if (!Array.isArray(labels) || labels.length < 1 || labels.length > 6 || !labels.every((l) => text(l, 1, 100))) throw bad('Pick 1 to 6 stories to follow.');
+      if (!Array.isArray(labels) || labels.length < 1 || labels.length > MAX_STORIES || !labels.every((l) => text(l, 1, 100))) throw bad(`Pick 1 to ${MAX_STORIES} stories to follow.`);
       return { card: c, type: 'follow', labels: labels as string[] };
     }
     case 'saveFacts':
-      only('option', 'keepBoth');
+      only('option', 'keepBoth', 'startsAt', 'endsAt');
       if (!index(rest.option)) throw bad('Pick one of the facts.');
       if (rest.keepBoth !== undefined && typeof rest.keepBoth !== 'boolean') throw bad('Say whether to keep both facts.');
-      return { card: c, type: 'saveFacts', option: rest.option as number, ...(rest.keepBoth === undefined ? {} : { keepBoth: rest.keepBoth as boolean }) };
+      return {
+        card: c,
+        type: 'saveFacts',
+        option: rest.option as number,
+        ...(rest.keepBoth === undefined ? {} : { keepBoth: rest.keepBoth as boolean }),
+        ...(rest.startsAt === undefined ? {} : { startsAt: dayOf(rest.startsAt) }),
+        ...(rest.endsAt === undefined ? {} : { endsAt: dayOf(rest.endsAt) }),
+      };
     case 'delete':
       only('choice');
       if (rest.choice !== 'remove' && rest.choice !== 'keep') throw bad('Say whether to remove or keep.');
@@ -100,9 +112,13 @@ function actArgs(b: Record<string, unknown>): ChatAction {
       if (rest.choice !== 'apply' && rest.choice !== 'cancel') throw bad('Say whether to apply or cancel.');
       if (rest.option !== undefined && !index(rest.option)) throw bad('Pick one of the changes.');
       return { card: c, type: 'proposal', choice: rest.choice, ...(rest.option === undefined ? {} : { option: rest.option as number }) };
+    case 'factsToStory':
+      only('option');
+      if (rest.option !== undefined && !index(rest.option)) throw bad('Pick one of the facts.');
+      return { card: c, type: 'factsToStory', ...(rest.option === undefined ? {} : { option: rest.option as number }) };
     default:
       only();
-      return { card: c, type: type as 'dismissFollow' | 'skipFacts' };
+      return { card: c, type: type as 'dismissFollow' | 'skipFacts' | 'followToFact' | 'moreStories' | 'allChoices' | 'asWritten' };
   }
 }
 

@@ -198,6 +198,7 @@ export function createYou(services: PodServices, dataDir: string) {
       const r = await keyless(apiKey, () => services.aiService.models({ baseUrl, ...(apiKey ? { apiKey } : {}) }));
       return { models: r.models.filter((m) => typeof m === 'string') };
     },
+    '/api/ai/remove/': () => services.aiService.clear(),
     async '/api/ai/reasons/'(body) {
       if (typeof body.on !== 'boolean') throw bad('Say whether Mera News writes a reason for each story.');
       await services.aiService.setReasons(body.on);

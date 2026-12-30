@@ -98,10 +98,11 @@ export function samples(options: SampleOptions = {}): Samples {
     startsAt: null,
     endsAt: null,
     level: 'low',
+    home: false,
     ...over,
   });
   const facts: FactCard[] = [
-    factCard({}),
+    factCard({ home: true }),
     factCard({ id: 'f2', title: wide('Cycles to work'), statement: wide('Cycles to work'), stats: { high: 1, medium: 2, low: 0, unread: 3, waiting: 2, newestAt: ago(2 * HOUR), lastNewAt: ago(2 * HOUR) }, work: { kind: 'reading', share: 0.4 } }),
     factCard({ id: 'f3', title: 'Goes to Lisbon in spring', statement: 'Goes to Lisbon in spring', topics: 0, stats: null, step: kind === 'ai' ? 'finding' : 'noTopics', work: kind === 'ai' ? { kind: 'finding', share: null } : null, startsAt: day(20), endsAt: day(34) }),
   ];
@@ -256,8 +257,8 @@ export function samples(options: SampleOptions = {}): Samples {
         session: 'feed-sample',
         reset: true,
         rows: [
-          ...picks.map((a, i) => ({ kind: 'card' as const, key: a.id, compact: i > 3, isNew: i < 2, reserveNote: a.note.state === 'writing', moreReports: i === 1 ? 4 : null, article: a })),
-          ...(kind === 'ai' ? [{ kind: 'divider' as const, count: unread.length }, ...unread.map((a) => ({ kind: 'card' as const, key: a.id, compact: true, isNew: false, reserveNote: false, moreReports: null, article: a }))] : []),
+          ...picks.map((a, i) => ({ kind: 'card' as const, key: a.id, compact: i > 3, isNew: i < 2, seen: i > 2, reserveNote: a.note.state === 'writing', moreReports: i === 1 ? 4 : null, article: a })),
+          ...(kind === 'ai' ? [{ kind: 'divider' as const, count: unread.length }, ...unread.map((a) => ({ kind: 'card' as const, key: a.id, compact: true, isNew: false, seen: false, reserveNote: false, moreReports: null, article: a }))] : []),
         ],
         total: picks.length + (kind === 'ai' ? unread.length : 0),
         picks: picks.length,
@@ -314,6 +315,9 @@ export function samples(options: SampleOptions = {}): Samples {
         articles: 3,
       },
       '/api/followed/ideas/': { rows: kind === 'ai' ? [{ label: 'The harbour bridge', search: 'harbour bridge opening' }, { label: 'Night trains', search: 'night trains Europe' }] : [] },
+      '/api/onboarding/news/': {
+        groups: [{ key: 'follow:s3', kind: 'follow', storyId: 's3', status: 'ready', createdAt: Date.now(), cards: [picks[1], article(62), article(63, bare)].map((a) => ({ key: a.id, kind: 'row' as const, title: a.title, titleEn: a.titleEn, link: a.url!, publisher: a.publisher, publishedAt: a.publishedAt!, image: a.image ?? undefined, language: 'en' })) }],
+      },
       '/api/followed/trending/': { rows: kind === 'ai' ? [{ label: 'Ferry strike', search: 'ferry strike' }] : [], settled: true },
       '/api/library/': { groupBy: 'newest', groups: some([{ title: null, articles: [pick(3, { saved: 'later' }), pick(2, { ...dutch, saved: 'later' })] }]), total: empty ? 0 : 2 },
       '/api/activity/': {

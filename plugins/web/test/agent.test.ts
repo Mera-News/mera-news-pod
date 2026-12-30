@@ -10,7 +10,9 @@ import { run, STATUS } from './helpers';
 export const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'web-ws-b-'));
 
 async function signedIn(services: Partial<PodServices>, before?: (dataDir: string) => void, status?: () => Promise<any>) {
-  const r = await run({ services, before, status });
+  // The status also says where setup is.
+  const setup = { state: async () => ({ done: true, step: 'ending' }) } as unknown as PodServices['setup'];
+  const r = await run({ services: { setup, ...services }, before, status });
   const code = /#c=(.+)$/.exec(siteLink(r.dataDir))![1];
   const { session } = JSON.parse((await r.session(code)).body);
   const auth = { authorization: `Bearer ${session}` };
@@ -136,10 +138,10 @@ test('an agent on this computer is found, connected with its own command and the
     for (const id of ['nope', '__proto__', '../claude', 7]) assert.equal((await post('/api/agent/connect/', { id })).status, 400, String(id));
     assert.equal(fs.existsSync(log), false, 'an unknown id runs nothing');
     assert.equal((await post('/api/agent/connect/', { id: 'codex' })).body.error, 'agent_not_connected');
-    assert.equal((await get('/api/status/')).body.firstRun.agent, undefined);
+    assert.equal((await get('/api/status/')).body.agent, false);
     assert.deepEqual((await post('/api/agent/connect/', { id: 'claude-code' })).body, { connected: true });
     assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['mcp', 'add', '--scope', 'user', 'mera-news', '--', launcher, 'mcp']);
-    assert.equal((await get('/api/status/')).body.firstRun.agent, true);
+    assert.equal((await get('/api/status/')).body.agent, true);
     agent('claude', 'echo "MCP server mera-news already exists in user config" >&2; exit 1');
     assert.deepEqual((await post('/api/agent/connect/', { id: 'claude-code' })).body, { connected: true }, 'added before counts');
   } finally {

@@ -1,1 +1,39 @@
-{}
+{
+  "web": {
+    "feed": {
+      "aiDown": "Mera could not reach your AI service",
+      "addAiLine": "Add an AI to start your Feed",
+      "addAi": "Add an AI",
+      "agentTitle": "Tell your AI app what you care about",
+      "agentStart": "Now start a new session in your AI app and say “Set up my Mera News profile”. Your news shows here after that.",
+      "agentPrompt": "Set up my Mera News profile",
+      "agentAsk": "Ask your AI app for your news. What it picks for you shows here.",
+      "reader": "Article",
+      "sort": "Sort",
+      "minimap": "Feed overview"
+    }
+  },
+  "feed": {
+    "processing": {
+      "stages": {
+        "fetching": {
+          "headlines": [
+            "Fetching today’s articles onto your computer…",
+            "Getting today’s stories ready for you…"
+          ]
+        },
+        "downloading": {
+          "headlines": [
+            "Pulling today's articles onto your computer.",
+            "The articles come to your computer first, before anything is chosen for you."
+          ]
+        }
+      }
+    }
+  },
+  "you": {
+    "sources": {
+      "footnote": "Select one to change it. \"Not preferred\" in an article's ••• menu lands here too."
+    }
+  }
+}

@@ -1,1 +1,6 @@
-{}
+{
+  "web.profile.noTopics": "No topics yet",
+  "web.facts.agentNext": "Now start a new session in your AI app and say “Set up my Mera News profile”. Your news shows here after that.",
+  "web.facts.agentSay": "Set up my Mera News profile",
+  "onboarding.v2.facts.securedBody": "Your profile stays on your computer"
+}

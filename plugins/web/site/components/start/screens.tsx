@@ -154,9 +154,9 @@ export function LoginScreen({ agent, finish }: { agent: boolean; finish: () => P
   return (
     <>
       <h1 className={H}>Mera News is ready.</h1>
-      {agent && <p className="max-w-[60ch] text-pretty">Start a new session in your AI app and ask it for your news. What it picks for you shows here too.</p>}
+      {agent && <p className="max-w-[60ch] text-pretty">Now start a new session in your AI app and say “Set up my Mera News profile”. Your news shows here after that.</p>}
       <Button className="self-start" disabled={busy} onClick={() => { setBusy(true); void finish().finally(() => setBusy(false)); }}>
-        Show my news
+        {agent ? 'Open Mera News' : 'Show my news'}
       </Button>
     </>
   );

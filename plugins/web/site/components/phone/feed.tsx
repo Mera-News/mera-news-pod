@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronRight, EyeOff, Newspaper, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AiLine, Browse } from '@/components/browse';
+import { AiLine, FeedEmpty } from '@/components/feed-empty';
 import { Headline } from '@/components/headline';
 import { LevelChip, NoteBox, Panel, PhoneHeader, Pills, ReadOn, ShareButton, SourceRow, StoryImage, StoryRow } from '@/components/phone/ui';
 import { useConnection } from '@/components/session';
@@ -247,30 +247,13 @@ export function PhoneFeed() {
     </PhoneHeader>
   );
 
-  if (ready && bare) {
+  if (ready && (bare || facts === 0)) {
     return (
       <>
         {header}
         <SourceProgress className="px-5 pt-3" />
-        <Browse />
+        <FeedEmpty />
         <PublisherLine className="px-5" />
-      </>
-    );
-  }
-
-  if (ready && facts === 0) {
-    return (
-      <>
-        {header}
-        <Empty title="Mera News has no profile for you yet">
-          <p>
-            Ask your assistant to set up your news profile, or add a fact on{' '}
-            <Link href="/you/" className={LINK}>
-              You
-            </Link>
-            .
-          </p>
-        </Empty>
       </>
     );
   }

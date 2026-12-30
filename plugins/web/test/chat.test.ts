@@ -132,6 +132,10 @@ test('open, send and act reach the pod as given, and every action answers the po
     assert.deepEqual((await post('/api/chat/open/', { page: 'world', subject: 'Utrecht' })).body, view({ conversationId: 'opened' }));
     await post('/api/chat/open/', { article: 'art-1.x', follow: true, ignored: 1 });
     await post('/api/chat/open/', { followStory: true, draft: 'the bridge' });
+    const feedback = { answers: [{ cause: 'config', question: 'Wrong place for me', answer: 'Germany' }], screen: 'Anything else?' };
+    await post('/api/chat/open/', { article: 'art-1.x', feedback });
+    await post('/api/chat/open/', { page: 'profile', note: 'Is this right?' });
+    for (const bad of [{ page: 'profile', note: '' }, { article: 'a', feedback: { ...feedback, more: 1 } }, { article: 'a', feedback: { answers: [{ cause: 'mine', question: 'x' }], screen: 'x' } }]) assert.equal((await post('/api/chat/open/', bad)).status, 400);
     assert.deepEqual((await post('/api/chat/send/', { text: 'Hello Mera' })).body, { accepted: true, view: view() });
     await post('/api/chat/stop/', {});
     await post('/api/chat/retry/', {});
@@ -150,6 +154,8 @@ test('open, send and act reach the pod as given, and every action answers the po
       ['open', { page: 'world', subject: 'Utrecht' }],
       ['open', { article: 'art-1.x', follow: true }],
       ['open', { followStory: true, draft: 'the bridge' }],
+      ['open', { article: 'art-1.x', feedback }],
+      ['open', { page: 'profile', note: 'Is this right?' }],
       ['send', 'Hello Mera'],
       ['stop'],
       ['retry'],

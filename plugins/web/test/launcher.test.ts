@@ -23,6 +23,9 @@ async function signedIn(services: Partial<PodServices>, before?: (dataDir: strin
   return { r, get: (p: string) => call(p, 'GET'), post: (p: string, b: unknown = {}) => call(p, 'POST', b) };
 }
 
+// Never the real install.
+process.env.MERA_NEWS_APP_HOME = tmp();
+
 /** Env and process.send put back after each test. */
 const saved = { home: process.env.MERA_NEWS_APP_HOME, launcher: process.env.MERA_NEWS_LAUNCHER, send: process.send, connected: process.connected };
 afterEach(() => {
@@ -124,6 +127,10 @@ const ACTIONS = [
   ['/api/news-server/cancel/', {}],
   ['/api/news-server/remove/', { deleteData: false }],
   ['/api/news-server/remove/', { deleteData: true }],
+  ['/api/news-server/settings/', { everyMinutes: 30 }],
+  ['/api/news-server/settings/', { everyMinutes: null }],
+  ['/api/news-server/restart/', {}],
+  ['/api/news-server/delete-old/', { days: 90 }],
 ] as const;
 
 test('the news server state comes from the launcher as it is', async (t) => {
@@ -135,13 +142,23 @@ test('the news server state comes from the launcher as it is', async (t) => {
   assert.deepEqual(seen, ['GET /news-server']);
 });
 
-test('download, cancel and remove reach the launcher', async (t) => {
+test('every change of the news server reaches the launcher', async (t) => {
   const { d, seen } = await launcher(t);
   supervise(d);
   const { r, post } = await signedIn({});
   t.after(() => r.stop());
   for (const [route, body] of ACTIONS) assert.deepEqual((await post(route, body)).body, VIEW);
-  assert.deepEqual(seen, ['POST /news-server/download', 'POST /news-server/cancel', 'POST /news-server/remove?deleteData=0', 'POST /news-server/remove?deleteData=1']);
+  assert.deepEqual(seen, ['POST /news-server/download', 'POST /news-server/cancel', 'POST /news-server/remove?deleteData=0', 'POST /news-server/remove?deleteData=1', 'POST /news-server/settings?everyMinutes=30', 'POST /news-server/settings?everyMinutes=0', 'POST /news-server/restart', 'POST /news-server/delete-old?days=90']);
+});
+
+test('an interval outside 30 to 1440 minutes and other days are refused before the launcher is asked', async (t) => {
+  const { d, seen } = await launcher(t);
+  supervise(d);
+  const { r, post } = await signedIn({});
+  t.after(() => r.stop());
+  for (const body of [{}, { everyMinutes: 29 }, { everyMinutes: 1441 }, { everyMinutes: 30.5 }, { everyMinutes: '60' }]) assert.equal((await post('/api/news-server/settings/', body)).body.error, 'bad_input');
+  for (const body of [{}, { days: 1 }, { days: '30' }]) assert.equal((await post('/api/news-server/delete-old/', body)).body.error, 'bad_input');
+  assert.deepEqual(seen, []);
 });
 
 test('a refusal reaches the page with its code and sentence', async (t) => {

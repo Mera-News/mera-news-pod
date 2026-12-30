@@ -5,7 +5,7 @@
 // flat. A list of ids or a private text is always in a body.
 import type {
   ActivityFigures, AiProvider, ArticleReply, ArticleSurface, ArticleView, ChatAction, ChatMessageView, ChatPage, ChatView, CountryRow, DataView, ExploreAdd, ExploreList,
-  ExploreTabs, ExportFile, ExportRequest, FactCard, FactEdit, FactPage, FactReading, FeedbackView, FeedCounts, FeedPage, FeedSort, FollowedStoryView, FoundPlaces, FoundPublications, Note, NotifyChange,
+  ExploreTabs, ExportFile, ExportRequest, FactCard, FactEdit, FactPage, FactReading, FeedbackAnswer, FeedbackHandoff, FeedbackView, FeedCounts, FeedPage, FeedSort, FollowedStoryView, FoundPlaces, FoundPublications, Note, NotifyChange,
   NewsSourceChange, NewsSourceView, NotifyView, Offer, Page, PickArticle, PodStatus, Prefs, ProfileChange, PublicationChoice, PublicationPage, PublicationRef, PublicationRow, RelatedPage, SavedGroupBy, SavedList, SavedPage, SetupState,
   SetupStep, Side, SourceCheck, StoryIdea, StoryKeepFor, StoryPage, TableRow, TuneUp, Undo, Visit, Words,
 } from 'mera-news-pod/plugin-api';
@@ -201,6 +201,7 @@ export interface Queries {
   '/api/publication/history/': { id?: string; name: string; country?: string };
   '/api/followed/story/': { id: string };
   '/api/library/': { list: SavedList };
+  '/api/activity/': { country?: string };
   '/api/activity/opened/': { day?: string; lang?: string };
   '/api/data/table/': { key: string; after?: string };
 }
@@ -225,7 +226,7 @@ export interface Writes {
   '/api/feed/refresh/': [Record<string, never>, { started: boolean }];
   '/api/article/opened/': [{ id: string; surface: ArticleSurface }, Ok];
   '/api/article/visited/': [{ id: string }, Ok];
-  '/api/feedback/answer/': [{ id: string; leaf: string; path: string[]; value?: string }, { said: Words }];
+  '/api/feedback/answer/': [{ id: string; leaf: string; path: string[]; value?: string }, Omit<FeedbackAnswer, 'leaf'>];
   '/api/feedback/close/': [{ id: string }, ({ changed: number; mistakes: number } & Undo) | null];
 
   '/api/facts/': [{ statement: string }, { result: 'added' | 'already' | 'retried' | 'conflict'; conflictsWith?: string; localCoverageWeaker?: true }];
@@ -251,7 +252,7 @@ export interface Writes {
   '/api/followed/unfollow/': [{ id: string }, { removed: true }];
   '/api/followed/remove/': [{ id: string; articleId: string }, { removed: true }];
   '/api/followed/keep/': [{ id: string; keepFor: StoryKeepFor }, { keepFor: StoryKeepFor }];
-  '/api/followed/seen/': [{ id: string }, Ok];
+  '/api/followed/seen/': [{ id?: string /* none: the Stories page was opened */ }, Ok];
 
   '/api/library/group/': [{ by: SavedGroupBy }, Ok];
   '/api/library/save/': [{ id: string; list: SavedList }, { saved: SavedList } & Undo];
@@ -277,7 +278,7 @@ export interface Writes {
   '/api/ai/remove/': [Record<string, never>, Saved];
   '/api/digest/': [{ times: string[]; everyMinutes: number | null }, Reads['/api/digest/']];
 
-  '/api/chat/open/': [{ page: ChatPage; subject?: string } | { article: string; follow?: true } | { followStory: true; draft?: string }, ChatView];
+  '/api/chat/open/': [{ page: ChatPage; subject?: string; note?: string } | { article: string; follow?: true; feedback?: FeedbackHandoff } | { followStory: true; draft?: string }, ChatView];
   '/api/chat/send/': [{ text: string }, { accepted: boolean; view: ChatView }];
   '/api/chat/stop/': [Record<string, never>, ChatView];
   '/api/chat/retry/': [Record<string, never>, ChatView];

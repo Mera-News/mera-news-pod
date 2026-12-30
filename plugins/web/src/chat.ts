@@ -2,7 +2,7 @@
 // the page needs one shape; GET /api/chat/stream/ sends each new view as one JSON line. Message text is
 // never logged and never checked beyond its length.
 import type http from 'node:http';
-import type { ChatAction, ChatPage, ChatView, PodServices } from 'mera-news-pod/plugin-api';
+import type { ChatAction, ChatPage, ChatView, FeedbackHandoff, PodServices } from 'mera-news-pod/plugin-api';
 import { NewsError } from './news';
 
 export const HEARTBEAT_MS = 15_000;
@@ -34,16 +34,30 @@ async function inSiteWords<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** One of the three ways to open the chat, built from the named fields only. */
+/** Up to 20 answers in the sheet's own words; nothing else goes to the AI service. */
+function isHandoff(v: unknown): v is FeedbackHandoff {
+  const h = v as Partial<FeedbackHandoff> | null;
+  return (
+    !!h && typeof h === 'object' && Object.keys(h).every((k) => ['answers', 'screen', 'fact'].includes(k)) &&
+    text(h.screen, 1, 300) && (h.fact === undefined || text(h.fact, 1, 1000)) &&
+    Array.isArray(h.answers) && h.answers.length <= 20 &&
+    h.answers.every((a) => !!a && Object.keys(a).every((k) => ['cause', 'question', 'answer'].includes(k)) &&
+      ['config', 'system', 'source'].includes(a.cause) && text(a.question, 1, 300) && (a.answer === undefined || text(a.answer, 1, 300)))
+  );
+}
+
 function openArgs(b: Record<string, unknown>): Parameters<PodServices['chat']['open']>[0] {
   if (b.page !== undefined) {
     if (!PAGES.includes(b.page as ChatPage)) throw bad('This page has no chat.');
     if (b.subject !== undefined && !text(b.subject, 1, 200)) throw bad('The subject is 1 to 200 characters.');
-    return { page: b.page as ChatPage, ...(b.subject === undefined ? {} : { subject: b.subject as string }) };
+    if (b.note !== undefined && !text(b.note, 1, 2000)) throw bad('A message is 1 to 2000 characters.');
+    return { page: b.page as ChatPage, ...(b.subject === undefined ? {} : { subject: b.subject as string }), ...(b.note === undefined ? {} : { note: b.note as string }) };
   }
   if (b.article !== undefined) {
     if (typeof b.article !== 'string' || !ID.test(b.article)) throw bad('This article could not be found.');
     if (b.follow !== undefined && b.follow !== true) throw bad('Say whether to follow this story.');
-    return { article: b.article, ...(b.follow ? { follow: true as const } : {}) };
+    if (b.feedback !== undefined && !isHandoff(b.feedback)) throw bad('This feedback could not be read.');
+    return { article: b.article, ...(b.follow ? { follow: true as const } : {}), ...(b.feedback ? { feedback: b.feedback as FeedbackHandoff } : {}) };
   }
   if (b.followStory === true) {
     if (b.draft !== undefined && !text(b.draft, 0, 500)) throw bad('The story to follow is at most 500 characters.');

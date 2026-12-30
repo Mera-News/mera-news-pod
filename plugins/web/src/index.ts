@@ -222,7 +222,7 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     createArticle(services),
     createFeedback(services),
     createFacts(services, ctx.dataDir),
-    createChanges(services),
+    createChanges(services, ctx.dataDir),
     createExplore(services),
     createPublications(services),
     createLibrary(services),

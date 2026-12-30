@@ -11,6 +11,7 @@ const POD_COPY: Record<string, [string, string]> = {
   write_failed: ["Couldn't save this. Try again.", 'Try again. If it keeps failing, restart Mera News.'],
   unknown_fact: ['This fact is no longer saved.', 'Add it again.'],
   unknown_card: ['This suggestion has expired.', 'Write it again to get new suggestions.'],
+  bad_day: ['Pick a later day.', 'Choose today or a day after it.'],
 };
 async function inSiteWords<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -69,16 +70,6 @@ export function createOnboarding(services: Pick<PodServices, 'onboarding'>) {
     },
     '/api/onboarding/news/': () => inSiteWords(() => o().news()),
     '/api/onboarding/hot/': () => o().hotTopics(),
-    '/api/onboarding/follow-options/': (q) => {
-      const t = text(q.get('q'), 2, 80);
-      if (!t) throw bad('What to follow is 2 to 80 characters.');
-      return o().completeFollow(t);
-    },
-    '/api/onboarding/fact-card/': (q) => {
-      const t = text(q.get('q'), 2, 300);
-      if (!t) throw bad('A fact about you is 2 to 300 characters.');
-      return inSiteWords(() => o().factCard(t));
-    },
     '/api/onboarding/topics/': (q) => {
       const fact = id(q.get('fact'), 'fact');
       return inSiteWords(() => o().topics(fact));

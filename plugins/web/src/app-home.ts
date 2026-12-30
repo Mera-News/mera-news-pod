@@ -146,7 +146,7 @@ export function newsServerNeed(versionDir: string): NewsServerNeed | null {
 export const cliIn = (dir: string) => path.join(dir, 'local', 'dist', 'cli.mjs');
 
 /** Message and next step for `news_server_unsupported`. */
-export const NEWS_SERVER_UNSUPPORTED = ['The news server does not run on this computer.', "Use Mera News's news server, or a news server on another computer."] as const;
+export const NEWS_SERVER_UNSUPPORTED = ['Intel Macs cannot run this news server.', 'Use the Mera News server, or connect one on another computer.'] as const;
 
 /** The program the current version needs, or null when it is not on this computer. */
 export function newsServerCli(app: string, platform: NodeJS.Platform = process.platform): string | null {

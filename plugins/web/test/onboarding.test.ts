@@ -70,8 +70,6 @@ test('each onboarding route calls the right method with checked arguments', asyn
       ['/api/onboarding/countries/', undefined, ['countries', '', undefined]],
       ['/api/onboarding/news/', undefined, ['news']],
       ['/api/onboarding/hot/', undefined, ['hotTopics']],
-      ['/api/onboarding/follow-options/?q=Ams%20%20housing', undefined, ['completeFollow', 'Ams housing']],
-      ['/api/onboarding/fact-card/?q=run+marathons', undefined, ['factCard', 'run marathons']],
       ['/api/onboarding/topics/?fact=f1', undefined, ['topics', 'f1']],
       ['/api/onboarding/outlets/', undefined, ['outlets']],
       ['/api/onboarding/sources/search/?q=guard', undefined, ['searchSources', 'guard']],
@@ -108,7 +106,7 @@ test('each onboarding route calls the right method with checked arguments', asyn
 test('bad onboarding input answers 400 and asks the pod nothing', async () => {
   const { r, call, calls } = await signedIn();
   try {
-    const gets = ['/api/onboarding/countries/?region=nld', '/api/onboarding/follow-options/?q=a', `/api/onboarding/follow-options/?q=${'x'.repeat(81)}`, '/api/onboarding/fact-card/?q=a', `/api/onboarding/fact-card/?q=${'x'.repeat(301)}`, '/api/onboarding/topics/', '/api/onboarding/topics/?fact=a/b', '/api/onboarding/sources/search/?q=a'];
+    const gets = ['/api/onboarding/countries/?region=nld', '/api/onboarding/topics/', '/api/onboarding/topics/?fact=a/b', '/api/onboarding/sources/search/?q=a'];
     for (const g of gets) assert.deepEqual([(await call(g)).status, g], [400, g]);
     const posts: [string, unknown][] = [
       ['/api/onboarding/country/', { alpha2: 'nl' }],
@@ -140,7 +138,7 @@ test('pod errors reach the page, and typed text is never logged', async () => {
     assert.deepEqual([known.status, known.body.error, known.body.message], [400, 'follow_failed', "Couldn't follow that. Try another."]);
     const odd = await call('/api/onboarding/follow/', { slot: 'follow1', label: 'Odd', search: 'SECRET TYPED' });
     assert.deepEqual([odd.status, odd.body.error], [400, 'something_new']);
-    await call('/api/onboarding/fact-card/?q=SECRET%20TYPED');
+    await call('/api/fact/read/', { text: 'SECRET TYPED' });
     assert.doesNotMatch(r.logs.join('\n'), /SECRET|TYPED/);
   } finally {
     await r.stop();

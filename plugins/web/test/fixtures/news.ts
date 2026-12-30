@@ -192,9 +192,9 @@ export function newsScene(scene: NewsScene, o: { ai: boolean; long?: boolean; ev
     check: own || scene === 'new' ? null : { state: checkState ?? 'ok', at: ago(MIN), lastArticleAt: checkState ? null : ago(scene === 'mera-stale' ? 3 * DAY : 6 * MIN), articles24h: checkState ? null : other ? 1240 : 184_230 },
   };
 
-  const down: ErrorReply = { error: 'store_unreachable', message: 'Your own sources could not be reached.', next: 'Restart Mera News and try again.' };
+  const down: ErrorReply = { error: 'store_unreachable', message: 'Your news server could not be reached.', next: 'Restart Mera News and try again.' };
   const refused: NewsReplies['refused'] = !own
-    ? { '/api/sources/': { error: 'not_own_sources', message: 'Your news comes from Mera News.', next: 'Use your own sources only when Mera News reads from this computer.' } }
+    ? { '/api/sources/': { error: 'not_own_sources', message: 'Your news comes from Mera News.', next: 'Choose your own publications only when the news server is on this computer.' } }
     : scene === 'own-missing'
       ? { '/api/sources/': { error: 'news_server_coming', message: 'The news server is not on this computer. Your sources and news are kept.', next: 'See its download on the News server page.' } }
       : scene === 'own-stopped' || scene === 'starting'

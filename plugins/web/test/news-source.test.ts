@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
 import type { PodServices } from 'mera-news-pod/plugin-api';
+import { NEWS_SERVER_UNSUPPORTED } from '../src/app-home';
 import { siteLink } from '../src/link';
 import { run, STATUS } from './helpers';
 
@@ -20,6 +21,9 @@ async function signedIn(services: Partial<PodServices>, before?: (dataDir: strin
   };
   return { r, get: (p: string) => call(p, 'GET'), post: (p: string, b: unknown = {}) => call(p, 'POST', b) };
 }
+
+// Never the real install: every test reads a folder of its own.
+process.env.MERA_NEWS_APP_HOME = tmp();
 
 /** Env and process.send put back after each test. */
 const saved = { home: process.env.MERA_NEWS_APP_HOME, launcher: process.env.MERA_NEWS_LAUNCHER, send: process.send, connected: process.connected };
@@ -135,13 +139,64 @@ async function refusedOwn(folder: string) {
 }
 
 test('own sources without the news server answer news_server_missing, save nothing and start no download', async () => {
-  assert.deepEqual(await refusedOwn(app('missing')), { error: 'news_server_missing', message: 'The news server is not on this computer.', next: 'Download it first, then choose your own sources.' });
+  assert.deepEqual(await refusedOwn(app('missing')), { error: 'news_server_missing', message: 'The news server is not on this computer.', next: 'Download it first, then choose your own news server.' });
 });
 
 test('on a computer without a news server the choice says so', async () => {
   assert.deepEqual(await refusedOwn(app('unsupported')), {
     error: 'news_server_unsupported',
-    message: 'The news server does not run on this computer.',
-    next: "Use Mera News's news server, or a news server on another computer.",
+    message: NEWS_SERVER_UNSUPPORTED[0],
+    next: NEWS_SERVER_UNSUPPORTED[1],
   });
+});
+
+test('another news server and the saved key reach the pod as given, and the check comes back', async () => {
+  const sent = supervise(app('missing'));
+  const set: unknown[] = [];
+  const check = { state: 'ok' as const, at: '2030-01-01T00:00:00.000Z', lastArticleAt: null, articles24h: 0 };
+  const { r, post } = await signedIn({ newsSource: { set: async (c: unknown) => (set.push(c), { set: true as const, check }) } as unknown as PodServices['newsSource'] });
+  try {
+    const res = await post('/api/news-source/', { kind: 'other', url: ' https://news.example.org ', apiKey: ` ${KEY} ` });
+    assert.deepEqual(res.body, { set: true, restart: 'now', check });
+    assert.ok(!res.raw.includes(KEY));
+    await post('/api/news-source/', { kind: 'other' });
+    await post('/api/news-source/', { kind: 'mera' });
+    assert.deepEqual(set, [{ kind: 'other', url: 'https://news.example.org', apiKey: KEY }, { kind: 'other' }, { kind: 'mera' }]);
+    assert.equal(sent.length, 3);
+    for (const body of [{ kind: 'other', url: 5 }, { kind: 'other', apiKey: 'k'.repeat(501) }, { kind: 'else' }, {}]) assert.equal((await post('/api/news-source/', body)).body.error, 'bad_input');
+    assert.equal(set.length, 3);
+  } finally {
+    await r.stop();
+  }
+});
+
+test('forget takes mera or other, and passes the refusal on', async () => {
+  const asked: unknown[] = [];
+  const forget = async (which: string) => {
+    asked.push(which);
+    if (which === 'other') throw Object.assign(new Error('In use.'), { code: 'in_use', next: 'Choose another news server first.' });
+    return { ok: true as const };
+  };
+  const { r, post } = await signedIn({ newsSource: { forget } as unknown as PodServices['newsSource'] });
+  try {
+    assert.deepEqual((await post('/api/news-source/forget/', { which: 'mera' })).body, { ok: true });
+    assert.equal((await post('/api/news-source/forget/', { which: 'other' })).body.error, 'in_use');
+    assert.equal((await post('/api/news-source/forget/', { which: 'own' })).body.error, 'bad_input');
+    assert.deepEqual(asked, ['mera', 'other']);
+  } finally {
+    await r.stop();
+  }
+});
+
+test('own is the port the launcher runs: any other port of this computer is another news server', async () => {
+  supervise(app('downloaded', 5555));
+  let url = 'http://127.0.0.1:5555';
+  const { r, get } = await signedIn({ newsSource: { get: async () => ({ kind: 'own', url }) } as unknown as PodServices['newsSource'] });
+  try {
+    assert.equal((await get('/api/news-source/')).body.kind, 'own');
+    url = 'http://127.0.0.1:3002';
+    assert.equal((await get('/api/news-source/')).body.kind, 'other');
+  } finally {
+    await r.stop();
+  }
 });

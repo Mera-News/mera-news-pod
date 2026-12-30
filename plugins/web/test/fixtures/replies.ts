@@ -148,14 +148,28 @@ export function samples(options: SampleOptions = {}): Samples {
   const amsterdam = { countryCode: 'NL', region: 'North Holland', city: 'Amsterdam', normalized: 'amsterdam' };
 
   const undo = { undo: 'undo-sample' };
-  const none: FeedbackLevel = {
+  const tellMera: FeedbackLevel['rows'][number] = { id: 'tell-mera', icon: 'mera', label: { key: 'feedbackTree.menu.tellMera' }, hint: { key: 'feedbackTree.menu.tellRoot' }, does: 'tellMera' };
+  const feedbackRoot: FeedbackLevel = {
     id: 'root',
-    title: { key: 'feedbackTree.root.title' },
+    title: { key: 'feedbackTree.menu.title' },
     rows: [
-      { id: 'topic', icon: 'pricetag-outline', label: { text: 'Not my topic' }, opens: { id: 'topic', title: { text: 'What is off about the topic?' }, rows: [{ id: 'less', icon: 'remove-circle-outline', label: { text: 'Show less of this' }, leaf: 'topic.less' }] } },
-      { id: 'publication', icon: 'newspaper-outline', label: { text: 'Hide this publication' }, leaf: 'publication.hide', confirm: { title: { text: 'Hide The Harbour Lantern?' }, body: { text: 'Its stories leave your Feed.' } } },
-      { id: 'fact', icon: 'person-outline', label: { text: 'My fact is wrong' }, does: 'openFact', factId: 'f1' },
-      { id: 'tell', icon: 'chatbubble-outline', label: { text: 'Something else' }, does: 'tellMera' },
+      {
+        id: 'profile_change', icon: 'edit', label: { text: 'My profile needs a change' },
+        opens: { id: 'profile_change', title: { text: 'What should change about “Lives in Amsterdam”?' }, rows: [{ id: 'less', icon: 'remove', label: { text: 'Show me less for this' }, leaf: 'less' }, { id: 'fact', icon: 'edit-note', label: { text: 'My details are wrong or out of date' }, does: 'openFact', factId: 'f1' }, tellMera] },
+      },
+      { id: 'not_about_fact', icon: 'link-off', label: { text: 'This story isn’t about “Lives in Amsterdam”' }, leaf: 'not_about_fact' },
+      {
+        id: 'wrong_place', icon: 'location-on', label: { text: 'Wrong place for me' },
+        opens: {
+          id: 'wrong_place', title: { text: 'Where should news for “Lives in Amsterdam” come from?' }, note: { text: 'This story is from The Harbour Lantern, a site in the United Kingdom.' },
+          rows: [{ id: 'NL', icon: 'location-on', label: { text: 'Netherlands' }, leaf: 'wrong_place' }, { id: 'GLOBAL', icon: 'public', label: { text: 'Any country is fine' }, leaf: 'wrong_place' }, tellMera],
+        },
+      },
+      {
+        id: 'publication_issue', icon: 'newspaper', label: { text: 'Problem with The Harbour Lantern' },
+        opens: { id: 'publication_issue', title: { text: 'About The Harbour Lantern' }, rows: [{ id: 'paywalled', icon: 'lock', label: { text: 'I can’t read it, it’s paywalled' }, leaf: 'paywalled' }, { id: 'never', icon: 'block', label: { text: 'Never show The Harbour Lantern' }, leaf: 'never', confirm: { title: { text: 'Never show this publication?' }, body: { text: 'You won’t see articles from The Harbour Lantern again. You can undo this anytime.' } } }, tellMera] },
+      },
+      tellMera,
     ],
   };
 
@@ -257,7 +271,7 @@ export function samples(options: SampleOptions = {}): Samples {
     { article: article(3, { opened: true }), at: ago(26 * HOUR) },
   ]);
   const topics = { status: 'done' as const, topics: factPage.topics.map(({ id, text }) => ({ id, text })) };
-  const publicationPage: Reads['/api/publication/'] = { ...publications[0], known: true, official: null, homepage: 'https://harbour-lantern.example/', languages: ['en'], categories: ['General'], score: 82, subscribeUrl: 'https://harbour-lantern.example/subscribe', opened30: 4, askSubscribed: false };
+  const publicationPage: Reads['/api/publication/'] = { ...publications[0], shownName: publications[0].name, known: true, official: null, homepage: 'https://harbour-lantern.example/', languages: ['en'], categories: ['General'], score: 82, subscribeUrl: 'https://harbour-lantern.example/subscribe', opened30: 4, askSubscribed: false };
   const newsList = { items: [article(30), article(31, dutch), article(32, arabic), article(33, bare)], cursor: 'next' };
   const yours = countries.map(({ alpha3, name, flag }) => ({ code: alpha3, name, flag }));
   const file = { name: 'mera-news.md', text: '# Saved articles\n' };
@@ -270,8 +284,8 @@ export function samples(options: SampleOptions = {}): Samples {
       '/api/feed/counts/': { published: 184_230, analysed: empty ? 0 : 412, relevant: empty ? 0 : 37, read: empty ? 0 : 5, lastRunAt: status.lastRunAt, problem: null },
       '/api/article/': { kind: 'pick', article: picks[1], moreReports: [article(41), article(42, arabic)] },
       '/api/article/visits/': { publication: picks[1].publisher, count: 3 },
-      '/api/article/related/': { items: [article(51), article(52, dutch), article(53, bare)], cursor: null, restarted: false, subscribed: article(54, { starred: true }) },
-      '/api/feedback/': { title: picks[1].title, because: 'Lives in Amsterdam', root: none, answers: [] },
+      '/api/article/related/': { items: [article(51), article(52, dutch), article(53, bare)], cursor: null, restarted: false, subscribed: article(54, { starred: true }), count: 6 },
+      '/api/feedback/': { title: picks[1].title, because: 'Lives in Amsterdam', root: feedbackRoot, answers: [] },
       '/api/facts/': { facts: some(facts) },
       '/api/fact/': factPage,
       '/api/fact/topic/': { topic: 'Amsterdam cycling routes', articles: picks.slice(0, 3) },
@@ -326,7 +340,7 @@ export function samples(options: SampleOptions = {}): Samples {
       },
       '/api/inbox/plan/': empty
         ? null
-        : { changes: [{ id: 'c1', text: 'Remove the topic “Amsterdam noord ferry”' }], questions: [{ id: 'q1', question: 'Do you still follow the ferry strike?', why: 'You have not opened it for two weeks.', options: [{ text: 'Yes' }, { text: 'No' }], picked: 0 }] },
+        : { changes: [{ id: 'c1', text: 'Remove the topic “Amsterdam noord ferry”' }], questions: [{ id: 'q1', question: 'Do you still follow the ferry strike?', why: 'You have not opened it for two weeks.', conflicts: ['Ferry crews vote on a new offer'], options: [{ text: 'Yes' }, { text: 'No' }], picked: 0 }] },
       '/api/setup/': setupState,
       '/api/prefs/': prefs,
       '/api/notify/': { ntfy: { on: true, saved: true, host: 'ntfy.example' }, webhook: { on: false, saved: false, host: null } },
@@ -355,7 +369,7 @@ export function samples(options: SampleOptions = {}): Samples {
       '/api/feed/refresh/': { started: true },
       '/api/article/opened/': { ok: true },
       '/api/article/visited/': { ok: true },
-      '/api/feedback/answer/': { said: { text: 'You see less of this.' } },
+      '/api/feedback/answer/': { said: { text: 'Less for this' }, cause: 'config' },
       '/api/feedback/close/': { changed: 1, mistakes: 0, ...undo },
       '/api/facts/': { result: 'added' },
       '/api/facts/remove/': { removed: true },

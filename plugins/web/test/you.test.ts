@@ -282,7 +282,8 @@ test('every write needs this page: its session, its origin and JSON; a write rou
       assert.equal((await post(p, body, { origin: 'http://evil.example' })).status, 403, `${p} from another origin`);
       assert.equal((await post(p, body, { origin: undefined })).status, 403, `${p} with no origin`);
       assert.equal((await post(p, body, { 'content-type': 'text/plain' })).status, 415, `${p} as text`);
-      assert.equal((await r.request({ path: p })).status, 405, `GET ${p}`);
+      // The one path with both: its GET lists the facts.
+      if (p !== '/api/facts/') assert.equal((await r.request({ path: p })).status, 405, `GET ${p}`);
       assert.equal((await post(p, '[1]')).status, 400, `${p} with a list`);
       assert.equal((await post(p, '{oops')).status, 400, `${p} with broken JSON`);
     }

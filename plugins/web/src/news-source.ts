@@ -3,6 +3,7 @@
 // which the launcher does when the website is run by it.
 import type { PodServices } from 'mera-news-pod/plugin-api';
 import { NEWS_SERVER_UNSUPPORTED, appHome, appPaths, askLauncher, newsServerNeed, readLauncherState, supervised } from './app-home';
+import { notReady } from './args';
 import { NewsError } from './news';
 
 type Services = Pick<PodServices, 'newsSource'>;
@@ -26,11 +27,14 @@ export function createNewsSource(services: Services) {
           throw new NewsError('news_server_unsupported', ...NEWS_SERVER_UNSUPPORTED);
         }
         await services.newsSource.set({ kind: 'own', url: `http://127.0.0.1:${storePort}` });
+      } else if (body.kind === 'other') {
+        return notReady();
       } else {
         throw new NewsError('bad_input', 'Pick Mera News or your own sources.', 'Check it and try again.');
       }
       return { set: true, restart: askLauncher({ meraNews: 'restart' }) ? 'now' : 'manual' };
     },
+    '/api/news-source/forget/': notReady,
   };
   return { reads, writes };
 }

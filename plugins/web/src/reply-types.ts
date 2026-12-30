@@ -6,9 +6,10 @@
 import type {
   ActivityFigures, AiProvider, ArticleReply, ArticleSurface, ArticleView, ChatAction, ChatMessageView, ChatPage, ChatView, CountryRow, DataView, ExploreAdd, ExploreList,
   ExploreTabs, ExportFile, ExportRequest, FactCard, FactEdit, FactPage, FactReading, FeedbackView, FeedCounts, FeedPage, FeedSort, FollowedStoryView, FoundPlaces, FoundPublications, Note, NotifyChange,
-  NotifyView, Offer, Page, PickArticle, PodStatus, Prefs, ProfileChange, PublicationChoice, PublicationPage, PublicationRef, PublicationRow, RelatedPage, SavedGroupBy, SavedList, SavedPage, SetupState,
-  SetupStep, Side, StoryIdea, StoryKeepFor, StoryPage, TableRow, TuneUp, Undo, Visit, Words,
+  NewsSourceChange, NewsSourceView, NotifyView, Offer, Page, PickArticle, PodStatus, Prefs, ProfileChange, PublicationChoice, PublicationPage, PublicationRef, PublicationRow, RelatedPage, SavedGroupBy, SavedList, SavedPage, SetupState,
+  SetupStep, Side, SourceCheck, StoryIdea, StoryKeepFor, StoryPage, TableRow, TuneUp, Undo, Visit, Words,
 } from 'mera-news-pod/plugin-api';
+import type { NewsServerView } from './app-home';
 
 type Ok = { ok: true };
 type Saved = { set: true };
@@ -44,21 +45,8 @@ export interface ErrorReply {
   next: string;
 }
 
-/** The download of the news server, as its launcher reports it (NEWS-SERVER contract). */
-export interface NewsServerView {
-  state: 'unsupported' | 'not_downloaded' | 'downloading' | 'unpacking' | 'downloaded';
-  error: { code: string; message: string; next: string } | null;
-  doneBytes: number;
-  bytes: number | null;
-  diskBytes: number | null;
-  modelBytes: number | null;
-  program: string;
-  data: string;
-  dataBytes: number;
-  inUse: boolean;
-  running: 'off' | 'starting' | 'ready' | 'failed' | 'waiting';
-  update: { version: string; bytes: number; doneBytes: number | null } | null;
-}
+/** The news server's download and program, as its launcher reports them. */
+export type { NewsServerView } from './app-home';
 
 /** One feed of the reader's own news server. */
 export interface FeedView {
@@ -85,6 +73,46 @@ export interface SourcesReply {
     model: { id: string; state: string; doneBytes: number | null; totalBytes: number | null; message: string | null };
     problems: { code: string; message: string }[];
   };
+}
+
+/**
+ * The publications a news server on this computer can fetch, best known first inside each country.
+ * `id` null and no rows: there is no list here.
+ */
+export interface PublicationList {
+  id: string | null;
+  rows: PublicationRow3[];
+}
+export type PublicationRow3 = [name: string, alpha3: string, language: string, url: string, site: string, section?: string];
+
+/** What is wrong with the news server or its news. The site has the words. */
+export type ProblemCode =
+  | 'stopped' | 'missing' | 'model' | 'offline' | 'all_failed' | 'key' | 'limit' | 'unreachable' | 'getting_ready' | 'too_old'
+  | 'late' | 'stale' | 'not_read' | 'disk_low' | 'disk_grows' | 'too_long' | 'many_failed' | 'some_failed' | 'update';
+
+export interface NewsHealth {
+  kind: 'mera' | 'own' | 'other';
+  host: string;
+  /** How often the news server on this computer fetches; null when only asked, and for any other server. */
+  everyMinutes: number | null;
+  /** Worst first. `stops`: no new news arrives because of it. */
+  problems: { code: ProblemCode; stops: boolean; vars: Record<string, string | number> }[];
+  /** Mera News reading from the news server. null without an AI service: nothing is read by itself. */
+  read: { lastAt: string | null; nextAt: string | null; now: boolean; paused: boolean } | null;
+  /** The news server on this computer; null for any other. */
+  own: null | {
+    lastFetch: { endedAt: string; /** null when the fetch was cut short */ seconds: number | null } | null;
+    /** null while it fetches by itself: within one interval. */
+    nextFetchAt: string | null;
+    newsBytes: number;
+    growsPerDay: number | null;
+    freeBytes: number | null;
+    /** New articles in each of the last 24 hours, oldest first. */
+    day: { from: string; articles: number }[] | null;
+    new24h: number | null;
+  };
+  /** The last check of a news server elsewhere; null until one was made. */
+  check: SourceCheck | null;
 }
 
 export interface AiDetectReply {
@@ -151,10 +179,11 @@ export interface Reads {
   '/api/agent/apps/': { apps: string[] };
   '/api/keep-running/': KeepRunningReply;
   '/api/update/': { supervised: boolean; version: string | null; latest: string | null; failed: string | null };
-  '/api/news-source/': { kind: 'mera' | 'own' | 'other'; url: string; keySaved: boolean; supervised: boolean; ownSources: boolean };
+  '/api/news-source/': NewsSourceView & { supervised: boolean; /** The news server's program is on this computer. */ ownSources: boolean };
+  '/api/news-health/': NewsHealth;
   '/api/news-server/': ({ supervised: true } & NewsServerView) | { supervised: false };
   '/api/sources/': SourcesReply;
-  '/api/sources/starters/': { sets: { selector: string; kind: string; code: string; publications: number }[] };
+  '/api/sources/list/': PublicationList;
 }
 
 /** What each GET takes in its address. A route that is not here takes nothing. */
@@ -262,12 +291,16 @@ export interface Writes {
   '/api/sign-out/': [Record<string, never>, { signedOut: true }];
   '/api/update/': [Record<string, never>, { updating: true }];
   '/api/remove/': [{ deleteData: boolean }, { removing: true }];
-  '/api/news-source/': [{ kind: 'mera'; apiKey: string } | { kind: 'own' }, RestartReply];
+  '/api/news-source/': [Exclude<NewsSourceChange, { kind: 'own' }> | { kind: 'own' }, RestartReply & { check?: SourceCheck }];
+  '/api/news-source/check/': [Record<string, never>, SourceCheck];
+  '/api/news-source/forget/': [{ which: 'mera' | 'other' }, Ok];
   '/api/news-server/download/': [Record<string, never>, NewsServerView];
   '/api/news-server/cancel/': [Record<string, never>, NewsServerView];
   '/api/news-server/remove/': [{ deleteData: boolean }, NewsServerView];
-  '/api/sources/add/': [{ address: string }, { feed: FeedView }];
-  '/api/sources/remove/': [{ url: string }, { removed: boolean }];
-  '/api/sources/fetch/': [Record<string, never>, { queued: boolean; running: boolean }];
-  '/api/sources/starters/': [{ only: string[] }, { loaded: number; created: number; updated: number }];
+  '/api/news-server/settings/': [{ everyMinutes: number | null /* 30 to 1440; null: only when asked */ }, NewsServerView];
+  '/api/news-server/restart/': [Record<string, never>, NewsServerView];
+  '/api/news-server/delete-old/': [{ days: 7 | 30 | 90 }, NewsServerView];
+  '/api/sources/add/': [{ address: string; first?: true }, { feed: FeedView }];
+  '/api/sources/change/': [{ list: string; add?: number[] /* rows of the list, max 500 */; remove?: string[] /* addresses, max 200 */ }, { added: number; removed: number }];
+  '/api/sources/fetch/': [{ first?: true }, { queued: boolean; running: boolean }];
 }

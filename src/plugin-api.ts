@@ -919,6 +919,29 @@ export interface DataView {
   rows: { key: string; count: number }[];
 }
 
+/** Where the news comes from, as `newsSource.get` answers. */
+export interface NewsSourceView {
+  /** 'own' for http://127.0.0.1:<port>, 'mera' for https://api.mera.news and 'other' for any other address. */
+  kind: 'mera' | 'own' | 'other';
+  url: string;
+  /** A Mera News key is saved, wherever the news comes from now. */
+  keySaved: boolean;
+  /** MERA_POD_DATA_API_KEY is set: it wins over every saved key. */
+  keyFromApp: boolean;
+  /** The other news server connected before; its key is saved with it. */
+  other: { host: string; url: string } | null;
+}
+
+export type NewsSourceChange = { kind: 'mera'; apiKey?: string } | { kind: 'own'; url: string } | { kind: 'other'; url?: string; apiKey?: string };
+
+/** What a news server answered to the test question. */
+export interface SourceCheck {
+  state: 'ok' | 'key_refused' | 'limit' | 'unreachable' | 'bad_certificate' | 'not_a_news_server' | 'search_off' | 'getting_ready' | 'too_old';
+  at: string;
+  lastArticleAt: string | null;
+  articles24h: number | null;
+}
+
 export interface PodServices {
   /**
    * Contract version 2 and later. Chat with Mera, as the Mera News app runs it, through the pod's AI
@@ -1070,18 +1093,26 @@ export interface PodServices {
     clear(): Promise<{ set: true }>;
   };
   /**
-   * Contract version 2 and later. Where the news comes from: Mera News with the person's key, or
-   * the store on this computer. Neither call restarts the pod; a change applies at the next start.
+   * Contract version 2 and later. Where the news comes from: Mera News with the person's key, the
+   * store on this computer, or another news server. No call restarts the pod; a change applies at
+   * the next start. A key is never returned, and each key is kept with the one address it belongs to.
    */
   newsSource: {
-    /** `kind` is 'own' for http://127.0.0.1:<port>, 'mera' for https://api.mera.news and 'other' for any other address. `keySaved` says whether a key is stored; the key is never returned. */
-    get(): Promise<{ kind: 'mera' | 'own' | 'other'; url: string; keySaved: boolean }>;
+    get(): Promise<NewsSourceView>;
     /**
      * 'mera': the key (16 to 200 characters) is tested against Mera News first; a refusal fails with
      * `data_key_refused` and an unreachable server with `data_server_unreachable`, and nothing is
-     * saved. 'own': the url must be http://127.0.0.1:<port>, else `bad_input`; a saved key is kept.
+     * saved. Without a key the saved one is tested and used, else `no_saved_key`. 'own': the url must
+     * be http://127.0.0.1:<port>, else `bad_input`; saved keys are kept. 'other': address and key are
+     * tested first and saved together or not at all; without a url the one connected before is used,
+     * else `no_saved_server`. A key, and 'other', are refused with `key_from_app` while the
+     * environment sets the key. `check` is what the test found.
      */
-    set(change: { kind: 'mera'; apiKey: string } | { kind: 'own'; url: string }): Promise<{ set: true }>;
+    set(change: NewsSourceChange): Promise<{ set: true; check?: SourceCheck }>;
+    /** Asks the news server in use the test question, with its key. Costs one request. */
+    check(): Promise<SourceCheck>;
+    /** Forgets the saved key of Mera News, or the address and key of the other server. Fails with `in_use` for the one the news comes from. */
+    forget(which: 'mera' | 'other'): Promise<{ ok: true }>;
   };
   /** Contract version 2 and later. */
   stories: {

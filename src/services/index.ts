@@ -212,7 +212,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
     // Chat is the person's own action, so it is served while reading is paused.
     model: createModelService(cfg),
     news,
-    newsSource: createNewsSource({ paths: cfg.paths, fetch: context.aiFetch, base: context.meraNewsBase }),
+    newsSource: createNewsSource({ paths: cfg.paths, fetch: context.aiFetch, base: context.meraNewsBase, keyFromEnv: context.dataKeyFromEnv }),
     // Served while reading is paused, like the news: the assistant or the person asks for it.
     stories: stories.stories,
     followed: createFollowed({ hasAi: () => !!cfg.ai }),

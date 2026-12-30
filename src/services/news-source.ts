@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createSecureStore } from '../host/secure-file';
 import type { PodPaths } from '../config';
 import type { PodServices } from '../plugin-api';
+import { notReady } from './area';
 import { PodError } from './ledger';
 
 const MERA_BASE = 'https://api.mera.news';
@@ -19,6 +20,8 @@ export interface NewsSourceDeps {
   fetch: typeof fetch;
   /** Replaces https://api.mera.news; for tests only. */
   base?: string;
+  /** MERA_POD_DATA_API_KEY is set. */
+  keyFromEnv?: boolean;
 }
 
 const kindOf = (url: string): 'mera' | 'own' | 'other' => {
@@ -71,10 +74,14 @@ export function createNewsSource(deps: NewsSourceDeps): PodServices['newsSource'
       const key = await secrets.getItemAsync('dataApiKey').catch(() => {
         throw unreadable();
       });
-      return { kind: kindOf(url), url, keySaved: !!key };
+      return { kind: kindOf(url), url, keySaved: !!key, keyFromApp: !!deps.keyFromEnv, other: null };
     },
 
+    check: notReady,
+    forget: notReady,
+
     set(change) {
+      if (change?.kind === 'other') return notReady();
       return queued(async () => {
         readConfig(deps.paths.configFile);
         if (change?.kind === 'own') {

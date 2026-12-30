@@ -27,6 +27,7 @@ import { createAgent } from './agent';
 import { createChat } from './chat';
 import { createFirstRun } from './first-run';
 import { createLauncher } from './launcher';
+import { createNewsHealth } from './news-health';
 import { createNewsSource } from './news-source';
 import { createSources } from './sources';
 import { loadSite, type SiteFile } from './site';
@@ -207,9 +208,10 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
   const countries = createCountries(services);
   const you = createYou(services, ctx.dataDir);
   const followed = createFollowed(services);
-  const sources = createSources(services);
+  const sources = createSources(services, ctx.dataDir);
   const onboarding = createOnboarding(services);
   const newsSource = createNewsSource(services);
+  const newsHealth = createNewsHealth(services, ctx.dataDir);
   const agent = createAgent(ctx.dataDir, writePrivate);
   const chat = createChat(services);
   const launcher = createLauncher();
@@ -234,6 +236,7 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     ...onboarding.reads,
     ...sources.reads,
     ...newsSource.reads,
+    ...newsHealth.reads,
     ...agent.reads,
     ...launcher.reads,
     ...chat.reads,
@@ -248,6 +251,7 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     ...onboarding.writes,
     ...sources.writes,
     ...newsSource.writes,
+    ...newsHealth.writes,
     ...agent.writes,
     ...launcher.writes,
     ...firstRun.writes,

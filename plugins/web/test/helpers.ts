@@ -131,7 +131,7 @@ export function sampleServices(over: Over = {}, s: Samples = samples()): PodServ
       watch: () => () => {},
     },
     aiService: { set: async () => ({ set: true }), models: async () => post['/api/ai/models/'], providers: () => [], setReasons: async () => ({ set: true }), clear: async () => ({ set: true }) },
-    newsSource: { get: async () => ({ kind: 'mera', url: 'https://api.mera.news', keySaved: true }), set: async () => ({ set: true }) },
+    newsSource: { get: async () => get['/api/news-source/'], set: async () => ({ set: true }), check: async () => post['/api/news-source/check/'], forget: ok },
     profile: { get: notUsed, addFacts: notUsed, removeFacts: async (ids) => ({ removed: ids.map((id) => ({ id, statement: 'x', topics: [] })), notFound: [] }), editTopics: async () => ({ results: [] }), addTopics: notUsed },
     // Each named by the test that uses it: the pages read these through the areas above.
     onboarding: {} as never,

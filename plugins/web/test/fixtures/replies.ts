@@ -1,7 +1,8 @@
 // One typed sample reply per route, for route tests, page tests and the demo server. Every publication
 // here is made up. `samples()` makes a fresh set, so a test may change what it gets.
 import type { ArticleView, ChatView, FactCard, FeedbackLevel, FollowedStoryView, PickArticle, PublicationRow } from 'mera-news-pod/plugin-api';
-import type { FeedView, NewsServerView, Reads, AiCase, Writes } from '../../src/reply-types';
+import type { ErrorReply, FeedView, Reads, AiCase, Writes } from '../../src/reply-types';
+import { newsScene, type NewsScene } from './news';
 
 export interface SampleOptions {
   /** `ai`: an AI service is set. `agent`: only an AI app is connected. `none`: neither. */
@@ -12,12 +13,21 @@ export interface SampleOptions {
   setup?: boolean;
   /** Long headlines, names and words, to see where text is cut. */
   long?: boolean;
+  /** The state of the news server, `mera` when not given. */
+  news?: NewsScene;
+  /** What "Fetches" was last set to, for a news server on this computer. */
+  every?: number | null;
   /** The picture every article shows. */
   image?: string;
 }
 
 /** What each route answers: every GET, and the reply of every POST. */
-export type Samples = { get: Reads; post: { [P in keyof Writes]: Writes[P][1] } };
+export type Samples = {
+  get: Reads;
+  post: { [P in keyof Writes]: Writes[P][1] };
+  /** The reads the pod refuses in this state of the news server; `get` still holds a sample of each. */
+  refused: Partial<Record<keyof Reads, ErrorReply>>;
+};
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -26,6 +36,7 @@ const DAY = 24 * HOUR;
 export function samples(options: SampleOptions = {}): Samples {
   const { empty = false, setup = false, long = false, image = 'https://harbour-lantern.example/picture.jpg' } = options;
   const kind = options.case ?? 'ai';
+  const news = newsScene(options.news ?? 'mera', { ai: kind === 'ai', long, every: options.every });
   const now = Date.now();
   const ago = (ms: number) => new Date(now - ms).toISOString();
   const day = (days: number) => new Date(now + days * DAY).toISOString().slice(0, 10);
@@ -174,7 +185,7 @@ export function samples(options: SampleOptions = {}): Samples {
   };
 
   const ownFeed = (over: Partial<FeedView>): FeedView => ({ id: 'w1', url: 'https://harbour-lantern.example/rss', name: names('The Harbour Lantern'), publisherId: 'p1', countryCode: 'GBR', languageCode: 'en', status: 'ok', reason: null, lastSuccessAt: ago(9 * MIN), lastFetchAt: ago(9 * MIN), articles: 42, ...over });
-  const newsServer: NewsServerView = { state: 'not_downloaded', error: null, doneBytes: 0, bytes: 76_391_699, diskBytes: 290_414_108, modelBytes: 135_392_016, program: '/Users/reader/.mera-news/news-server', data: '/Users/reader/.mera-news/store', dataBytes: 0, inUse: false, running: 'off', update: null };
+  const checked: Writes['/api/news-source/check/'][1] = { state: 'ok', at: ago(0), lastArticleAt: ago(12 * MIN), articles24h: 1240 };
   const digest = { times: ['08:00'], everyMinutes: null, assistant: true };
   const keepRunning = { app: true as const, available: 'yes', on: true, broken: false, node: { path: '/Users/reader/.mera-news/node', version: '24.9.0' }, oldNode: null, minNode: '22.13', install: null, download: 'https://nodejs.org/en/download', copiesKey: false, log: '/Users/reader/.mera-news/logs/mera-news.log' };
   const prefs = { startupTab: 'feed' as const, autoInsert: true, minimap: true, relatedSort: 'best' as const };
@@ -199,7 +210,7 @@ export function samples(options: SampleOptions = {}): Samples {
     problems: kind === 'none' ? [{ code: 'no_ai_service', who: 'person', fix: 'Set an AI service in Settings.' }] : [],
     limits: [],
     ai: kind === 'ai' ? { host: 'ai.example', model: 'large-model', relevanceModel: 'small-model', reasons: true } : null,
-    dataServer: { host: 'api.mera.news' },
+    ...news.status,
     agent: kind === 'agent',
     version: '0.5.0',
     firstRun: { step: setup ? 'setup' : 'done', setup: { done: setupState.done, step: setupState.step } },
@@ -252,6 +263,7 @@ export function samples(options: SampleOptions = {}): Samples {
   const file = { name: 'mera-news.md', text: '# Saved articles\n' };
 
   return {
+    refused: news.refused,
     get: {
       '/api/status/': status,
       '/api/nav/': { feed: !empty, stories: !empty, library: false },
@@ -334,13 +346,7 @@ export function samples(options: SampleOptions = {}): Samples {
       '/api/agent/apps/': { apps: [] },
       '/api/keep-running/': keepRunning,
       '/api/update/': { supervised: true, version: '0.5.0', latest: null, failed: null },
-      '/api/news-source/': { kind: 'mera', url: 'https://api.mera.news', keySaved: true, supervised: true, ownSources: false },
-      '/api/news-server/': { supervised: true, ...newsServer },
-      '/api/sources/': {
-        feeds: [ownFeed({}), ownFeed({ id: 'w2', url: 'https://kadeblad.example/feed', name: names('Het Kadeblad'), countryCode: 'NLD', languageCode: 'nl', status: 'failed', reason: 'The site did not answer.', lastSuccessAt: null, articles: 0 })],
-        status: { articles: 42, lastIngestAt: ago(9 * MIN), fetching: false, feeds: { total: 2, ok: 1, failed: 1, notFetched: 0 }, ingest: null, model: { id: 'e5-small', state: 'ready', doneBytes: null, totalBytes: null, message: null }, problems: [] },
-      },
-      '/api/sources/starters/': { sets: [{ selector: 'country:NLD', kind: 'country', code: 'NLD', publications: 84 }, { selector: 'language:en', kind: 'language', code: 'en', publications: 3105 }] },
+      ...news.get,
     },
     post: {
       '/api/undo/': { ok: true },
@@ -430,14 +436,18 @@ export function samples(options: SampleOptions = {}): Samples {
       '/api/sign-out/': { signedOut: true },
       '/api/update/': { updating: true },
       '/api/remove/': { removing: true },
-      '/api/news-source/': { set: true, restart: 'now' },
-      '/api/news-server/download/': { ...newsServer, state: 'downloading', doneBytes: 30_000_000 },
-      '/api/news-server/cancel/': newsServer,
-      '/api/news-server/remove/': newsServer,
+      '/api/news-source/': { set: true, restart: 'now', check: checked },
+      '/api/news-source/check/': checked,
+      '/api/news-source/forget/': { ok: true },
+      '/api/news-server/download/': { ...news.server, state: 'downloading', doneBytes: 0 },
+      '/api/news-server/cancel/': news.server,
+      '/api/news-server/remove/': news.server,
+      '/api/news-server/settings/': news.server,
+      '/api/news-server/restart/': { ...news.server, doing: 'restarting' },
+      '/api/news-server/delete-old/': { ...news.server, doing: 'deleting' },
       '/api/sources/add/': { feed: ownFeed({ id: 'w3', url: 'https://quay-notes.example/rss', status: 'not_fetched', lastSuccessAt: null, lastFetchAt: null, articles: 0 }) },
-      '/api/sources/remove/': { removed: true },
+      '/api/sources/change/': { added: 20, removed: 0 },
       '/api/sources/fetch/': { queued: true, running: false },
-      '/api/sources/starters/': { loaded: 20, created: 20, updated: 0 },
     },
   };
 }

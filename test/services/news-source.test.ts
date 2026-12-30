@@ -80,7 +80,7 @@ test('an accepted key is saved at 0600 with the address, the other pod.json keys
       assert.equal(fs.statSync(s.paths.secretsFile).mode & 0o777, 0o600);
       assert.equal(fs.statSync(s.paths.configFile).mode & 0o777, 0o600);
     }
-    assert.deepEqual(await s.service.get(), { kind: 'mera', url: 'https://api.mera.news', keySaved: true });
+    assert.deepEqual(await s.service.get(), { kind: 'mera', url: 'https://api.mera.news', keySaved: true, keyFromApp: false, other: null });
     assert.ok(!s.out.join('').includes(KEY), 'the key is never printed');
   } finally {
     await s.close();
@@ -124,7 +124,7 @@ test('own sources take only a loopback address, keep a saved key, and get() name
     await assert.rejects(s.service.set({ kind: 'own', url: 'https://example.com' }), (e: any) => e.code === 'bad_input');
     await assert.rejects(s.service.set({ kind: 'own', url: 'http://127.0.0.1:8787/x' }), (e: any) => e.code === 'bad_input');
     await s.service.set({ kind: 'own', url: 'http://127.0.0.1:8787' });
-    assert.deepEqual(await s.service.get(), { kind: 'own', url: 'http://127.0.0.1:8787', keySaved: true });
+    assert.deepEqual(await s.service.get(), { kind: 'own', url: 'http://127.0.0.1:8787', keySaved: true, keyFromApp: false, other: null });
     fs.writeFileSync(s.paths.configFile, JSON.stringify({ dataServer: { url: 'https://news.example.org' } }));
     assert.equal((await s.service.get()).kind, 'other');
   } finally {

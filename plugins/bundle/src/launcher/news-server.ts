@@ -195,5 +195,10 @@ export function newsServerView(app: string, inUse: boolean, live: Live = { job: 
     inUse,
     running: live.running,
     update,
+    everyMinutes: 30,
+    startedAt: null,
+    doing: null,
+    deleted: null,
+    fault: null,
   };
 }

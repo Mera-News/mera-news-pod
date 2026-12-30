@@ -54,6 +54,16 @@ export interface NewsServerView {
   running: 'off' | 'starting' | 'ready' | 'failed' | 'waiting';
   /** The offered Mera News version that brings another news server; doneBytes while it is being fetched. */
   update: { version: string; bytes: number; doneBytes: number | null } | null;
+  /** How often it fetches by itself; null: only when asked. 30 when never set. */
+  everyMinutes: number | null;
+  /** When the running server was started. */
+  startedAt: string | null;
+  /** Set the moment it is asked for, before the work begins. */
+  doing: 'restarting' | 'deleting' | null;
+  /** How many articles the last "Delete old news" deleted. */
+  deleted: number | null;
+  /** Why it stopped. `message` is null for code 'error': the site has a general sentence. */
+  fault: { code: string; message: string | null } | null;
 }
 
 export interface LauncherState {

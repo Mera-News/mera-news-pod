@@ -53,7 +53,7 @@ export const unavailableServices: PodServices = {
   suggestions: { get: unavailable },
   reading: { status: unavailable, set: unavailable, readNow: unavailable },
   aiService: { set: unavailable, models: unavailable, providers: () => AI_PROVIDERS, setReasons: unavailable, clear: unavailable },
-  newsSource: { get: unavailable, set: unavailable },
+  newsSource: { get: unavailable, set: unavailable, check: unavailable, forget: unavailable },
   stories: { forProfile: unavailable, judge: unavailable },
   followed: { list: unavailable, get: unavailable, follow: unavailable, unfollow: unavailable, removeArticle: unavailable, setKeepFor: unavailable, page: unavailable, seen: unavailable, ideas: unavailable, trending: unavailable },
   undo: { run: unavailable },

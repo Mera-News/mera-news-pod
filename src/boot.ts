@@ -37,6 +37,8 @@ export interface ServicesContext {
   applyAi(tested: { key: string | undefined } | 'none'): void;
   /** True while MERA_POD_AI_API_KEY is set, which replaces the saved AI key. */
   aiKeyFromEnv: boolean;
+  /** True while MERA_POD_DATA_API_KEY is set, which replaces every saved news key. */
+  dataKeyFromEnv: boolean;
 }
 
 export interface Pod {
@@ -219,6 +221,7 @@ export async function boot(options: BootOptions = {}): Promise<Pod> {
       aiFetch: realFetch,
       applyAi,
       aiKeyFromEnv: !!env.MERA_POD_AI_API_KEY,
+      dataKeyFromEnv: !!env.MERA_POD_DATA_API_KEY,
     });
     if (made?.stop) cleanups.push(() => made.stop!());
     const plugins = await loadPlugins(cfg, {

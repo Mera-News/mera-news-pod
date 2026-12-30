@@ -3,6 +3,7 @@
 // Origin header requirement beyond refusing any, so the request carries content-type and nothing else.
 import type { PodServices } from 'mera-news-pod/plugin-api';
 import { appHome, controlRequest, supervised, type NewsServerView } from './app-home';
+import { notReady } from './args';
 import { NewsError } from './news';
 
 type Services = Pick<PodServices, 'reading'>;
@@ -15,7 +16,8 @@ const STATUS = 'articles lastIngestAt fetching feeds { total ok failed notFetche
 
 const bad = (message: string) => new NewsError('bad_input', message, 'Check it and try again.');
 
-export function createSources(services: Services) {
+/** `dataDir` is the plugin's own folder: the time of `publications-added` in it says when publications were last added. */
+export function createSources(services: Services, _dataDir: string) {
   /** The store's address, or the refusal when the news does not come from the store on this machine. */
   async function store(): Promise<string> {
     const host = (await services.reading.status()).dataServer.host;
@@ -51,6 +53,7 @@ export function createSources(services: Services) {
 
   return {
     reads: {
+      '/api/sources/list/': notReady,
       async '/api/sources/'() {
         const [f, s] = await Promise.all([
           call<{ feeds: unknown[] }>('LocalFeeds', `query LocalFeeds { feeds { ${FEED} } }`),
@@ -65,6 +68,7 @@ export function createSources(services: Services) {
       },
     } as Record<string, (q: URLSearchParams) => Promise<unknown>>,
     writes: {
+      '/api/sources/change/': notReady,
       async '/api/sources/add/'(body) {
         const a = body.address;
         if (typeof a !== 'string' || a.length < 1 || a.length > 500) throw bad('Give the address of a site or its feed, up to 500 characters.');

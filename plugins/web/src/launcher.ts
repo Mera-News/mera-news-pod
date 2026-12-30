@@ -1,5 +1,6 @@
 // Update, remove and the news server's download, all done by the launcher that runs this pod. The launcher's process id never leaves here.
 import { appHome, askLauncher, controlRequest, readLauncherState, supervised } from './app-home';
+import { notReady } from './args';
 import { NewsError } from './news';
 
 const notSupervised = () => new NewsError('not_supervised', 'Mera News was not started by its launcher, so it cannot do this itself.', 'Use the command you installed it with.');
@@ -46,6 +47,9 @@ export function createLauncher() {
       if (typeof body.deleteData !== 'boolean') throw new NewsError('bad_input', 'Say whether to delete your news and sources too.', 'Reload the page and try again.');
       return act(`/news-server/remove?deleteData=${Number(body.deleteData)}`);
     },
+    '/api/news-server/settings/': notReady,
+    '/api/news-server/restart/': notReady,
+    '/api/news-server/delete-old/': notReady,
   };
   return { reads, writes };
 }

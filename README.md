@@ -28,7 +28,7 @@ A pod is for one person. A pick is a headline and a link to the publisher, with 
 
 **If you are the agent,** a request for Mera News, or for Mera News with its web UI, means all of these steps:
 
-1. Run the install command above, also when Mera News is already installed: it updates it and keeps the data. If it asks where to save Mera News, ask the person. It installs Mera News with its web UI and its MCP server, and opens the web UI in the person's browser.
+1. Run the install command above, also when Mera News is already installed: it updates it and keeps the data. It installs Mera News with its web UI and its MCP server, and opens the web UI in the person's browser.
 2. Connect yourself, so the person can also ask you for their news. The tools are there from the next session. On macOS and Linux:
    - Claude Code: `claude mcp add --scope user mera-news -- "$HOME/.mera-news/mera-news" mcp`
    - Codex: `codex mcp add mera-news -- "$HOME/.mera-news/mera-news" mcp`
@@ -82,7 +82,7 @@ The one-command setup doesn't group stories yet. Help is welcome. Several report
 | Your profile and picks | `~/.mera-news-pod` | `%USERPROFILE%\.mera-news-pod` |
 | The app, and the store for your own sources | `~/.mera-news` | `%LOCALAPPDATA%\Mera News` |
 
-On macOS and Linux, a first install asks where to save Mera News. It makes one `Mera News` folder there, with the app files and your data in `my-data`. On a Mac, an icon also goes on your Desktop. `~/.mera-news` and `~/.mera-news-pod` are then links into that folder, so every command in the docs stays the same. Do not move or rename the folder afterwards. On a Mac, the installer does not save it in Desktop, Documents, Downloads or a cloud folder, where macOS can block it. With an argument such as `--no-open`, without a terminal, in CI, or on Windows, the installer does not ask and uses the folders in the table.
+On macOS and Linux, a first install makes one `Mera News` folder in your home folder, with the app files and your data in `my-data`. On a Mac, an icon also goes on your Desktop. `~/.mera-news` and `~/.mera-news-pod` are then links into that folder, so every command in the docs stays the same. Do not move or rename the folder afterwards. An install that is already there stays where it is. On Windows, the installer uses the folders in the table.
 
 Your profile is on the computer that runs the pod. Some information does leave it: your topics go to the news server you chose, an AI service you choose sees your profile and the articles it rates, and an AI app sees what it reads from the pod. [Privacy](docs/privacy.md) lists every case.
 

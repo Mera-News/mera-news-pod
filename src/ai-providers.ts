@@ -80,6 +80,8 @@ export function reasoningFor(origin: string, model: string): Reasoning {
   if (LOOPBACK_ORIGIN.test(origin)) return { headroomTokens: 1024 };
   // Haiku reasons by default here too, and OpenRouter has its own switch. Sonnet and Opus refuse the switch with a 400.
   if (origin === OPENROUTER && /^anthropic\/claude-haiku-/.test(model)) return { off: { reasoning: { enabled: false } } };
+  // At its usual effort Sonnet spends a whole topic call (600 tokens) reasoning; at low it answers short calls at once.
+  if (origin === OPENROUTER && /^anthropic\/claude-sonnet-5\.5/.test(model)) return { off: { reasoning: { effort: 'low' } }, headroomTokens: 2048 };
   if (GPT_SWITCH.test(origin === OPENAI ? model : origin === OPENROUTER ? model.replace(/^openai\//, '') : '')) return { off: { reasoning_effort: 'none' } };
   if (origin === ANTHROPIC && /^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
   if (origin === ANTHROPIC && /^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };

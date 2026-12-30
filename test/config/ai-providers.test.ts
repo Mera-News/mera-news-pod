@@ -18,10 +18,10 @@ test('each known model gets the reasoning switch it accepts, an unknown one gets
   assert.equal(modelsPath('http://127.0.0.1:11434'), '/models');
 });
 
-test('a suggested model that reasons by default through OpenRouter has it turned off, and one that refuses that gets headroom', () => {
+test('a suggested model that reasons by default through OpenRouter has it turned off, and one that refuses that is asked for low effort', () => {
   const O = 'https://openrouter.ai';
   assert.deepEqual(reasoningFor(O, AI_PROVIDERS.find((p) => p.id === 'openrouter')!.relevanceModel!), { off: { reasoning: { enabled: false } } });
-  assert.deepEqual(reasoningFor(O, 'anthropic/claude-sonnet-5.5'), { headroomTokens: 2048 });
+  assert.deepEqual(reasoningFor(O, 'anthropic/claude-sonnet-5.5'), { off: { reasoning: { effort: 'low' } }, headroomTokens: 2048 });
   for (const m of ['openai/gpt-6-luna', 'openai/gpt-6.1-terra', 'openai/gpt-6-sol']) assert.deepEqual(reasoningFor(O, m), { off: { reasoning_effort: 'none' } }, m);
   for (const m of ['openai/gpt-6.1-sol', 'openai/gpt-6.1-terra-pro', 'qwen/qwen3.8-27b']) assert.deepEqual(reasoningFor(O, m), { headroomTokens: 2048 }, m);
 });

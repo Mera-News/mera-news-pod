@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // Packs the one-command install for one computer, after `npm run build` in plugins/:
-//   node scripts/archive.mjs --platform <darwin-arm64|darwin-x64|linux-x64|win-x64> --store <data server checkout>
-// writes dist/mera-news-<v>-<platform>.tar.gz (.zip for win-x64) holding node/ (the pinned Node.js),
-// server/ (the bundle), store/ (the news store with its native modules; none on darwin-x64), the
-// icons, VERSION, LICENSE, LICENSE-EXCEPTIONS.md and THIRD-PARTY-NOTICES. The store's native modules come from npm on this
-// computer, so an archive with a store is built on its own platform.
+//   node scripts/archive.mjs --platform <darwin-arm64|darwin-x64|linux-x64|win-x64> --store <data server git checkout>
+// writes two files (.zip for win-x64, only the first on darwin-x64, which has no news server):
+//   dist/mera-news-<v>-<platform>.tar.gz     node/ (the pinned Node.js), server/ (the bundle), the
+//     icons, news-server.json, VERSION, LICENSE, LICENSE-EXCEPTIONS.md and THIRD-PARTY-NOTICES;
+//   dist/news-server-<id>-<platform>.tar.gz  only the news server with its native modules, run with
+//     `node local/dist/cli.mjs`; the launcher downloads it when asked. <id> is the first 12 characters
+//     of the checkout's commit. Its native modules come from npm on this computer, so it is built on its own platform.
 //
 //   node scripts/archive.mjs smoke --platform <platform>
 // installs that archive into a temporary home through install.sh (install.ps1 on Windows) and a
-// loopback release server, starts it against a fake data server, updates it, rolls back a broken
-// update and stops it. CI runs it on each platform.
+// loopback release server, runs the news server alone, starts the install against a fake data server,
+// downloads the news server, updates it, rolls back a broken update and stops it. CI runs it on each
+// platform.
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -41,7 +44,9 @@ const platform = opt('--platform');
 const target = PLATFORMS[platform];
 if (!target) throw new Error(`Pass --platform with one of ${Object.keys(PLATFORMS).join(', ')}.`);
 const { version } = JSON.parse(fs.readFileSync(path.join(pkg, 'manifest.json'), 'utf8'));
-const archiveName = (v) => `mera-news-${v}-${platform}.${platform === 'win-x64' ? 'zip' : 'tar.gz'}`;
+const ext = platform === 'win-x64' ? 'zip' : 'tar.gz';
+const archiveName = (v) => `mera-news-${v}-${platform}.${ext}`;
+const newsServerName = (id) => `news-server-${id}-${platform}.${ext}`;
 // Windows' own tar (bsdtar) reads a .zip; Git's tar, often earlier on PATH there, does not.
 const tar = win ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 
@@ -114,25 +119,25 @@ function notice(dir) {
   return `${name}${v ? ` ${v}` : ''}\n\n${parts.filter(Boolean).join('\n\n')}\n`;
 }
 
-/** store/ in the layout the store's own code expects (its starter feed list is found from dist/). */
-function stageStore(stage, store) {
+/** The news server alone, in the layout its own code expects (its starter feed list is found from dist/). */
+function stageStore(dir, store) {
   const local = path.join(store, 'local');
   const env = { ...process.env, ONNXRUNTIME_NODE_INSTALL: 'skip' };
   delete env.NODE_OPTIONS;
   // The store's prepare script builds dist/cli.mjs.
   sh('npm', ['ci'], local, env);
-  const to = path.join(stage, 'store', 'local');
+  const to = path.join(dir, 'local');
   fs.mkdirSync(path.join(to, 'dist'), { recursive: true });
   fs.copyFileSync(path.join(local, 'dist', 'cli.mjs'), path.join(to, 'dist', 'cli.mjs'));
   for (const f of ['package.json', 'package-lock.json']) fs.copyFileSync(path.join(local, f), path.join(to, f));
   // Scripts off: prepare needs the build tools, and onnxruntime-node's postinstall fetches GPU libraries.
   sh('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], to, env);
   const feeds = path.join('apps', 'mera-scripts', 'seed-data', 'active-feeds-auto-generated.json');
-  fs.mkdirSync(path.dirname(path.join(stage, 'store', feeds)), { recursive: true });
-  fs.copyFileSync(path.join(store, feeds), path.join(stage, 'store', feeds));
+  fs.mkdirSync(path.dirname(path.join(dir, feeds)), { recursive: true });
+  fs.copyFileSync(path.join(store, feeds), path.join(dir, feeds));
   // The store's own licence texts travel with it. A revision before the relicensing has no exceptions file.
   for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) {
-    if (fs.existsSync(path.join(store, f))) fs.copyFileSync(path.join(store, f), path.join(stage, 'store', f));
+    if (fs.existsSync(path.join(store, f))) fs.copyFileSync(path.join(store, f), path.join(dir, f));
   }
 
   // onnxruntime-node carries every platform's binary: keep this one's.
@@ -152,10 +157,42 @@ function stageStore(stage, store) {
   return installed.map((k) => notice(path.join(to, k)));
 }
 
+/** Files and their bytes under dir. */
+function measure(dir) {
+  const sizes = fs.readdirSync(dir, { recursive: true }).map((f) => fs.lstatSync(path.join(dir, f))).filter((s) => s.isFile());
+  return { files: sizes.length, bytes: sizes.reduce((n, s) => n + s.size, 0) };
+}
+
+/** Packs dir as dist/<name> and says both sizes. */
+function release(dir, name) {
+  const out = path.join(dist, name);
+  pack(dir, out);
+  const { files, bytes } = measure(dir);
+  const packed = fs.statSync(out).size;
+  console.log(`${path.relative(repo, out)} ${(packed / 1e6).toFixed(1)} MB (${packed} bytes), unpacked ${(bytes / 1e6).toFixed(1)} MB (${bytes} bytes in ${files} files)`);
+  return { packed, unpacked: bytes };
+}
+
+/** Packs the news server asset and returns what news-server.json says of it. */
+function buildNewsServer(tmp, store) {
+  const id = execFileSync('git', ['-C', store, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).slice(0, 12);
+  const dir = path.join(tmp, 'news-server');
+  const notices = stageStore(dir, store);
+  fs.writeFileSync(path.join(dir, 'VERSION'), `${id}\n`);
+  fs.writeFileSync(path.join(dir, 'THIRD-PARTY-NOTICES'), `Packages included in the news server (local/node_modules), with their licences.\n\n${notices.join('\n----\n\n')}`);
+  const { packed, unpacked } = release(dir, newsServerName(id));
+  // The search model the launcher sets for a new news server, which fetches it on its first start.
+  const models = fs.readFileSync(path.join(store, 'local', 'src', 'embed', 'models.ts'), 'utf8');
+  const modelBytes = Number(/'e5-small':[^}]*downloadBytes: (\d+)/.exec(models)?.[1]);
+  if (!modelBytes) throw new Error("The news server's src/embed/models.ts gives no size for e5-small.");
+  return { id, bytes: packed, unpackedBytes: unpacked, modelBytes };
+}
+
 async function build() {
   const store = opt('--store');
   if (target.store) {
-    if (!store) throw new Error('Pass --store with a mera-news-data-server checkout.');
+    // Its commit names the news server, and git would answer with this repository's for a plain folder inside it.
+    if (!store || !fs.existsSync(path.join(store, '.git'))) throw new Error('Pass --store with a mera-news-data-server git checkout.');
     const host = `${process.platform === 'win32' ? 'win' : process.platform}-${process.arch}`;
     if (host !== platform) throw new Error(`The ${platform} archive carries native modules for its own platform: build it on ${platform}, not ${host}.`);
   }
@@ -167,19 +204,16 @@ async function build() {
   try {
     fs.mkdirSync(path.join(stage, 'server'), { recursive: true });
     const node = await stageNode(stage, tmp);
-    const storeNotices = target.store ? stageStore(stage, path.resolve(store)) : null;
+    if (target.store) fs.writeFileSync(path.join(stage, 'news-server.json'), `${JSON.stringify(buildNewsServer(tmp, path.resolve(store)))}\n`);
     for (const f of ['server.cjs', 'mcp-plugin.cjs', 'web-plugin.cjs']) fs.copyFileSync(path.join(dist, f), path.join(stage, 'server', f));
     fs.cpSync(path.join(dist, 'web'), path.join(stage, 'server', 'web'), { recursive: true });
     for (const f of ['icon.png', 'icon.ico']) fs.copyFileSync(path.join(pkg, 'assets', f), path.join(stage, f));
     fs.writeFileSync(path.join(stage, 'VERSION'), `${version}\n`);
     for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) fs.copyFileSync(path.join(repo, f), path.join(stage, f));
     const sections = [fs.readFileSync(path.join(dist, 'THIRD-PARTY-NOTICES.txt'), 'utf8').trimEnd()];
-    if (storeNotices) sections.push(`Packages included in the news store (store/local/node_modules), with their licences.\n\n${storeNotices.join('\n----\n\n')}`);
     sections.push(`Node.js ${node.v} (node/), with its licence.\n\n${node.license}\n`);
     fs.writeFileSync(path.join(stage, 'THIRD-PARTY-NOTICES'), sections.join('\n\n----\n\n'));
-    const out = path.join(dist, archiveName(version));
-    pack(stage, out);
-    console.log(`${path.relative(repo, out)} ${(fs.statSync(out).size / 1e6).toFixed(1)} MB`);
+    release(stage, archiveName(version));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -203,7 +237,9 @@ function freePort() {
 
 /** Serves files under root by URL path: release assets and the GitHub API answers the updater reads. */
 async function fileServer(root) {
+  const asked = [];
   const server = http.createServer((req, res) => {
+    asked.push(req.url);
     // GitHub answers a renamed repository's old addresses this way.
     if (req.url.startsWith('/renamed/')) return res.writeHead(301, { location: req.url.slice('/renamed'.length) }).end();
     const file = path.join(root, ...decodeURIComponent(new URL(req.url, 'http://x').pathname).split('/').filter((p) => p && p !== '..'));
@@ -212,7 +248,7 @@ async function fileServer(root) {
     fs.createReadStream(file).pipe(res);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { server, origin: `http://127.0.0.1:${server.address().port}` };
+  return { server, asked, origin: `http://127.0.0.1:${server.address().port}` };
 }
 
 async function smoke() {
@@ -241,15 +277,23 @@ async function smoke() {
   fs.writeFileSync(path.join(podHome, 'pod.json'), JSON.stringify({ dataServer: { url: `http://127.0.0.1:${dataPort}` } }), { mode: 0o600 });
   fs.writeFileSync(path.join(podHome, 'secrets.json'), '{}\n', { mode: 0o600 });
 
+  const unpacked = path.join(root, 'unpacked');
+  unpack(archive, unpacked);
+  const need = target.store ? JSON.parse(fs.readFileSync(path.join(unpacked, 'news-server.json'), 'utf8')) : null;
+  const newsServer = need && path.join(path.dirname(archive), newsServerName(need.id));
+
   const publish = (v, dir) => {
     const to = path.join(releases, 'dl', v);
     fs.mkdirSync(to, { recursive: true });
     const name = archiveName(v);
     if (dir) pack(dir, path.join(to, name));
     else fs.copyFileSync(archive, path.join(to, name));
-    fs.writeFileSync(path.join(to, 'SHA256SUMS'), `${sha256(path.join(to, name))}  ${name}\n`);
+    const names = [name, ...(newsServer ? [path.basename(newsServer)] : [])];
+    if (newsServer) fs.copyFileSync(newsServer, path.join(to, path.basename(newsServer)));
+    fs.writeFileSync(path.join(to, 'SHA256SUMS'), names.map((n) => `${sha256(path.join(to, n))}  ${n}\n`).join(''));
     const api = path.join(releases, 'api', 'repos', 'Mera-News', 'mera-news-pod', 'releases');
-    const release = JSON.stringify({ tag_name: `v${v}`, assets: [name, 'SHA256SUMS'].map((n) => ({ name: n, browser_download_url: `${files.origin}/renamed/dl/${v}/${n}` })) });
+    const assets = [...names, 'SHA256SUMS'].map((n) => ({ name: n, size: fs.statSync(path.join(to, n)).size, browser_download_url: `${files.origin}/renamed/dl/${v}/${n}` }));
+    const release = JSON.stringify({ tag_name: `v${v}`, assets });
     fs.mkdirSync(path.join(api, 'tags'), { recursive: true });
     fs.writeFileSync(path.join(api, 'tags', `v${v}`), release);
     fs.writeFileSync(path.join(api, 'latest'), release);
@@ -284,35 +328,73 @@ async function smoke() {
     console.log((await run(shell, [...shellArgs, '--no-open', '--no-icon'], { env: installEnv, timeout: 900_000 })).stdout.trim());
     if (currentVersion() !== version) throw new Error(`current points at ${currentVersion()}, not ${version}.`);
 
-    // 2. The store's native modules load on this computer.
-    const storeLocal = path.join(current(), 'store', 'local');
-    if (fs.existsSync(storeLocal) !== target.store) throw new Error(`The archive ${target.store ? 'has no' : 'has a'} store.`);
-    if (target.store) {
-      const storeHome = path.join(root, 'store home');
-      console.log((await run(node(), [path.join(storeLocal, 'dist', 'cli.mjs'), 'status', '--json', '--home', storeHome], { env, cwd: storeLocal })).stdout.trim());
-      await run(node(), ['--input-type=module', '-e', "await import('onnxruntime-node'); await import('sharp');"], { env, cwd: storeLocal });
+    // 2. The install holds no news server.
+    if (fs.existsSync(path.join(current(), 'store'))) throw new Error('The install archive holds a news server.');
+    if (fs.existsSync(path.join(current(), 'news-server.json')) !== target.store) throw new Error(`The archive ${target.store ? 'has no' : 'has a'} news-server.json.`);
+
+    // 3. The news server asset runs by itself on a plain Node.js 24, and its native modules load.
+    const natives = (cwd) => run(node(), ['--input-type=module', '-e', "await import('onnxruntime-node'); await import('sharp');"], { env, cwd });
+    if (newsServer) {
+      const alone = path.join(root, 'news server alone');
+      unpack(newsServer, alone);
+      await natives(path.join(alone, 'local'));
+      const port = await freePort();
+      const child = spawn(node(), [path.join('local', 'dist', 'cli.mjs'), 'serve', '--home', path.join(root, 'news server home'), '--port', String(port)], {
+        cwd: alone,
+        env: { ...env, MERA_NEWS_LOCAL_TEST_EMBEDDER: 'fake:768', MERA_NEWS_LOCAL_ALLOW_FAKE: '1' },
+        stdio: 'inherit',
+      });
+      const exited = new Promise((r) => child.once('exit', r));
+      try {
+        await until('the news server alone answers', async () => child.exitCode === null && (await fetch(`http://127.0.0.1:${port}/health/ready`)).ok, 60_000);
+      } finally {
+        child.kill();
+        await exited;
+      }
+      console.log('The news server runs by itself.');
     }
 
-    // 3. Start it and wait for the pod.
+    // 4. Start it and wait for the pod.
     console.log((await cli('open')).trim());
     await until('the pod is ready', () => ready(version));
     const s = await status();
-    if (s.version !== version || s.ownSources !== target.store) throw new Error(`Unexpected status ${JSON.stringify(s)}.`);
+    const state = target.store ? 'not_downloaded' : 'unsupported';
+    if (s.version !== version || s.ownSources || s.newsServer.state !== state) throw new Error(`Unexpected status ${JSON.stringify(s)}.`);
     console.log(`Mera News ${version} runs.`);
 
-    // 4. An update: a release whose VERSION is newer, from the loopback release server.
-    const unpacked = path.join(root, 'unpacked');
-    unpack(archive, unpacked);
-    fs.rmSync(path.join(unpacked, 'store'), { recursive: true, force: true });
+    // 5. The news server is downloaded through the control route, as the website asks for it.
+    const control = async (method, route) => {
+      const { controlPort, token } = JSON.parse(fs.readFileSync(path.join(app, 'run.json'), 'utf8'));
+      const res = await fetch(`http://127.0.0.1:${controlPort}${route}`, { method, headers: { authorization: `Bearer ${token}` } });
+      return { status: res.status, body: await res.json() };
+    };
+    const asked = await control('POST', '/news-server/download');
+    if (need) {
+      if (asked.status !== 200) throw new Error(`The download was refused: ${JSON.stringify(asked.body)}`);
+      let view;
+      await until('the news server is downloaded', async () => {
+        view = (await control('GET', '/news-server')).body;
+        return view.state === 'downloaded' || !!view.error;
+      }, 600_000);
+      if (view.error) throw new Error(`The download failed: ${JSON.stringify(view.error)}`);
+      await natives(path.join(app, 'news-server', need.id, 'local'));
+      if (!(await status()).ownSources) throw new Error('The downloaded news server does not count.');
+      console.log('The news server is downloaded.');
+    } else if (asked.body.code !== 'news_server_unsupported') throw new Error(`Unexpected reply ${JSON.stringify(asked)}`);
+
+    // 6. An update: a release whose VERSION is newer and whose news server is the same one.
+    const downloads = () => files.asked.filter((u) => u.includes('/news-server-')).length;
+    const before99 = downloads();
     fs.writeFileSync(path.join(unpacked, 'VERSION'), '99.0.0\n');
     publish('99.0.0', unpacked);
     offer('99.0.0');
     let before = pid();
     console.log((await cli('update')).trim());
     await until('the update to 99.0.0 runs', async () => pid() !== before && (await ready('99.0.0')));
+    if (downloads() !== before99) throw new Error('The update downloaded the same news server again.');
     console.log('The update to 99.0.0 runs.');
 
-    // 5. A broken update: the fixed launcher puts 99.0.0 back.
+    // 7. A broken update: the fixed launcher puts 99.0.0 back.
     fs.writeFileSync(path.join(unpacked, 'VERSION'), '99.0.1\n');
     fs.writeFileSync(path.join(unpacked, 'server', 'server.cjs'), 'process.exit(3);\n');
     publish('99.0.1', unpacked);
@@ -322,7 +404,7 @@ async function smoke() {
     await until('99.0.1 was tried and 99.0.0 is back', async () => pid() !== before && fs.existsSync(path.join(app, 'versions', '99.0.1')) && (await ready('99.0.0')));
     console.log('The broken update to 99.0.1 rolled back to 99.0.0.');
 
-    // 6. Stop.
+    // 8. Stop.
     console.log((await cli('stop')).trim());
     if (fs.existsSync(path.join(app, 'run.json'))) throw new Error('run.json is still there after stop.');
     console.log('Smoke test passed.');

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
-import { appPaths, pointCurrent } from '../../../web/src/app-home';
+import { appPaths, newsServerNeed, pointCurrent } from '../../../web/src/app-home';
 
 const REPO = 'Mera-News/mera-news-pod';
 const HEADERS = { 'User-Agent': 'mera-news', Accept: 'application/vnd.github+json' };
@@ -22,6 +22,8 @@ export interface UpdateFile {
   latest: string | null;
   failed: string | null;
   checkedAt: string;
+  /** The news server the offered release brings, when it is not the one this version runs. */
+  newsServer: { id: string; bytes: number } | null;
 }
 
 export interface UpdateOptions {
@@ -35,7 +37,7 @@ export interface UpdateOptions {
 
 interface Release {
   tag_name?: unknown;
-  assets?: { name?: unknown; browser_download_url?: unknown }[];
+  assets?: { name?: unknown; browser_download_url?: unknown; size?: unknown }[];
 }
 
 /** The release asset for this computer: mera-news-<v>-<darwin-arm64|darwin-x64|linux-x64|win-x64>.<tar.gz|zip>. */
@@ -43,22 +45,42 @@ export function assetName(v: string, platform: NodeJS.Platform, arch: string = p
   return platform === 'win32' ? `mera-news-${v}-win-${arch}.zip` : `mera-news-${v}-${platform}-${arch}.tar.gz`;
 }
 
-function parse(v: string): number[] | null {
+/** The release asset that holds only the news server `id`, built for darwin-arm64, linux-x64 and win-x64. */
+export function newsServerAsset(id: string, platform: NodeJS.Platform, arch: string = process.arch): string {
+  return platform === 'win32' ? `news-server-${id}-win-${arch}.zip` : `news-server-${id}-${platform}-${arch}.tar.gz`;
+}
+
+export function parse(v: string): number[] | null {
   const m = SEMVER.exec(v);
   return m ? m.slice(1).map(Number) : null;
 }
 
-function newer(a: number[], b: number[]): boolean {
+export function newer(a: number[], b: number[]): boolean {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
   return false;
 }
 
 const baseOf = (base?: string) => (base ?? process.env.MERA_NEWS_RELEASES_URL ?? 'https://api.github.com').replace(/\/+$/, '');
 
-async function getRelease(fetchImpl: typeof fetch, url: string): Promise<Release> {
-  const res = await fetchImpl(url, { headers: HEADERS, redirect: 'follow', signal: AbortSignal.timeout(API_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`The release check answered ${res.status}.`);
-  return (await res.json()) as Release;
+/** Why a download ended: no answer, a lost connection, what GitHub sent, the sum, or the unpacking. */
+export class FetchError extends Error {
+  constructor(
+    public kind: 'offline' | 'cut' | 'release' | 'checksum' | 'unpack',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const failedAs = (kind: FetchError['kind']) => (e: unknown) => {
+  throw new FetchError(kind, (e as Error).message);
+};
+const within = (ms: number, signal?: AbortSignal) => (signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms));
+
+async function getRelease(fetchImpl: typeof fetch, url: string, signal?: AbortSignal): Promise<Release> {
+  const res = await fetchImpl(url, { headers: HEADERS, redirect: 'follow', signal: within(API_TIMEOUT_MS, signal) }).catch(failedAs('offline'));
+  if (!res.ok) throw new FetchError('release', `The release check answered ${res.status}.`);
+  return (await res.json().catch(failedAs('cut'))) as Release;
 }
 
 function assetUrl(release: Release, name: string): string | null {
@@ -81,7 +103,7 @@ function writeAtomic(file: string, text: string): void {
   fs.renameSync(tmp, file);
 }
 
-function readText(file: string): string | null {
+export function readText(file: string): string | null {
   try {
     return fs.readFileSync(file, 'utf8').trim() || null;
   } catch {
@@ -98,6 +120,7 @@ function writeUpdate(appHome: string, patch: Partial<UpdateFile>): UpdateFile {
     latest: str(old.latest),
     failed: str(old.failed),
     checkedAt: str(old.checkedAt) ?? '',
+    newsServer: (old.newsServer ?? null) as UpdateFile['newsServer'],
     ...patch,
   };
   fs.mkdirSync(appHome, { recursive: true });
@@ -115,15 +138,33 @@ export async function checkForUpdate(o: UpdateOptions): Promise<UpdateFile> {
   const v = tag?.join('.') ?? null;
   const offer =
     v && tag && mine && newer(tag, mine) && v !== failed && assetUrl(release, assetName(v, o.platform, o.arch)) && assetUrl(release, 'SHA256SUMS') ? v : null;
-  return writeUpdate(o.appHome, { current: o.version, latest: offer, failed, checkedAt: new Date().toISOString() });
+  const need = newsServerNeed(appPaths(o.appHome).current);
+  let newsServer: UpdateFile['newsServer'] = null;
+  for (const a of offer && need ? (release.assets ?? []) : []) {
+    const id = /^news-server-([0-9a-z-]{1,40}?)-(?:darwin|linux|win)-/.exec(String(a.name))?.[1];
+    if (id && id !== need!.id && a.name === newsServerAsset(id, o.platform, o.arch) && typeof a.size === 'number') newsServer = { id, bytes: a.size };
+  }
+  return writeUpdate(o.appHome, { current: o.version, latest: offer, failed, checkedAt: new Date().toISOString(), newsServer });
 }
 
-async function download(fetchImpl: typeof fetch, url: string, base: string, file: string, ms: number): Promise<void> {
+async function download(fetchImpl: typeof fetch, url: string, base: string, file: string, signal: AbortSignal, onBytes?: (n: number) => void): Promise<void> {
   // The sums are only worth checking if they come over the same kind of link as the release answer.
-  if (new URL(url).protocol !== new URL(base).protocol) throw new Error(`Refused a download over ${new URL(url).protocol}`);
-  const res = await fetchImpl(url, { headers: { 'User-Agent': 'mera-news', Accept: 'application/octet-stream' }, redirect: 'follow', signal: AbortSignal.timeout(ms) });
-  if (!res.ok || !res.body) throw new Error(`The download answered ${res.status}.`);
-  await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), fs.createWriteStream(file));
+  if (new URL(url).protocol !== new URL(base).protocol) throw new FetchError('release', `Refused a download over ${new URL(url).protocol}`);
+  const res = await fetchImpl(url, { headers: { 'User-Agent': 'mera-news', Accept: 'application/octet-stream' }, redirect: 'follow', signal }).catch(failedAs('offline'));
+  if (!res.ok || !res.body) throw new FetchError('release', `The download answered ${res.status}.`);
+  const counted = async function* (chunks: AsyncIterable<Buffer>) {
+    for await (const chunk of chunks) {
+      onBytes?.(chunk.length);
+      yield chunk;
+    }
+  };
+  try {
+    await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), counted, fs.createWriteStream(file));
+  } catch (e) {
+    // A write that failed is the disk's doing; anything else stopped the bytes coming.
+    if (['open', 'write', 'close'].includes((e as NodeJS.ErrnoException).syscall ?? '')) throw e;
+    throw new FetchError('cut', (e as Error).message);
+  }
 }
 
 async function sha256(file: string): Promise<string> {
@@ -132,53 +173,106 @@ async function sha256(file: string): Promise<string> {
   return h.digest('hex');
 }
 
-/** Downloads release <v>, checks its SHA-256 sum and VERSION, and leaves it at versions/<v>. */
-export async function downloadVersion(o: UpdateOptions): Promise<string> {
-  const v = o.version;
-  if (!parse(v) || v.startsWith('v')) throw new Error(`Not a version: ${v}`);
-  const { versions } = appPaths(o.appHome);
-  const dest = path.join(versions, v);
-  const dl = `${dest}.download`;
-  const partial = `${dest}.partial`;
+/** A scanner on Windows, or a tar that is just being stopped, can hold a file for a moment. */
+export const RM = { recursive: true, force: true, maxRetries: 5 };
+
+/** A virus scanner on Windows holds new files for a moment, so a rename is tried for up to 5 s. */
+export async function renameWhenFree(from: string, to: string): Promise<void> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return fs.renameSync(from, to);
+    } catch (e) {
+      if (tries >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
+
+/** Deletes a folder of ours, renamed first, so one under its own name is always whole. What is in use stays. */
+export function drop(dir: string): void {
+  try {
+    let at = dir;
+    if (!/\.(download|partial|removing)$/.test(dir)) {
+      at = `${dir}.partial`;
+      fs.rmSync(at, RM);
+      fs.renameSync(dir, at);
+    }
+    fs.rmSync(at, RM);
+  } catch {
+    // Not there, or held open (Windows): the next start or passed trial tries again.
+  }
+}
+
+export interface AssetRequest {
+  fetchImpl: typeof fetch;
+  base?: string;
+  platform: NodeJS.Platform;
+  /** The release, such as v1.2.0, and its asset. */
+  tag: string;
+  name: string;
+  /** Where the unpacked folder appears, only once it is complete. */
+  dest: string;
+  /** What the archive's VERSION file must say. */
+  expect: string;
+  /** Names the download in messages. */
+  what: string;
+  signal?: AbortSignal;
+  /** The archive's bytes as they arrive. */
+  onBytes?: (n: number) => void;
+  onUnpack?: () => void;
+}
+
+/** Downloads one release asset, checks its SHA-256 sum and VERSION, and unpacks it at dest. */
+export async function fetchAsset(o: AssetRequest): Promise<void> {
+  const dl = `${o.dest}.download`;
+  const partial = `${o.dest}.partial`;
   const base = baseOf(o.base);
-  const name = assetName(v, o.platform, o.arch);
-  const release = await getRelease(o.fetchImpl, `${base}/repos/${REPO}/releases/tags/v${v}`);
-  const archiveUrl = assetUrl(release, name);
+  const release = await getRelease(o.fetchImpl, `${base}/repos/${REPO}/releases/tags/${o.tag}`, o.signal);
+  const archiveUrl = assetUrl(release, o.name);
   const sumsUrl = assetUrl(release, 'SHA256SUMS');
-  if (!archiveUrl || !sumsUrl) throw new Error(`Release ${v} has no ${name} or SHA256SUMS.`);
-  fs.rmSync(dl, { recursive: true, force: true });
-  fs.rmSync(partial, { recursive: true, force: true });
+  if (!archiveUrl || !sumsUrl) throw new FetchError('release', `Release ${o.tag.slice(1)} has no ${o.name} or SHA256SUMS.`);
+  fs.rmSync(dl, RM);
+  fs.rmSync(partial, RM);
   fs.mkdirSync(dl, { recursive: true });
   try {
-    await download(o.fetchImpl, sumsUrl, base, path.join(dl, 'SHA256SUMS'), API_TIMEOUT_MS);
-    const archive = path.join(dl, name);
-    await download(o.fetchImpl, archiveUrl, base, archive, DOWNLOAD_TIMEOUT_MS);
+    await download(o.fetchImpl, sumsUrl, base, path.join(dl, 'SHA256SUMS'), within(API_TIMEOUT_MS, o.signal));
+    const archive = path.join(dl, o.name);
+    await download(o.fetchImpl, archiveUrl, base, archive, within(DOWNLOAD_TIMEOUT_MS, o.signal), o.onBytes);
+    o.onUnpack?.();
     // sha256sum lines: "<hex>  <name>", or "<hex> *<name>" in binary mode.
     const want = fs
       .readFileSync(path.join(dl, 'SHA256SUMS'), 'utf8')
       .split(/\r?\n/)
       .map((l) => /^([0-9a-fA-F]{64}) [ *](.+)$/.exec(l.trim()))
-      .find((m) => m?.[2] === name)?.[1]
+      .find((m) => m?.[2] === o.name)?.[1]
       .toLowerCase();
-    if (!want || want !== (await sha256(archive))) throw new Error(`The download of Mera News ${v} does not match its SHA-256 sum, so it was not installed.`);
+    if (!want || want !== (await sha256(archive))) throw new FetchError('checksum', `The download of ${o.what} does not match its SHA-256 sum, so it was not installed.`);
+    o.signal?.throwIfAborted();
     fs.mkdirSync(partial, { recursive: true });
     // Windows' own tar (bsdtar) reads the .zip; a tar earlier on PATH (Git's) may not.
     const tar = o.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-    await promisify(execFile)(tar, [o.platform === 'win32' ? '-xf' : '-xzf', archive, '-C', partial]);
-    if (readText(path.join(partial, 'VERSION')) !== v) throw new Error(`The download of Mera News ${v} carries another VERSION, so it was not installed.`);
-    fs.rmSync(dest, { recursive: true, force: true });
-    fs.renameSync(partial, dest);
-    return dest;
-  } catch (e) {
-    fs.rmSync(partial, { recursive: true, force: true });
-    throw e;
+    await promisify(execFile)(tar, [o.platform === 'win32' ? '-xf' : '-xzf', archive, '-C', partial], { signal: o.signal }).catch(failedAs('unpack'));
+    if (readText(path.join(partial, 'VERSION')) !== o.expect) throw new FetchError('release', `The download of ${o.what} carries another VERSION, so it was not installed.`);
+    o.signal?.throwIfAborted();
+    fs.rmSync(o.dest, RM);
+    await renameWhenFree(partial, o.dest);
   } finally {
-    fs.rmSync(dl, { recursive: true, force: true });
+    drop(partial);
+    drop(dl);
   }
 }
 
+/** Downloads release <v>, checks its SHA-256 sum and VERSION, and leaves it at versions/<v>. */
+export async function downloadVersion(o: UpdateOptions): Promise<string> {
+  const v = o.version;
+  if (!parse(v) || v.startsWith('v')) throw new Error(`Not a version: ${v}`);
+  const dest = path.join(appPaths(o.appHome).versions, v);
+  await fetchAsset({ ...o, tag: `v${v}`, name: assetName(v, o.platform, o.arch), dest, expect: v, what: `Mera News ${v}` });
+  return dest;
+}
+
 /** The version the current link points at, or null. */
-function currentVersion(appHome: string): string | null {
+export function currentVersion(appHome: string): string | null {
   try {
     return path.basename(fs.realpathSync(appPaths(appHome).current));
   } catch {
@@ -213,13 +307,7 @@ export function trialPassed(appHome: string): void {
   } catch {
     return;
   }
-  for (const e of entries) {
-    if (keep.has(e)) continue;
-    // A version still in use (Windows will not delete a running node.exe) is left for the next pass.
-    try {
-      fs.rmSync(path.join(p.versions, e), { recursive: true, force: true });
-    } catch {}
-  }
+  for (const e of entries) if (!keep.has(e)) drop(path.join(p.versions, e));
 }
 
 /** The new version did not start: never offer it again and point current back at previous. */

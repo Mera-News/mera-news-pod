@@ -20,7 +20,7 @@ irm https://mera.news/install.ps1 | iex
 
 Or ask an AI agent that runs commands on your computer, such as Claude Code: *"Set up Mera News for me with its web UI, and connect it to yourself. Follow https://github.com/Mera-News/mera-news-pod"*. The steps for it are [below](#for-ai-agents).
 
-Linux and Windows need a 64-bit Intel or AMD processor. With your own sources on an Apple silicon Mac, expect a 112 MB download, about 560 MB on disk (145 MB of it a search model downloaded once), and about 1.4 GB of memory during the first setup, then about 650 MB.
+Linux and Windows need a 64-bit Intel or AMD processor. The install holds Mera News only, a download of about 41 MB on an Apple silicon Mac. With your own sources, a news server is a second download: on an Apple silicon Mac about 76 MB, and about 290 MB on disk, plus a search model of about 135 MB downloaded once, and about 1.4 GB of memory during the first setup, then about 650 MB.
 
 A pod is for one person. A pick is a headline and a link to the publisher, with a short reason. The pod never summarises an article. This project is in development.
 
@@ -69,7 +69,7 @@ Open it again later with the Mera News icon. [Running your own pod](docs/self-ho
 ## Choose where the news comes from
 
 - **Mera News, with a key:** news from thousands of publishers in many languages. [Ask for a key](https://mera.news/en/api-key) and it arrives by email. It is a test key for your own use, with 20,000 requests a day, and it may be turned off without notice.
-- **Your own news server:** you choose the feeds, and need no key from Mera Labs. Pick **My own sources** on the Mera News page (not on an Intel Mac), or set up [mera-news-data-server](https://github.com/Mera-News/mera-news-data-server).
+- **Your own news server:** you choose the feeds, and need no key from Mera Labs. On the Mera News page, download the news server, a separate download that is fetched only when you ask, then pick **My own sources** (not on an Intel Mac). You can also run [only the news server](docs/self-hosting.md#only-the-news-server), or set up [mera-news-data-server](https://github.com/Mera-News/mera-news-data-server).
 
 Both read the RSS feeds that publishers publish. The sources come from [mera-news-rss-feeds](https://github.com/Mera-News/mera-news-rss-feeds), a public list sorted by country. If you run your own server you pick from that list or add any feed address you know. If a source is missing, you can add it to the list for everyone.
 
@@ -80,7 +80,9 @@ The one-command setup doesn't group stories yet. Help is welcome. Several report
 | What | macOS and Linux | Windows |
 |---|---|---|
 | Your profile and picks | `~/.mera-news-pod` | `%USERPROFILE%\.mera-news-pod` |
-| The app, and the store for your own sources | `~/.mera-news` | `%LOCALAPPDATA%\Mera News` |
+| The app | `~/.mera-news` | `%LOCALAPPDATA%\Mera News` |
+| The news server, once downloaded | `~/.mera-news/news-server` | `%LOCALAPPDATA%\Mera News\news-server` |
+| Your own sources and their news | `~/.mera-news/store` | `%LOCALAPPDATA%\Mera News\store` |
 
 On macOS and Linux, a first install makes one `Mera News` folder in your home folder, with the app files and your data in `my-data`. On a Mac, an icon also goes on your Desktop. `~/.mera-news` and `~/.mera-news-pod` are then links into that folder, so every command in the docs stays the same. Do not move or rename the folder afterwards. An install that is already there stays where it is. On Windows, the installer uses the folders in the table.
 

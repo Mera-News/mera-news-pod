@@ -9,10 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type * as Embed from 'mera-news-pod/embed';
-import { appHome, appPaths, readLauncherState } from '../../../web/src/app-home';
-import { alive, dataServerUrl, openLog, podHomeDir, removeInstall, sourceKind } from './cli';
+import { appHome, appPaths, cliIn, newsServerCli, newsServerNeed, readLauncherState, type NewsServerNeed, type NewsServerView } from '../../../web/src/app-home';
+import { alive, dataServerUrl, openLog, ownSourcesChosen, podHomeDir, removeInstall, sourceKind } from './cli';
 import { startControl } from './control';
-import { checkForUpdate, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from './update';
+import { getNewsServer, newsError, newsServerView, oldStore, programDir, removeNewsServer, sweepNewsServer, toNewsError, type Live } from './news-server';
+import { checkForUpdate, currentVersion, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from './update';
 
 declare const __MERA_NEWS_VERSION__: string;
 /** Set by the build from manifest.json. */
@@ -25,10 +26,13 @@ const POD_STOP_MS = 30_000;
 const STORE_STOP_MS = 10_000;
 const FIRST_CHECK_MS = 60_000;
 const CHECK_EVERY_MS = 24 * 60 * 60_000;
+/** A download Mera News started itself is tried again for these, after these waits. */
+const RETRIED = ['news_server_offline', 'news_server_cut', 'news_server_release'];
+const RETRY_MS = process.env.MERA_NEWS_RETRY_MS ? [Number(process.env.MERA_NEWS_RETRY_MS)] : [60_000, 5 * 60_000, 15 * 60_000];
 export const RELAUNCH = 75;
 
 type PodState = 'starting' | 'ready' | 'blocked' | 'waiting' | 'stopped';
-type StoreState = 'off' | 'starting' | 'ready' | 'failed';
+type StoreState = NewsServerView['running'];
 
 const log = (line: string) => console.error(`${new Date().toISOString()} ${line}`);
 const oneLine = (e: unknown) => String((e as Error)?.message ?? e).split('\n')[0];
@@ -81,6 +85,8 @@ export async function run(): Promise<void> {
     process.exit(0);
   }
   killStaleStore(paths.runFile);
+  // What an interrupted download or removal left. On trial, a passed trial does it.
+  if (!trialPending(app)) sweepNewsServer(app);
   const podHome = podHomeDir();
   const token = randomBytes(32).toString('hex');
   const env = (extra: NodeJS.ProcessEnv = {}) => {
@@ -101,6 +107,7 @@ export async function run(): Promise<void> {
   const later = (ms: number, fn: () => void) => {
     const t = setTimeout(() => (timers.delete(t), fn()), ms);
     timers.add(t);
+    return t;
   };
   let readyWaiters: (() => void)[] = [];
   // Starts, restarts and the update run one at a time.
@@ -114,10 +121,7 @@ export async function run(): Promise<void> {
 
   // --- The store: runs while pod.json points at http://127.0.0.1:<storePort>.
 
-  const storeWanted = () => {
-    const port = readLauncherState(app).storePort;
-    return port !== null && dataServerUrl(podHome) === `http://127.0.0.1:${port}`;
-  };
+  const storeWanted = () => ownSourcesChosen(app);
 
   async function storeReady(port: number, child: ChildProcess): Promise<boolean> {
     const until = Date.now() + STORE_READY_MS;
@@ -137,10 +141,13 @@ export async function run(): Promise<void> {
   async function startStore(): Promise<void> {
     if (storeChild) return;
     const port = readLauncherState(app).storePort!;
-    const cli = path.join(paths.current, 'store', 'local', 'dist', 'cli.mjs');
-    if (!fs.existsSync(cli)) {
-      storeState = 'failed';
-      log('This version of Mera News has no own sources, so news cannot come from them.');
+    const need = newsServerNeed(paths.current);
+    const carried = need && oldStore(app, need.id);
+    // This version's program, else the copy an older version carried, run where it is.
+    const cli = newsServerCli(app) ?? (carried ? cliIn(carried) : null);
+    if (!cli) {
+      storeState = need ? 'waiting' : 'failed';
+      log(need ? 'The news server is not on this computer yet, so there is no new news from your own sources until it is.' : 'This version of Mera News has no own sources, so news cannot come from them.');
       return;
     }
     const fd = openLog(path.join(paths.logs, 'store.log'));
@@ -263,6 +270,76 @@ export async function run(): Promise<void> {
     });
   }
 
+  // --- The news server: a download of its own, one at a time.
+
+  let job: (NonNullable<Live['job']> & { abort: AbortController; done: Promise<boolean> }) | null = null;
+  /** Settles when the last job, a cancelled one too, has cleaned up. */
+  let lastDone: Promise<unknown> = Promise.resolve();
+  let failure: NewsServerView['error'] = null;
+  /** The version being installed. */
+  let updating: string | null = null;
+  let fetchedByItself = false;
+  let tries = 0;
+  let retry: NodeJS.Timeout | undefined;
+  const view = () => newsServerView(app, storeWanted(), { job, error: failure, running: storeState });
+
+  /** Copies or downloads the news server `need` names; `update` when a Mera News update waits for it. */
+  function fetchNewsServer(version: string, need: NewsServerNeed, update = false) {
+    clearTimeout(retry);
+    failure = null;
+    const abort = new AbortController();
+    const j = { phase: 'downloading' as 'downloading' | 'unpacking', doneBytes: 0, update, version, need, abort, done: Promise.resolve(false) };
+    job = j;
+    j.done = lastDone
+      .then(() => {
+        abort.signal.throwIfAborted();
+        return getNewsServer({ appHome: app, version, need, platform, fetchImpl: fetch, signal: abort.signal, onBytes: (n) => (j.doneBytes += n), onUnpack: () => (j.phase = 'unpacking') });
+      })
+      .then(
+        () => true,
+        (e) => {
+          if (abort.signal.aborted) return false;
+          const { code, message, next } = toNewsError(e, app, need);
+          failure = { code, message, next };
+          log(`The news server was not downloaded: ${message} (${oneLine(e)})`);
+          return false;
+        },
+      )
+      .finally(() => {
+        if (job === j) job = null;
+      });
+    lastDone = j.done;
+    return j;
+  }
+
+  /** The news server of the running version, asked for or needed. */
+  function download(): void {
+    const need = newsServerNeed(paths.current);
+    const version = currentVersion(app);
+    if (!need || !version) return;
+    const j = fetchNewsServer(version, need);
+    void j.done.then((ok) => {
+      if (!storeWanted()) return;
+      if (ok) {
+        tries = 0;
+        // A copy made while the old one runs is used from the next start. Otherwise the pod starts
+        // again with its news server: it asks what that can do only at boot.
+        if (!storeChild) void restart();
+      } else if (!j.abort.signal.aborted && failure && RETRIED.includes(failure.code)) again();
+    });
+  }
+
+  const again = (): void => {
+    retry = later(RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)], () => (updating ? again() : fetchByItself()));
+  };
+
+  /** Without a click only for news that already comes from the news server, and never during a trial. */
+  function fetchByItself(): void {
+    if (stopping || updating || job || trialPending(app) || !storeWanted() || newsServerCli(app)) return;
+    fetchedByItself = true;
+    download();
+  }
+
   // --- Leaving.
 
   /** Stops everything this process runs and lets go of the lock. */
@@ -272,6 +349,8 @@ export async function run(): Promise<void> {
     timers.clear();
     clearInterval(checkTimer);
     await control.close();
+    job?.abort.abort();
+    await lastDone;
     await stopPod();
     await stopStore();
     lock.release();
@@ -302,21 +381,47 @@ export async function run(): Promise<void> {
 
   const latest = () => readLauncherState(app).update?.latest ?? null;
 
-  async function applyUpdate(): Promise<void> {
-    const v = latest();
-    if (!v) return;
+  /** A newer news server is fetched before the switch, on a computer that has the program now. */
+  async function newsServerFor(v: string): Promise<boolean> {
+    const need = newsServerNeed(path.join(paths.versions, v));
+    if (!need || view().state !== 'downloaded' || fs.existsSync(cliIn(programDir(app, need.id)))) return true;
+    if (await fetchNewsServer(v, need, true).done) return true;
+    log(`Mera News ${v} is not installed yet, because its news server is not here. Run mera-news update to try again.`);
+    return false;
+  }
+
+  /** The downloads run outside the queue, so a child that stops meanwhile is started again. */
+  async function applyUpdate(v: string): Promise<void> {
+    // A download already running ends first, so what it brought counts.
+    await lastDone;
     try {
       await downloadVersion({ appHome: app, version: v, platform, fetchImpl: fetch });
     } catch (e) {
       log(`The update to Mera News ${v} could not be downloaded: ${oneLine(e)}`);
       return;
     }
-    if (leaving) return;
-    leaving = true;
-    await halt();
-    switchTo(app, v, platform);
-    log(`Starting Mera News ${v}.`);
-    process.exit(RELAUNCH);
+    if (leaving || !(await newsServerFor(v))) return;
+    await queue(async () => {
+      if (leaving) return;
+      leaving = true;
+      await halt();
+      switchTo(app, v, platform);
+      log(`Starting Mera News ${v}.`);
+      process.exit(RELAUNCH);
+    });
+  }
+
+  /** One at a time: asked again, the running one goes on. */
+  function askUpdate(): { updating: boolean; version?: string } {
+    const v = updating ?? latest();
+    if (!v) return { updating: false };
+    if (!updating) {
+      updating = v;
+      void applyUpdate(v)
+        .catch((e) => log(`Mera News hit a problem: ${oneLine(e)}`))
+        .finally(() => (updating = null));
+    }
+    return { updating: true, version: v };
   }
 
   const check = () => checkForUpdate({ appHome: app, version: VERSION, platform, fetchImpl: fetch }).catch((e) => log(`The update check failed: ${oneLine(e)}`));
@@ -334,6 +439,7 @@ export async function run(): Promise<void> {
         podFails = 0;
         for (const w of readyWaiters) w();
         readyWaiters = [];
+        if (!fetchedByItself) fetchByItself();
         return;
       case 'blocked': // another app (an AI app's extension) holds the pod home; the pod takes over when it quits
         podState = 'blocked';
@@ -341,7 +447,7 @@ export async function run(): Promise<void> {
       case 'restart':
         return void restart();
       case 'update':
-        return void queue(applyUpdate);
+        return void askUpdate();
       case 'uninstall':
         return void uninstall(msg.deleteData === true);
     }
@@ -350,15 +456,36 @@ export async function run(): Promise<void> {
   const control = await startControl(token, {
     status: () => {
       const state = readLauncherState(app);
-      return { running: true, version: VERSION, source: sourceKind(dataServerUrl(podHome)), pod: podState, store: storeState, update: state.update, ownSources: state.ownSources };
+      return { running: true, version: VERSION, source: sourceKind(dataServerUrl(podHome)), pod: podState, store: storeState, update: state.update, ownSources: state.ownSources, newsServer: view() };
+    },
+    newsServer: view,
+    downloadNewsServer: () => {
+      if (!newsServerNeed(paths.current)) throw newsError('news_server_unsupported');
+      if (updating || trialPending(app)) throw newsError('news_server_updating');
+      if (view().state === 'not_downloaded') download();
+      return view();
+    },
+    cancelNewsServer: () => {
+      fetchedByItself = true; // No more tries until Download or the next start.
+      clearTimeout(retry);
+      failure = null;
+      job?.abort.abort();
+      job = null;
+      return view();
+    },
+    removeNewsServer: async (deleteData) => {
+      if (!job) await lastDone; // A cancelled download still cleans up.
+      if (storeWanted() || storeChild) throw newsError('news_server_in_use');
+      if (updating || trialPending(app)) throw newsError('news_server_updating');
+      if (job) throw newsError('news_server_downloading');
+      clearTimeout(retry);
+      failure = null;
+      void removeNewsServer(app, deleteData);
+      return view();
     },
     stop: () => void shutdown(0),
     restart: () => void restart(),
-    update: () => {
-      const v = latest();
-      if (v) void queue(applyUpdate);
-      return v ? { updating: true, version: v } : { updating: false };
-    },
+    update: askUpdate,
     uninstall: (deleteData) => void uninstall(deleteData),
   });
   controlPort = control.port;
@@ -372,7 +499,9 @@ export async function run(): Promise<void> {
   if (trial) {
     if (await podReady(TRIAL_MS)) {
       trialPassed(app);
+      sweepNewsServer(app);
       log(`Mera News ${trial} started, so it stays.`);
+      fetchByItself();
     } else if (!leaving) {
       log(`Mera News ${trial} did not start in ${TRIAL_MS / 1000} s, so the previous version comes back.`);
       trialFailed(app, platform);

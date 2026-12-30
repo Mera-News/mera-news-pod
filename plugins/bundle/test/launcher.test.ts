@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +9,10 @@ import { after, before, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { acquireLock } from 'mera-news-pod/embed';
 import { defaultSchemaPath, startFakeDataServer, type FakeDataServer } from 'mera-news-pod/testing';
+import type { NewsServerView } from '../../web/src/app-home';
 import { setup } from '../src/launcher/setup';
+import { assetName, newsServerAsset } from '../src/launcher/update';
+import { pack, startReleases, type Releases } from './fixtures/releases';
 
 const pkg = path.resolve(__dirname, '..');
 const repo = path.resolve(pkg, '../..');
@@ -50,6 +54,19 @@ function unpack(versionDir: string) {
   fs.cpSync(path.join(dist, 'web'), path.join(versionDir, 'server', 'web'), { recursive: true });
   fs.mkdirSync(path.join(versionDir, 'node', 'bin'), { recursive: true });
   fs.symlinkSync(process.execPath, path.join(versionDir, 'node', 'bin', 'node'));
+}
+
+const ID = '2cfd05eb763c';
+const NEXT_ID = 'aaaaaaaaaaaa';
+const need = (id = ID) => ({ id, bytes: 2_400_000, unpackedBytes: 2_500_000, modelBytes: 135_392_016 });
+const there = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false }); // a dangling link counts
+
+/** A news server folder whose program is the fake store. With `ran`, each start notes which copy it was. */
+function program(dir: string, ran?: string) {
+  const file = path.join(dir, 'local', 'dist', 'cli.mjs');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const note = ran ? `import fs from 'node:fs';\nif (process.argv[2] === 'serve') fs.appendFileSync(${JSON.stringify(ran)}, import.meta.url + '\\n');\n` : '';
+  fs.writeFileSync(file, `${note}import ${JSON.stringify(pathToFileURL(path.join(__dirname, 'fixtures', 'store-cli.mjs')).href)};\n`);
 }
 
 // The launcher is a POSIX shell script here; Windows runs the .cmd, which CI does not cover yet.
@@ -130,9 +147,8 @@ describe('the launcher: supervisor, control server and commands', { skip: proces
     const versionDir = path.join(app, 'versions', VERSION);
     fs.mkdirSync(home, { recursive: true });
     unpack(versionDir);
-    const storeCli = path.join(versionDir, 'store', 'local', 'dist', 'cli.mjs');
-    fs.mkdirSync(path.dirname(storeCli), { recursive: true });
-    fs.writeFileSync(storeCli, `import ${JSON.stringify(pathToFileURL(path.join(__dirname, 'fixtures', 'store-cli.mjs')).href)};\n`);
+    fs.writeFileSync(path.join(versionDir, 'news-server.json'), JSON.stringify(need()));
+    program(path.join(app, 'news-server', ID));
     await setup({ appHome: app, versionDir, platform: process.platform, home, icon: false });
     storePort = JSON.parse(fs.readFileSync(path.join(app, 'launcher.json'), 'utf8')).storePort;
 
@@ -309,7 +325,6 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
   const roots: string[] = [];
   after(() => roots.forEach((r) => fs.rmSync(r, { recursive: true, force: true })));
 
-  const there = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false }); // a dangling link counts
   const write = (file: string) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, 'x');
@@ -434,6 +449,25 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
     assert.ok(there(path.join(place, 'my-data')) && !there(podHome));
   });
 
+  it('uninstall removes the news server and keeps the news', { timeout: 60_000 }, async () => {
+    const { place, app, uninstall } = await install(true);
+    write(path.join(app, 'news-server', ID, 'VERSION'));
+    for (const d of ['news-server.removing', 'store.removing']) write(path.join(app, d, 'x'));
+    assert.equal((await uninstall()).code, 0);
+    assert.deepEqual(['news-server', 'news-server.removing', 'store.removing'].filter((f) => there(path.join(place, f))), []);
+    assert.ok(there(path.join(place, 'store', 'config.json')));
+  });
+
+  it('uninstall --delete-data removes both', { timeout: 60_000 }, async () => {
+    const { place, app, uninstall } = await install(true);
+    write(path.join(app, 'news-server', ID, 'VERSION'));
+    write(path.join(app, 'store.removing', 'x'));
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, REMOVED);
+    assert.equal(there(place), false);
+  });
+
   it('--delete-data keeps a folder the person linked the data folder to, removes the link and says so', { timeout: 60_000 }, async () => {
     const { home, app, podHome, uninstall } = await install(false);
     const mine = path.join(path.dirname(home), 'mine');
@@ -463,5 +497,361 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
     assert.equal(r.code, 0, r.stderr);
     assert.equal(r.stdout, REMOVED);
     assert.deepEqual([app, podHome].filter(there), []);
+  });
+});
+
+describe('the launcher and the news server', { skip: process.platform === 'win32' }, () => {
+  let data: FakeDataServer;
+  const cleanups: (() => Promise<unknown>)[] = [];
+
+  before(async () => {
+    assertBuilt();
+    data = await startFakeDataServer({ schemaPath: path.resolve(defaultSchemaPath()), articles: [{ _id: 'a1', title: 'Tram line approved' }], topics: {} });
+  });
+  after(async () => {
+    for (const c of cleanups.reverse()) await c();
+    await data?.close();
+  });
+
+  /** A news server asset as the release carries it: 2.4 MB, so the sizes can be read in megabytes. */
+  function asset(id: string, ran: string): Buffer {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mera-asset-'));
+    program(dir, ran);
+    fs.writeFileSync(path.join(dir, 'local', 'weights'), randomBytes(2_400_000));
+    fs.writeFileSync(path.join(dir, 'VERSION'), `${id}\n`);
+    const body = pack(dir);
+    fs.rmSync(dir, { recursive: true });
+    return body;
+  }
+
+  /** An install on its own loopback releases: `own` takes news from the news server, `program` puts one there. */
+  async function world(o: { own?: boolean; program?: boolean; env?: NodeJS.ProcessEnv } = {}) {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mera-news-server-')));
+    const home = path.join(root, 'home');
+    const app = path.join(root, 'app');
+    const podHome = path.join(root, 'pod');
+    const ran = path.join(root, 'ran');
+    const versionDir = path.join(app, 'versions', VERSION);
+    fs.mkdirSync(home, { recursive: true });
+    unpack(versionDir);
+    fs.writeFileSync(path.join(versionDir, 'news-server.json'), JSON.stringify(need()));
+    if (o.program) program(path.join(app, 'news-server', ID), ran);
+    await setup({ appHome: app, versionDir, platform: process.platform, home, icon: false });
+    const { storePort } = JSON.parse(fs.readFileSync(path.join(app, 'launcher.json'), 'utf8'));
+    fs.mkdirSync(podHome, { mode: 0o700 });
+    const url = o.own ? `http://127.0.0.1:${storePort}` : data.origin;
+    fs.writeFileSync(path.join(podHome, 'pod.json'), JSON.stringify({ dataServer: { url }, reading: { everyMinutes: 15 }, plugins: [] }), { mode: 0o600 });
+    fs.writeFileSync(path.join(podHome, 'secrets.json'), '{}\n', { mode: 0o600 });
+
+    const releases: Releases = await startReleases();
+    releases.latest = VERSION;
+    releases.add(VERSION, newsServerAsset(ID, process.platform), asset(ID, ran));
+
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, MERA_NEWS_APP_HOME: app, MERA_POD_HOME: podHome, MERA_DATA_SERVER_SCHEMA: path.resolve(defaultSchemaPath()), MERA_NEWS_RELEASES_URL: releases.base, ...o.env };
+    for (const k of ['NODE_OPTIONS', 'XDG_CONFIG_HOME', 'MERA_NEWS_DATA_SERVER_URL', 'MERA_POD_DATA_API_KEY']) delete env[k];
+    const cmd = (...args: string[]) =>
+      new Promise<{ code: number; stdout: string; stderr: string }>((resolve) =>
+        execFile(path.join(app, 'mera-news'), args, { env, timeout: 60_000 }, (error, stdout, stderr) =>
+          resolve({ code: error ? ((error as { code?: number }).code ?? 1) : 0, stdout, stderr }),
+        ),
+      );
+    const run = () => JSON.parse(fs.readFileSync(path.join(app, 'run.json'), 'utf8')) as { pid: number; controlPort: number; token: string; storePid: number | null };
+    const control = async (method: string, route: string) => {
+      const r = run();
+      const res = await fetch(`http://127.0.0.1:${r.controlPort}${route}`, { method, headers: { authorization: `Bearer ${r.token}` } });
+      return { status: res.status, body: (await res.json()) as NewsServerView & { code?: string; store?: string; pod?: string } };
+    };
+    const view = async () => (await control('GET', '/news-server')).body;
+    let supervisor: ChildProcess | undefined;
+    let output = '';
+    const start = async () => {
+      supervisor = spawn(path.join(app, 'mera-news'), ['run'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      supervisor.stdout!.on('data', (c) => (output += c));
+      supervisor.stderr!.on('data', (c) => (output += c));
+      await until('the pod', async () => fs.existsSync(path.join(app, 'run.json')) && (await control('GET', '/status').catch(() => undefined))?.body.pod === 'ready');
+    };
+    const stop = async () => {
+      if (!supervisor || supervisor.exitCode !== null) return;
+      const exited = new Promise((r) => supervisor!.once('exit', r));
+      await cmd('stop');
+      await exited;
+    };
+    cleanups.push(async () => {
+      await stop();
+      await releases.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+    return {
+      root,
+      app,
+      podHome,
+      ran,
+      env,
+      releases,
+      cmd,
+      control,
+      view,
+      start,
+      stop,
+      /** null while no launcher has written run.json: between an update and the next start. */
+      storePid: () => (there(path.join(app, 'run.json')) ? run().storePid : null),
+      output: () => output,
+      current: () => path.basename(fs.realpathSync(path.join(app, 'current'))),
+      /** The news server folders, and the last one that was started. */
+      programs: () => (there(path.join(app, 'news-server')) ? fs.readdirSync(path.join(app, 'news-server')).sort() : []),
+      lastRan: () => (fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8').trim().split('\n').at(-1)! : ''),
+      storeState: async () => (await control('GET', '/status')).body.store,
+      /** A newer release, offered: it needs news server `id`, and `server` replaces its program. */
+      offer(v: string, id: string, server?: string) {
+        const dir = path.join(root, `release-${v}`);
+        unpack(dir);
+        fs.writeFileSync(path.join(dir, 'news-server.json'), JSON.stringify(need(id)));
+        fs.writeFileSync(path.join(dir, 'VERSION'), `${v}\n`);
+        if (server) fs.writeFileSync(path.join(dir, 'server', 'server.cjs'), server);
+        releases.add(v, assetName(v, process.platform), pack(dir));
+        releases.add(v, newsServerAsset(id, process.platform), asset(id, ran));
+        releases.latest = v;
+        fs.writeFileSync(path.join(app, 'update.json'), JSON.stringify({ current: VERSION, latest: v, failed: null, checkedAt: new Date().toISOString() }));
+      },
+    };
+  }
+
+  const NAME = newsServerAsset(ID, process.platform);
+  const NEXT = newsServerAsset(NEXT_ID, process.platform);
+
+  it('control downloads, reports, cancels and removes the news server', { timeout: 90_000 }, async () => {
+    const w = await world();
+    await w.start();
+    const first = await w.view();
+    assert.deepEqual(
+      [first.state, first.inUse, first.running, first.bytes, first.error, first.program, first.data],
+      ['not_downloaded', false, 'off', 2_400_000, null, path.join(w.app, 'news-server'), path.join(w.app, 'store')],
+    );
+    assert.deepEqual(w.releases.asked, [], 'nothing is fetched before the click');
+
+    w.releases.fault(NAME, 'slow');
+    assert.equal((await w.control('POST', '/news-server/download')).body.state, 'downloading');
+    await until('bytes', async () => (await w.view()).doneBytes > 0);
+    assert.equal((await w.control('POST', '/news-server/download')).body.state, 'downloading');
+    const busy = await w.control('POST', '/news-server/remove?deleteData=0');
+    assert.deepEqual([busy.status, busy.body.code], [409, 'news_server_downloading']);
+    assert.equal((await w.control('POST', '/news-server/cancel')).body.state, 'not_downloaded');
+    // Clicked again at once: the new try waits for the cancelled one to clean up.
+    w.releases.fault(NAME, 'sum');
+    await w.control('POST', '/news-server/download');
+    const bad = await until('the refusal', async () => {
+      const s = await w.view();
+      return s.error ? s : undefined;
+    });
+    assert.deepEqual([bad.state, bad.error!.code], ['not_downloaded', 'news_server_checksum']);
+    assert.match((await w.cmd('status')).stdout, /The news server is not downloaded\.\nThe download does not match its checksum, so it was not installed\. Try again\./);
+    assert.equal((await w.control('POST', '/news-server/cancel')).body.error, null);
+    assert.deepEqual(w.programs(), []);
+
+    w.releases.fault(NAME, null);
+    await w.control('POST', '/news-server/download');
+    await until('the news server', async () => (await w.view()).state === 'downloaded');
+    assert.deepEqual(w.programs(), [ID]);
+    assert.equal(w.storePid(), null, 'downloading it does not start it');
+
+    fs.mkdirSync(path.join(w.app, 'store'));
+    fs.writeFileSync(path.join(w.app, 'store', 'news.db'), 'news');
+    assert.equal((await w.view()).dataBytes, 4);
+    const removed = await w.control('POST', '/news-server/remove?deleteData=1');
+    assert.deepEqual([removed.status, removed.body.state, removed.body.dataBytes], [200, 'not_downloaded', 0]);
+    await until('the folders to go', async () => !['news-server', 'news-server.removing', 'store', 'store.removing'].some((f) => there(path.join(w.app, f))));
+
+    fs.rmSync(path.join(w.app, 'versions', VERSION, 'news-server.json'));
+    const none = await w.control('POST', '/news-server/download');
+    assert.deepEqual([none.status, none.body.code], [409, 'news_server_unsupported']);
+  });
+
+  it('remove is refused while news comes from it', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    await w.start();
+    await until('the news server', async () => (await w.storeState()) === 'ready');
+    const r = await w.control('POST', '/news-server/remove?deleteData=1');
+    assert.deepEqual([r.status, r.body.code], [409, 'news_server_in_use']);
+    assert.deepEqual(w.programs(), [ID]);
+    const s = await w.view();
+    assert.deepEqual([s.state, s.inUse, s.running], ['downloaded', true, 'ready']);
+  });
+
+  it('after an update from 0.4.25 the old store runs in place, then is copied', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true });
+    const old = path.join(w.app, 'versions', '0.4.25');
+    program(path.join(old, 'store'), w.ran);
+    fs.writeFileSync(path.join(w.app, 'previous'), '0.4.25\n');
+    fs.writeFileSync(path.join(w.app, 'pending-update'), `${VERSION}\n`);
+    await w.start();
+    await until('the old store', async () => (await w.storeState()) === 'ready');
+    assert.match(w.lastRan(), /\/versions\/0\.4\.25\/store\//);
+    await until('the copy', async () => there(path.join(w.app, 'news-server', ID, 'VERSION')));
+    assert.equal((await w.view()).state, 'downloaded');
+    assert.deepEqual(w.releases.asked, []);
+    assert.ok(there(path.join(old, 'store')));
+    await w.stop();
+    await w.start();
+    await until('the copy to run', async () => (await w.storeState()) === 'ready');
+    assert.match(w.lastRan(), /\/news-server\/2cfd05eb763c\//);
+  });
+
+  it('an install that uses its own sources and has no program gets it by itself and keeps its news', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true });
+    fs.mkdirSync(path.join(w.app, 'store'));
+    fs.writeFileSync(path.join(w.app, 'store', 'news.db'), 'news');
+    w.releases.fault(NAME, 'slow');
+    await w.start();
+    const s = await until('the download', async () => {
+      const s = await w.view();
+      return s.doneBytes > 0 && s;
+    });
+    assert.deepEqual([s.state, s.inUse, s.running], ['downloading', true, 'waiting']);
+    assert.match(
+      (await w.cmd('status')).stdout,
+      /News comes from your own sources\. The news server they need is missing, so there is no new news yet\. Your sources and news are kept\.\nThe news server is downloading: 1 of 2 MB\./,
+    );
+    w.releases.fault(NAME, null);
+    await until('the news server and the pod', async () => (await w.storeState()) === 'ready' && (await w.control('GET', '/status')).body.pod === 'ready');
+    assert.equal(fs.readFileSync(path.join(w.app, 'store', 'news.db'), 'utf8'), 'news');
+    await until('the pod to start again', async () => fs.readFileSync(path.join(w.app, 'logs', 'pod.log'), 'utf8').split('Mera News is running on its own.').length > 2);
+  });
+
+  it('a failed news server download leaves the old version and its server running', { timeout: 120_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    await w.start();
+    await until('the news server', async () => (await w.storeState()) === 'ready');
+    const pid = w.storePid();
+    w.offer('99.0.0', NEXT_ID);
+    w.releases.fault(NEXT, 'slow');
+    await w.control('POST', '/update');
+    const fetching = await until('the fetch', async () => {
+      const s = await w.view();
+      return (s.update?.doneBytes ?? 0) > 0 && s;
+    });
+    assert.deepEqual([fetching.state, fetching.update!.version, fetching.update!.bytes], ['downloaded', '99.0.0', 2_400_000]);
+    const refused = await w.control('POST', '/news-server/download');
+    assert.deepEqual([refused.status, refused.body.code], [409, 'news_server_updating']);
+    assert.match((await w.cmd('status')).stdout, /\nMera News 99\.0\.0 is being installed\. Its news server is downloading: 1 of 2 MB\.\n$/);
+
+    // Asked twice, it runs once: a cancel ends it.
+    assert.deepEqual((await w.control('POST', '/update')).body as unknown, { updating: true, version: '99.0.0' });
+    await w.control('POST', '/news-server/cancel');
+    // Free again: the download is only refused while an update runs, and here there is nothing to download.
+    const free = () => until('the update to end', async () => (await w.control('POST', '/news-server/download')).status === 200);
+    await free();
+    await sleep(1_000);
+    assert.equal(w.releases.asked.filter((a) => a === assetName('99.0.0', process.platform)).length, 1);
+    assert.equal((await w.view()).update, null);
+
+    w.releases.fault(NEXT, 'refused');
+    await w.control('POST', '/update');
+    await free();
+    assert.equal((await w.view()).error?.code, 'news_server_release');
+    assert.equal(w.current(), VERSION);
+    assert.equal(w.storePid(), pid);
+    assert.ok(alive(pid!));
+    assert.deepEqual(w.programs(), [ID]);
+
+    w.releases.fault(NEXT, null);
+    await w.control('POST', '/update');
+    await until('the new version', async () => w.current() === '99.0.0' && !there(path.join(w.app, 'pending-update')) && (await w.storeState().catch(() => '')) === 'ready');
+    assert.match(w.lastRan(), /\/news-server\/aaaaaaaaaaaa\//);
+    assert.deepEqual(w.programs(), [ID, NEXT_ID].sort(), 'the version before keeps its own');
+  });
+
+  it('a news server that stops while an update downloads is started again', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    await w.start();
+    await until('the news server', async () => (await w.storeState()) === 'ready');
+    w.offer('99.0.0', NEXT_ID);
+    w.releases.fault(NEXT, 'slow');
+    await w.control('POST', '/update');
+    await until('the fetch', async () => ((await w.view()).update?.doneBytes ?? 0) > 0);
+    process.kill(w.storePid()!, 'SIGKILL');
+    await until('it to be missed', async () => (await w.storeState()) === 'failed');
+    await until('it to run again', async () => (await w.storeState()) === 'ready', 20_000);
+    assert.ok(((await w.view()).update?.doneBytes ?? 0) > 0, 'the update still downloads');
+  });
+
+  it('a download Mera News started itself is tried again by itself, until Cancel', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, env: { MERA_NEWS_RETRY_MS: '300' } });
+    const asked = () => w.releases.asked.length;
+    w.releases.fault(NAME, 'cut');
+    await w.start();
+    await until('a second try', async () => asked() >= 2);
+    await w.control('POST', '/news-server/cancel');
+    await sleep(500);
+    const then = asked();
+    await sleep(1_500);
+    assert.equal(asked(), then, 'Cancel ends the tries');
+    await w.control('POST', '/news-server/download');
+    await until('a second try after a click', async () => asked() >= then + 2);
+    w.releases.fault(NAME, null);
+    await until('the news server', async () => (await w.storeState()) === 'ready');
+    assert.equal((await w.view()).error, null);
+  });
+
+  it('the install command waits for a download the launcher already runs', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true });
+    w.releases.fault(NAME, 'slow');
+    await w.start();
+    await until('the download', async () => (await w.view()).doneBytes > 0);
+    const next = path.join(w.app, 'versions', '99.0.0');
+    unpack(next);
+    fs.writeFileSync(path.join(next, 'news-server.json'), JSON.stringify(need()));
+    const installed = new Promise<{ error: Error | null; stdout: string; stderr: string }>((resolve) =>
+      execFile(process.execPath, [path.join(next, 'server', 'server.cjs'), 'setup', '--no-open', '--no-icon', '--terminal'], { env: w.env }, (error, stdout, stderr) => resolve({ error, stdout, stderr })),
+    );
+    await sleep(1_500);
+    w.releases.fault(NAME, null);
+    const r = await installed;
+    assert.equal(r.error, null, r.stderr);
+    assert.deepEqual(w.releases.asked, [NAME], 'fetched once');
+    assert.deepEqual(w.programs(), [ID]);
+    assert.equal(w.current(), '99.0.0');
+  });
+
+  it('an update with the same news server downloads none', { timeout: 120_000 }, async () => {
+    for (const [has, id] of [[true, ID], [false, NEXT_ID]] as const) {
+      const w = await world({ program: has });
+      await w.start();
+      w.offer('99.0.0', id);
+      await w.control('POST', '/update');
+      await until('the new version', async () => w.current() === '99.0.0' && !there(path.join(w.app, 'pending-update')));
+      assert.deepEqual(w.releases.asked, [assetName('99.0.0', process.platform)], has ? 'the same news server' : 'no news server on this computer');
+      await w.stop();
+    }
+  });
+
+  it('a rollback runs the server of the version it returns to', { timeout: 120_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    await w.start();
+    await until('the news server', async () => (await w.storeState()) === 'ready');
+    w.offer('99.0.0', NEXT_ID, 'process.exit(3);\n');
+    const before = w.storePid();
+    await w.control('POST', '/update');
+    await until('the version before', async () => there(path.join(w.app, 'versions', '99.0.0')) && w.current() === VERSION && !there(path.join(w.app, 'pending-update')) && w.storePid() !== before && (await w.storeState().catch(() => '')) === 'ready');
+    assert.ok(w.releases.asked.includes(NEXT), 'the new one was fetched before the switch');
+    assert.match(w.lastRan(), /\/news-server\/2cfd05eb763c\//);
+  });
+
+  it('status says the state in plain words', { timeout: 60_000 }, async () => {
+    const w = await world({ program: true });
+    const says = async () => (await w.cmd('status')).stdout.split('\n').slice(1, -1);
+    // The fake data server is on this computer, as a news server run by hand is.
+    assert.deepEqual(await says(), ['News comes from your own sources.', 'The news server is downloaded. News does not come from it.']);
+    fs.rmSync(path.join(w.app, 'news-server'), { recursive: true });
+    assert.deepEqual((await says()).slice(1), ['The news server is not downloaded.']);
+    const { storePort } = JSON.parse(fs.readFileSync(path.join(w.app, 'launcher.json'), 'utf8'));
+    fs.writeFileSync(path.join(w.podHome, 'pod.json'), JSON.stringify({ dataServer: { url: `http://127.0.0.1:${storePort}` } }));
+    assert.deepEqual(await says(), [
+      'News comes from your own sources. The news server they need is missing, so there is no new news yet. Your sources and news are kept.',
+      'The news server is not downloaded.',
+    ]);
+    fs.rmSync(path.join(w.app, 'versions', VERSION, 'news-server.json'));
+    assert.deepEqual(await says(), ['News comes from your own sources, but the news server they need does not run on this computer, so there is no new news. Choose another source on the website.']);
+    const json = JSON.parse((await w.cmd('status', '--json')).stdout);
+    assert.equal(json.newsServer.state, 'unsupported');
   });
 });

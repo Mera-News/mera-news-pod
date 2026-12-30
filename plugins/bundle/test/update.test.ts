@@ -29,6 +29,8 @@ const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
 // 1.2.0 is good; 1.3.0's SHA256SUMS names a sum its archive does not have.
 const files = new Map<string, Buffer>();
+// The news server assets a release lists beside its install archives.
+let newsAssets: { name: string; size: number }[] = [];
 let latest = '1.2.0';
 const seen: http.IncomingHttpHeaders[] = [];
 let server: http.Server;
@@ -45,7 +47,7 @@ before(async () => {
     const url = req.url ?? '';
     const release = (v: string) => ({
       tag_name: `v${v}`,
-      assets: [assetName(v, platform), 'SHA256SUMS'].map((name) => ({ name, browser_download_url: `${base}/dl/${v}/${name}` })),
+      assets: [assetName(v, platform), 'SHA256SUMS', ...newsAssets.map((a) => a.name)].map((name) => ({ name, size: newsAssets.find((a) => a.name === name)?.size, browser_download_url: `${base}/dl/${v}/${name}` })),
     });
     const tag = /\/releases\/(?:latest|tags\/v(.+))$/.exec(url);
     if (url.startsWith('/repos/Mera-News/mera-news-pod/releases/') && tag) {
@@ -151,7 +153,7 @@ test('a failed trial points current back, records the version, and it is never o
   trialFailed(app, platform);
   assert.equal(current(app), '1.1.0');
   assert.equal(trialPending(app), null);
-  assert.deepEqual({ ...update(app), checkedAt: null }, { current: '1.1.0', latest: null, failed: '1.2.0', checkedAt: null });
+  assert.deepEqual({ ...update(app), checkedAt: null }, { current: '1.1.0', latest: null, failed: '1.2.0', newsServer: null, checkedAt: null });
 
   const u = await checkForUpdate(opts(app, '1.1.0'));
   assert.equal(u.latest, null);
@@ -184,9 +186,10 @@ test('a passed trial settles even when an old version cannot be deleted', { skip
     switchTo(app, '1.2.0', platform);
     trialPassed(app);
     assert.equal(trialPending(app), null);
-    assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0', '1.1.0', '1.2.0']);
+    // Not under its own name any more, so nothing takes what is left of it for a whole version.
+    assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0.partial', '1.1.0', '1.2.0']);
   } finally {
-    fs.chmodSync(locked, 0o700);
+    fs.chmodSync(path.join(app, 'versions', '1.0.0.partial', 'node'), 0o700);
   }
 });
 
@@ -196,4 +199,54 @@ test('a passed trial deletes nothing when current cannot be read', () => {
   fs.rmSync(path.join(app, 'current'));
   trialPassed(app);
   assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.0.0', '1.1.0']);
+});
+
+test('the update check records another news server and its size, and none when the id is the same', async () => {
+  const app = home();
+  const target = platform === 'win32' ? `win-${process.arch}` : `${platform}-${process.arch}`;
+  const asset = (id: string) => ({ name: `news-server-${id}-${target}.${platform === 'win32' ? 'zip' : 'tar.gz'}`, size: 123 });
+  const need = { id: 'aaaaaaaaaaaa', bytes: 100, unpackedBytes: 200, modelBytes: 7 };
+  fs.writeFileSync(path.join(app, 'versions', '1.1.0', 'news-server.json'), JSON.stringify(need));
+  try {
+    newsAssets = [asset('bbbbbbbbbbbb')];
+    assert.deepEqual((await checkForUpdate(opts(app, '1.1.0'))).newsServer, { id: 'bbbbbbbbbbbb', bytes: 123 });
+    // Another write of update.json keeps it.
+    trialFailed(app, platform);
+    assert.deepEqual(update(app).newsServer, { id: 'bbbbbbbbbbbb', bytes: 123 });
+    newsAssets = [asset('aaaaaaaaaaaa')];
+    assert.equal((await checkForUpdate(opts(app, '1.1.0'))).newsServer, null);
+    newsAssets = [asset('bbbbbbbbbbbb')];
+    assert.equal((await checkForUpdate(opts(app, '1.2.0'))).newsServer, null, 'no update is offered');
+  } finally {
+    newsAssets = [];
+  }
+});
+
+// The updater people have today, run against a release that also lists news server assets.
+const repo = path.resolve(__dirname, '../../..');
+const old = (file: string) => {
+  try {
+    return execFileSync('git', ['-C', repo, 'show', `v0.4.25:${file}`], { stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+};
+test('a 0.4.25 updater installs a release with news server assets in it', { skip: !process.env.CI && !old('plugins/bundle/src/launcher/update.ts') && 'no v0.4.25 tag here' }, async () => {
+  const dir = fs.realpathSync(tmp('update-old-'));
+  for (const f of ['bundle/src/launcher/update.ts', 'web/src/app-home.ts']) {
+    fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), old(`plugins/${f}`)!);
+  }
+  const updater = require(path.join(dir, 'bundle/src/launcher/update.ts')) as typeof import('../src/launcher/update');
+  const app = home();
+  newsAssets = [{ name: `news-server-aaaaaaaaaaaa-${platform}-${process.arch}.tar.gz`, size: 123 }];
+  try {
+    assert.equal((await updater.checkForUpdate(opts(app, '1.1.0'))).latest, '1.2.0');
+    await updater.downloadVersion(opts(app, '1.2.0'));
+    updater.switchTo(app, '1.2.0', platform);
+    updater.trialPassed(app);
+    assert.equal(current(app), '1.2.0');
+  } finally {
+    newsAssets = [];
+  }
 });

@@ -2,6 +2,7 @@
 // the one-computer store on this machine; its control GraphQL answers on loopback. The store sends no
 // Origin header requirement beyond refusing any, so the request carries content-type and nothing else.
 import type { PodServices } from 'mera-news-pod/plugin-api';
+import { appHome, controlRequest, supervised, type NewsServerView } from './app-home';
 import { NewsError } from './news';
 
 type Services = Pick<PodServices, 'reading'>;
@@ -30,6 +31,11 @@ export function createSources(services: Services) {
       const res = await fetch(`http://${host}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operationName, query, variables }), redirect: 'error' });
       reply = (await res.json()) as typeof reply;
     } catch {
+      // Only the launcher knows whether an older version's copy runs until the program is here.
+      const server = supervised() ? await controlRequest(appHome(), 'GET', '/news-server').then((v) => v as NewsServerView, () => null) : null;
+      if (server?.inUse && server.state !== 'downloaded') {
+        throw new NewsError('news_server_coming', 'The news server is not on this computer. Your sources and news are kept.', 'See its download on the News server page.');
+      }
       throw new NewsError('store_unreachable', 'Your own sources could not be reached.', 'Restart Mera News and try again.');
     }
     const err = reply.errors?.[0];

@@ -25,7 +25,10 @@ The page then opens, and you set up your news there. Day 2 is the Mera News icon
 Where things live:
 
 - Your profile and picks: `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows).
-- The app files and the store for your own sources: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
+- The app files: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
+- With your own sources, in the app folder: the news server in `news-server`, and your sources and news in `store`.
+
+The install holds no news server, the program that fetches your own sources. It is a second download from the same GitHub release, checked against that release's `SHA256SUMS`, and Mera News downloads it only when you ask on its website. On an Apple silicon Mac the install is a download of about 41 MB. The news server is about 76 MB more and about 290 MB on disk, and on its first start it fetches its search model once, about 135 MB. When an update needs a newer news server, `mera-news update` downloads it too, and so does running the install command again when your news comes from your own sources. An install whose news already comes from your own sources gets it by itself, and keeps those sources and news. You can remove the news server on the website, with or without your sources and news. It does not run on an Intel Mac.
 
 On macOS and Linux, a first install makes one `Mera News` folder in your home folder, with the app files and your data in `my-data`. On a Mac, an icon also goes on your Desktop. `~/.mera-news` and `~/.mera-news-pod` are then links into that folder, so every command in the docs stays the same. Do not move or rename the folder afterwards. An install that is already there stays where it is. On Windows, the installer uses the folders above.
 
@@ -34,10 +37,10 @@ The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOC
 | Command | What it does |
 |---|---|
 | `mera-news open` | Opens the website, starting Mera News first when it is not running. |
-| `mera-news status` | Says whether it runs, which version, and where the news comes from. |
+| `mera-news status` | Says whether it runs, which version, where the news comes from, and whether the news server is downloaded. |
 | `mera-news stop` | Stops it and waits until it has stopped. |
 | `mera-news update` | Installs the newest version. |
-| `mera-news uninstall` | Removes the app. It keeps both folders above and prints where they are. Add `--delete-data` to remove them too. With a `Mera News` folder, this removes the data from it, and both links. |
+| `mera-news uninstall` | Removes the app and the news server. It keeps your profile and picks, and your own sources and news, and prints where they are. Add `--delete-data` to remove them too. With a `Mera News` folder, this removes the data from it, and both links. |
 | `mera-news mcp` | Connects an AI app. The app runs this for you, see [clients](clients.md#connect-an-ai-agent). |
 
 Without the installer, the Mera News extension for Claude Desktop, or the plugin for Claude Code, also runs a pod: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). The rest of this guide is for setting up the pod yourself, and for running everything yourself, the data server included.
@@ -47,11 +50,27 @@ Run by hand, the pod needs Node 22.13 or newer (Node 24 also runs the one-comput
 ## Choose where the news comes from
 
 - **From Mera News, with a key**: the news Mera News reads, from thousands of publishers in many languages, with reports of one event grouped into one story. Set `dataServer.url` to `https://api.mera.news` in `pod.json` below and put the key as `dataApiKey` in `secrets.json`. Ask for a key with the form at https://mera.news/en/api-key; it arrives by email, usually within a few minutes. The key is a test key: 20,000 requests a day, for your own use, and it may be turned off without notice. Send it only in the `x-api-key` header. Showing the news to a business's customers needs a written agreement with Mera Labs. Your profile and picks stay on your machine; the pod sends Mera News the topic texts and searches it reads the news for, never your facts. In Claude, the Mera News plugin sets this up for you (see [clients](clients.md)), with the key in its "News key" setting.
-- **On this computer**: the data server's [one-computer setup](https://github.com/Mera-News/mera-news-data-server/blob/main/docs/self-host.md#the-one-computer-setup), one SQLite file with no account, no Docker and no key. It is meant for 10 to 20 feeds. Run `mera-news-local serve`, set `dataServer.url` to `http://127.0.0.1:3002` in `pod.json` below, and leave `dataApiKey` unset. In Claude, put that address in the Mera News plugin's "News server address" setting and leave "News key" empty instead.
+- **On this computer**: the data server's [one-computer setup](https://github.com/Mera-News/mera-news-data-server/blob/main/docs/self-host.md#the-one-computer-setup), one SQLite file with no account, no Docker and no key. It is meant for 10 to 20 feeds. Run `mera-news-local serve`, set `dataServer.url` to `http://127.0.0.1:3002` in `pod.json` below, and leave `dataApiKey` unset. A release also has this program ready to run, see [only the news server](#only-the-news-server). In Claude, put that address in the Mera News plugin's "News server address" setting and leave "News key" empty instead.
 - **The server setup**, for more feeds than that: follow [the data server guide](https://github.com/Mera-News/mera-news-data-server/blob/main/docs/self-host.md) through its step 21. The pod needs its search, which the server setup offers only with a key: `NEWS_API_OPEN=false` and `MERA_NEWS_API_KEY` in the data server's `.env`, then the same key as `dataApiKey` in the pod's `secrets.json` and the data server's address as `dataServer.url` in its `pod.json`. Its open mode, without a key, is for trying the data server alone. In Claude, put the address in the Mera News plugin's "News server address" setting and the key in "News key" instead.
 
 Picks the pod makes on its own, while you are away, need an AI service, and they cover articles published in the last 48 hours. Without an AI service, leave `ai` out of `pod.json`: the pod then makes no picks of its own, and when you ask, your assistant writes the topics and picks for you from your profile with the MCP tools `news_for_profile` and `rate_stories`, or `search_news` and `latest_news`. `get_status` says `no_ai_service` and tells the assistant to do that. No AI key is needed for it.
 
+## Only the news server
+
+Each release has the news server as its own file, so you can run it without Mera News. It is the data server's one-computer setup, built for an Apple silicon Mac (`darwin-arm64`), Linux (`linux-x64`) and Windows (`win-x64`). It needs Node.js 24 or newer.
+
+1. From the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest), download the `news-server-` file for your computer (`.tar.gz`, or `.zip` on Windows) and `SHA256SUMS`.
+2. Check that the file's SHA-256 is the one on its line in `SHA256SUMS`: `shasum -a 256` on macOS, `sha256sum` on Linux, `Get-FileHash` in PowerShell.
+3. Unpack it into a new folder: `mkdir news-server`, then `tar -xf` with the file's name and `-C news-server`.
+4. In that folder, run:
+
+```
+node local/dist/cli.mjs config set embedder.model e5-small
+node local/dist/cli.mjs feeds load --only country:NLD
+node local/dist/cli.mjs serve --every 30
+```
+
+Its news is then at `http://127.0.0.1:3002`, and its data is in `~/.mera-news-local` (`%USERPROFILE%\.mera-news-local` on Windows). `country:NLD` loads publications from the Netherlands, so put your own country's three-letter code there. Keep the first command: without it the news server downloads a larger search model that is licensed for non-commercial use only. Keep `--every 30`, which fetches every 30 minutes: without `--every` it fetches no news.
 
 ## How reading works
 
@@ -130,7 +149,7 @@ A saved fact is never sent. Turning a notifier on later sends only picks that ar
 
 ## Where things live, and stopping and starting
 
-- Installed with the command above, the code and the news store are in the app folder, see [install](#install). Run by hand, the pod's code is the folder you cloned, `~/mera-news-pod` in the examples. The plugins' code is in its `plugins` folder.
+- Installed with the command above, the code, the news server and your sources and news are in the app folder, see [install](#install). Run by hand, the pod's code is the folder you cloned, `~/mera-news-pod` in the examples. The plugins' code is in its `plugins` folder.
 - Everything the pod keeps is in its home folder, `~/.mera-news-pod` (or `MERA_POD_HOME`): `pod.json`, `secrets.json`, and `data/` with the profile (`data/mera.db`), the pick list and one folder per plugin (`data/plugins/<name>`, where the mcp plugin keeps its token).
 - The one-computer news store run by hand keeps its files in its own folder, `~/.mera-news-local`.
 

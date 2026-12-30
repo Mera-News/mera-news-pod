@@ -4,6 +4,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { NewsServerView } from '../../../web/src/app-home';
+import { NewsError } from '../../../web/src/news';
 
 export interface ControlHandlers {
   status(): unknown;
@@ -12,6 +14,11 @@ export interface ControlHandlers {
   restart(): void;
   update(): { updating: boolean; version?: string };
   uninstall(deleteData: boolean): void;
+  newsServer(): NewsServerView;
+  /** A refusal is thrown as a NewsError. */
+  downloadNewsServer(): NewsServerView;
+  cancelNewsServer(): NewsServerView;
+  removeNewsServer(deleteData: boolean): Promise<NewsServerView>;
 }
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
@@ -30,7 +37,24 @@ export async function startControl(token: string, h: ControlHandlers): Promise<{
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const route = `${req.method} ${url.pathname}`;
     const later = (fn: () => void) => res.once('finish', fn);
+    const orRefusal = async (fn: () => NewsServerView | Promise<NewsServerView>) => {
+      try {
+        send(200, await fn());
+      } catch (e) {
+        if (e instanceof NewsError) return send(409, { code: e.code, message: e.message, next: e.next });
+        console.error(`Mera News hit a problem: ${(e as Error).message}`);
+        send(500);
+      }
+    };
     switch (route) {
+      case 'GET /news-server':
+        return orRefusal(h.newsServer);
+      case 'POST /news-server/download':
+        return orRefusal(h.downloadNewsServer);
+      case 'POST /news-server/cancel':
+        return orRefusal(h.cancelNewsServer);
+      case 'POST /news-server/remove':
+        return orRefusal(() => h.removeNewsServer(url.searchParams.get('deleteData') === '1'));
       case 'GET /status':
         return send(200, h.status());
       case 'POST /stop':

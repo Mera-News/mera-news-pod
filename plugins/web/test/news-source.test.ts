@@ -43,18 +43,22 @@ function supervise(app: string) {
 
 const KEY = 'k'.repeat(20);
 
-function app(own: boolean, port = 4321) {
+/** An installed app folder: `server` says the news server is there, to download, or not made for this computer. */
+function app(server: 'downloaded' | 'missing' | 'unsupported', port = 4321) {
   const d = tmp();
   fs.writeFileSync(path.join(d, 'launcher.json'), JSON.stringify({ storePort: port }));
-  if (own) {
-    fs.mkdirSync(path.join(d, 'current', 'store', 'local', 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'current', 'store', 'local', 'dist', 'cli.mjs'), '');
+  fs.mkdirSync(path.join(d, 'current'));
+  if (server === 'unsupported') return d;
+  fs.writeFileSync(path.join(d, 'current', 'news-server.json'), JSON.stringify({ id: 'abc', bytes: 1, unpackedBytes: 2, modelBytes: 3 }));
+  if (server === 'downloaded') {
+    fs.mkdirSync(path.join(d, 'news-server', 'abc', 'local', 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'news-server', 'abc', 'local', 'dist', 'cli.mjs'), '');
   }
   return d;
 }
 
 test('a Mera News key is saved through the pod, never echoed or logged, and the launcher is asked to restart', async () => {
-  const sent = supervise(app(false));
+  const sent = supervise(app('missing'));
   const set: unknown[] = [];
   const { r, post } = await signedIn({ newsSource: { get: async () => ({ kind: 'mera', url: 'https://api.mera.news', keySaved: true }), set: async (c: unknown) => (set.push(c), { set: true as const }) } as PodServices['newsSource'] });
   try {
@@ -94,7 +98,7 @@ test('a key outside 16 to 200 characters is refused before the pod is asked', as
   }
 });
 
-test('own sources need the launcher and the store it installed', async () => {
+test('own sources need the launcher and a downloaded news server', async () => {
   const set: unknown[] = [];
   const services = { newsSource: { get: async () => ({ kind: 'mera', url: 'u', keySaved: false }), set: async (c: unknown) => (set.push(c), { set: true as const }) } as PodServices['newsSource'] };
   const { r, post, get } = await signedIn(services);
@@ -104,14 +108,40 @@ test('own sources need the launcher and the store it installed', async () => {
     assert.equal(refused.status, 400);
     assert.equal(refused.body.error, 'no_launcher');
     assert.deepEqual(set, []);
-    const sent = supervise(app(false));
-    assert.equal((await post('/api/news-source/', { kind: 'own' })).body.error, 'no_launcher');
+    const sent = supervise(app('missing'));
     assert.deepEqual((await get('/api/news-source/')).body, { kind: 'mera', url: 'u', keySaved: false, supervised: true, ownSources: false });
-    const sent2 = supervise(app(true, 5555));
+    const sent2 = supervise(app('downloaded', 5555));
     assert.deepEqual((await post('/api/news-source/', { kind: 'own' })).body, { set: true, restart: 'now' });
     assert.deepEqual(set, [{ kind: 'own', url: 'http://127.0.0.1:5555' }]);
     assert.deepEqual([sent, sent2], [[], [{ meraNews: 'restart' }]]);
   } finally {
     await r.stop();
   }
+});
+
+/** Asks for own sources on an app folder and returns the refusal, after checking nothing was saved, sent or started. */
+async function refusedOwn(folder: string) {
+  const sent = supervise(folder);
+  const set: unknown[] = [];
+  const { r, post } = await signedIn({ newsSource: { set: async (c: unknown) => (set.push(c), { set: true as const }) } as unknown as PodServices['newsSource'] });
+  try {
+    const res = await post('/api/news-source/', { kind: 'own' });
+    assert.equal(res.status, 400);
+    assert.deepEqual([set, sent, fs.existsSync(path.join(folder, 'news-server'))], [[], [], false]);
+    return res.body;
+  } finally {
+    await r.stop();
+  }
+}
+
+test('own sources without the news server answer news_server_missing, save nothing and start no download', async () => {
+  assert.deepEqual(await refusedOwn(app('missing')), { error: 'news_server_missing', message: 'The news server is not on this computer.', next: 'Download it first, then choose your own sources.' });
+});
+
+test('on a computer without a news server the choice says so', async () => {
+  assert.deepEqual(await refusedOwn(app('unsupported')), {
+    error: 'news_server_unsupported',
+    message: 'The news server does not run on this computer.',
+    next: "Use Mera News's news server, or a news server on another computer.",
+  });
 });

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { siteLink } from '../src/link';
 import { run, STATUS } from './helpers';
@@ -127,6 +130,42 @@ test('store errors pass through with a lower-cased code and the store\'s message
     await store.close();
     assert.equal((await post('/api/sources/fetch/', {})).body.error, 'store_unreachable');
   } finally {
+    await r.stop();
+  }
+});
+
+test('without the news server on this computer the sources say so', async (t) => {
+  const gone = await fakeStore({});
+  await gone.close();
+  let view = { state: 'not_downloaded', inUse: true };
+  const launcher = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(view)));
+  await new Promise<void>((r) => launcher.listen(0, '127.0.0.1', r));
+  t.after(() => void launcher.close());
+  const app = fs.mkdtempSync(path.join(os.tmpdir(), 'web-sources-'));
+  fs.writeFileSync(path.join(app, 'run.json'), JSON.stringify({ pid: process.pid, version: '1', controlPort: (launcher.address() as AddressInfo).port, token: 't', storePid: null }));
+  const saved = { home: process.env.MERA_NEWS_APP_HOME, launcher: process.env.MERA_NEWS_LAUNCHER, send: process.send };
+  const { r, get, post } = await signedIn(gone.host);
+  const answer = async () => (await get('/api/sources/')).body;
+  try {
+    process.env.MERA_NEWS_APP_HOME = app;
+    delete process.env.MERA_NEWS_LAUNCHER;
+    assert.equal((await answer()).error, 'store_unreachable', 'not run by the launcher');
+    process.env.MERA_NEWS_LAUNCHER = '1';
+    process.send = (() => true) as typeof process.send;
+    assert.deepEqual(await answer(), { error: 'news_server_coming', message: 'The news server is not on this computer. Your sources and news are kept.', next: 'See its download on the News server page.' });
+    assert.equal((await post('/api/sources/fetch/', {})).body.error, 'news_server_coming');
+    // There, or an older version's copy that runs in place and is only starting.
+    view = { state: 'downloaded', inUse: true };
+    assert.equal((await answer()).error, 'store_unreachable');
+    // A news server run by hand is not the launcher's.
+    view = { state: 'not_downloaded', inUse: false };
+    assert.equal((await answer()).error, 'store_unreachable');
+  } finally {
+    for (const [k, v] of [['MERA_NEWS_APP_HOME', saved.home], ['MERA_NEWS_LAUNCHER', saved.launcher]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    process.send = saved.send;
     await r.stop();
   }
 });

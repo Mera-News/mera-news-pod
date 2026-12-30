@@ -11,6 +11,8 @@ import { PodError } from './ledger';
 const CONVERSATION_KEY = 'pod_chat_conversation_id';
 /** What "Follow this story" sends, as the app's English seed does. */
 const FOLLOW_SEED = 'I want to follow this story.';
+/** What the feedback sheet's "Tell Mera" sends (the app's `articleFeedback.thumbsDownMessage`). */
+const dislikeSeed = (title: string) => `I don't want articles like this: "${title}". Help me adjust my suggestions.`;
 const MAX_TEXT = 2000;
 const OLDER_PAGE = 20;
 const WATCH_MS = 50;
@@ -396,6 +398,10 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
         if (on.follow === true) {
           context.trackSubject = { origin: 'article', surface: 'web-detail', articleId: on.article, title: a.title, pubDate: a.pubDate, stableClusterId: a.stableClusterId, publicationName: a.publicationName };
           floating.getState().openArticleFeedback(context, FOLLOW_SEED);
+        } else if (on.feedback) {
+          context.verdict = 'dislike';
+          context.feedbackAnswers = on.feedback;
+          floating.getState().openArticleFeedback(context, dislikeSeed(a.title));
         } else {
           floating.getState().expand(context);
         }
@@ -409,13 +415,15 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
         const context = on.page === 'stories'
           ? { kind: 'follow-story', page: 'stories' }
           : { kind: 'persona', page: on.page, ...(FACT_PAGES.has(on.page) ? { origin: 'profile' } : {}), ...(on.page === 'interest' && on.subject ? { subject: on.subject } : {}) };
-        floating.getState().expand(context);
+        if (on.note !== undefined && (typeof on.note !== 'string' || !on.note || on.note.length > MAX_TEXT)) throw bad(`note must be 1 to ${MAX_TEXT} characters.`);
+        if (on.note) floating.getState().openArticleFeedback(context, on.note);
+        else floating.getState().expand(context);
         if (floating.getState().context === context) openedOn = on.page === 'stories' ? { kind: 'followStory' } : { kind: 'page', page: on.page, ...(context.kind === 'persona' && on.subject ? { subject: on.subject } : {}) };
       } else {
         throw bad('open takes { page }, { article } or { followStory: true }.');
       }
       const live = await engine();
-      // The seed of "Follow this story" is sent once, as the app's chat view sends it.
+      // A seed ("Follow this story", a note, feedback) is sent once, as the app's chat view sends it.
       const seed = floating.getState().isGenerating ? null : floating.getState().consumePendingInitialMessage();
       if (seed) live.send(seed);
       return views();

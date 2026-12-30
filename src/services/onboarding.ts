@@ -7,6 +7,7 @@ import type { OnboardingCard, OnboardingCounts, OnboardingGroup, PodServices } f
 import { client } from './client';
 import { PodError } from './ledger';
 import { GET_NEWS_PUBLISHERS, PUBLICATION_PROFILE, SEARCH_PUBLISHERS } from './onboarding-docs';
+import { sentenceCase } from './ported/fact-page-model';
 import { BY_IDS, PERSONA } from './stories';
 
 type Slot = 'follow1' | 'follow2' | 'fact1' | 'fact2';
@@ -79,7 +80,10 @@ const ai = () =>
   client<{
     suggestFollowHints(input: { country: { code: string; name: string }; headlines: readonly string[]; world?: readonly string[] }, opts: { language: string }): Promise<string[] | null>;
     completeFollow(input: { typed: string; country: { code: string; name: string }; picked: readonly string[] }, opts: { language: string }): Promise<{ label: string; search: string; own?: true }[] | null>;
-    cleanFact(input: { typed: string; country: { code: string; name: string } }, opts: { language: string }): Promise<{ display: string; statement: string; skillId: string }[] | null>;
+    cleanFact(
+      input: { typed: string; country: { code: string; name: string; newsOnly?: boolean } },
+      opts: { language: string },
+    ): Promise<{ display: string; statement: string; skillId: string; part?: number; same?: boolean; ask?: { question: string; options: string[] } }[] | null>;
   }>('onboarding-ai');
 const factService = () => client<{ getFacts(): Promise<Fact[]> }>('database/services/fact-service');
 const settings = () => client<{ getSetting(key: string): Promise<string | null> }>('database/services/setting-service');
@@ -115,11 +119,14 @@ const id = (v: unknown, what: string) => {
   return v;
 };
 const https = (u: unknown) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : undefined);
-/** The app's sentence case: the first letter up, everything else as written. */
-const sentenceCase = (s: string) => {
-  const i = s.search(/\p{L}/u);
-  return i < 0 ? s : s.slice(0, i) + s[i].toLocaleUpperCase() + s.slice(i + 1);
-};
+/** A fact's start and end days: absent leaves them, null clears them, a day is YYYY-MM-DD. An end day already past is refused. */
+export function checkDays(days: { startsAt?: string | null; endsAt?: string | null } | undefined): void {
+  const { isEndDate } = client<{ isEndDate(v: unknown): boolean }>('news-harness/persona-management/fact-rules');
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const ok = (d: string | null | undefined) => d === undefined || d === null || isEndDate(d);
+  if (!ok(days?.startsAt) || !ok(days?.endsAt) || (days?.endsAt && days.endsAt < today)) throw new PodError('bad_day', 'Pick a later day.', 'pass a day as YYYY-MM-DD, today or later');
+}
 
 /** A card as a page shows it: a headline and a link out, never any article text. */
 function cardOf(c: Card): OnboardingCard {
@@ -437,19 +444,29 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
         factCardPlan(input: { role: Role | undefined; hostAttribute: string | null; topicSkillId: string | null; replacesFactId: string | null; replaces: Target | null }): Plan;
         readReplaceTarget(factId: string): Promise<Target | null>;
       }>('chat-session/cards/fact-card-plan');
-      const code = (await counts()).country;
-      const readings = code ? ((await ai().cleanFact({ typed: words, country: country(code) }, { language: language() })) ?? []) : [];
+      // As the app's fact readings: the home country when there is one; else the news country, which says nothing about where they live.
+      const home = await client<{ readOwnCountry(): Promise<string | null> }>('database/services/location-service').readOwnCountry().catch(() => null);
+      const code = home ?? (await counts()).country;
+      const versions = code ? ((await ai().cleanFact({ typed: words, country: { ...country(code), ...(home ? {} : { newsOnly: true }) } }, { language: language() })) ?? []) : [];
+      // Only the first fact of a text that held several; the rest are typed again.
+      const readings = versions.filter((v) => !v.part);
+      const split = readings.length < versions.length;
+      const same = !split && readings.some((v) => v.same);
       const stored = (await factService().getFacts())
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .map((f) => ({ id: f.id, statement: f.statement, attribute: f.questionnaireAttribute ?? null }));
-      // As FactsStep builds its card: Mera's readings, then the words as written, each once.
-      const options = [...new Set([...readings.map((v) => v.statement), sentenceCase(words)])];
+      // Mera's readings, then the words as written, each once; left out when Mera says a reading means the same.
+      const options = [...new Set([...readings.map((v) => v.statement), ...(same ? [] : [sentenceCase(words)])])];
       const top = readings[0];
       const readingFor = (statement: string) => readings.find((v) => v.statement === statement);
+      const lands = (statement: string, skillId?: string) => factChoiceFor(statement, stored, { typed: words, skillId }).attribute !== null;
+      // The typed words are a home too when every reading of them is one (their words may not be English).
+      const allHome = !split && readings.length > 0 && readings.every((v) => lands(v.statement, v.skillId));
       const roles: Role[] = options.map((o) => {
         const reading = readingFor(o);
-        const landing = !reading && readings.length > 0 ? false : factChoiceFor(o, stored, { typed: words, skillId: reading?.skillId }).attribute !== null;
-        return { landing, skillId: reading?.skillId ?? null, asTyped: !reading };
+        if (reading) return { landing: lands(o, reading.skillId), skillId: reading.skillId, asTyped: false };
+        if (readings.length === 0) return { landing: lands(o), skillId: null, asTyped: true };
+        return { landing: allHome, skillId: allHome ? top.skillId : null, asTyped: true };
       });
       const homeRow = roles.findIndex((r) => r.landing);
       const landing =
@@ -462,10 +479,17 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       const cardId = randomUUID();
       cards.set(cardId, { options, landing, plans, replaces });
       if (cards.size > MAX_CARDS_HELD) cards.delete(cards.keys().next().value!);
-      return { cardId, options, roles, topSkillId: top?.skillId ?? null, plans, replaces, ask: null, days: { startsAt: null, weekBefore: null, endsAt: null } };
+      const { eventWindow, weekBefore, isTravelAttribute } = client<{
+        eventWindow(statement: string, fact: { endsAt: null; travel: boolean }, now: number): { firstDay: string | null; endsAt: string | null };
+        weekBefore(day: string, now: number): string | null;
+        isTravelAttribute(a: string | null): boolean;
+      }>('news-harness/persona-management/fact-rules');
+      const { firstDay, endsAt } = eventWindow(options[0], { endsAt: null, travel: isTravelAttribute(landing.attribute) }, Date.now());
+      const days = { startsAt: firstDay, weekBefore: firstDay ? weekBefore(firstDay, Date.now()) : null, endsAt };
+      return { cardId, options, roles, topSkillId: top?.skillId ?? null, plans, replaces, ask: top?.ask ?? null, days };
     },
 
-    async addFact(cardId, option, mode) {
+    async addFact(cardId, option, mode, days) {
       const card = typeof cardId === 'string' ? cards.get(cardId) : undefined;
       if (!card) throw new PodError('unknown_card', 'That fact card is no longer held.', 'ask for the fact card again');
       if (!Number.isInteger(option) || option < 0 || option >= card.options.length) throw bad('option must be the index of one of the card options.');
@@ -475,6 +499,8 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       const { commitFactCard } = client<{
         commitFactCard(input: object): Promise<{ resolution: { outcome: string; factId: string | null; statement: string; replaced?: { statement: string; attribute: string | null } } }>;
       }>('chat-session/cards/fact-card-plan');
+      checkDays(days);
+      const before = new Set((await factService().getFacts()).map((f) => f.id));
       let resolution;
       try {
         ({ resolution } = await commitFactCard({
@@ -491,6 +517,20 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       }
       if (!resolution.factId) throw writeFailed();
       if (resolution.replaced) replaced.set(resolution.factId, resolution.replaced);
+      const { setFactStartsAt, setFactEndsAt } = client<{ setFactStartsAt(id: string, day: string | null): Promise<void>; setFactEndsAt(id: string, day: string | null): Promise<void> }>(
+        'database/services/fact-expiry',
+      );
+      try {
+        // The end first: the client keeps a start at or before it.
+        if (days?.endsAt !== undefined) await setFactEndsAt(resolution.factId, days.endsAt);
+        if (days?.startsAt !== undefined) await setFactStartsAt(resolution.factId, days.startsAt);
+      } catch {
+        // Without its days the fact would last for good, and a second try would add it twice.
+        // The client answers with the old fact when the person already had these words: that one stays.
+        if (!before.has(resolution.factId)) await answers().takeBackOnboardingFact(resolution.factId, resolution.replaced ?? null);
+        replaced.delete(resolution.factId);
+        throw writeFailed();
+      }
       return { outcome: resolution.outcome as 'added' | 'kept-both' | 'replaced', factId: resolution.factId, statement: resolution.statement };
     },
 

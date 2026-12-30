@@ -158,6 +158,12 @@ test('chat: Follow on an article the pod does not hold proposes the story, and t
     assert.equal((await call(pod, 'chat.open', { article: 'unknown-id' })).error?.code, 'not_found');
     assert.equal(w.model.bodies.length, asked, 'an unknown article reaches no model');
 
+    // The feedback sheet hands its answers over, and the model is told they are saved already.
+    await ok(pod, 'chat.open', { article: 'z1', feedback: { answers: [{ cause: 'config', question: 'Wrong place for me', answer: 'Germany' }], screen: 'Anything else?' } });
+    const told = await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.length > 0, 'the answer');
+    assert.equal(told.messages[0].text, `I don't want articles like this: "Zelborg closes its old bridge". Help me adjust my suggestions.`);
+    assert.match(JSON.stringify(w.model.bodies.slice(asked)), /FEEDBACK GIVEN.*Wrong place for me: Germany \(applied\)/);
+
     const opened = await ok(pod, 'chat.open', { article: 'z1', follow: true });
     assert.deepEqual(opened.openedOn, { kind: 'article', article: 'z1', title: 'Zelborg closes its old bridge' });
     const shown = await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.some((m: any) => m.cards.some((c: any) => c.kind === 'follow')), 'the follow card');

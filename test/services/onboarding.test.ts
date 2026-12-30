@@ -161,3 +161,43 @@ test('a story followed while a read is under way shows its news at once, one car
     await w.close();
   }
 });
+
+test('a fact read: typed words alone without a country; a reading that says the same replaces them; its days are saved', async () => {
+  const asked: string[] = [];
+  const statement = 'On a Japan trip from 3 May 2031 to 20 May 2031';
+  const w = await world({
+    model: {
+      responder: (body) => {
+        const text = JSON.stringify(body);
+        if (!text.includes('Japan trip in May')) return 'ok';
+        asked.push(text);
+        return JSON.stringify({ versions: [{ fact: 1, display: statement, statement, kind: 'generic', same: true }], things: ['Japan trip in May'], ask: { question: 'For work?', options: ['Yes', 'No'] } });
+      },
+    },
+  });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await pod.ask('holdReads', true);
+    const bare = await ok(pod, 'onboarding.factCard', 'Japan trip in May');
+    assert.deepEqual([bare.options, bare.ask, asked.length], [['Japan trip in May'], null, 0], 'no country, so no model call');
+
+    await ok(pod, 'onboarding.saveCountry', 'NL');
+    const card = await ok(pod, 'onboarding.factCard', 'Japan trip in May');
+    assert.deepEqual(card.options, [statement], 'the typed words are left out');
+    assert.deepEqual(card.ask, { question: 'For work?', options: ['Yes', 'No'] });
+    assert.doesNotMatch(asked[0], /News asked for from/, 'the home country is known');
+    assert.deepEqual([card.days.startsAt, card.days.endsAt], ['2031-05-03', '2031-05-20']);
+    assert.ok(card.days.weekBefore < card.days.startsAt);
+
+    const facts = async () => (await ok(pod, 'facts.cards')).facts;
+    const before = (await facts()).length;
+    assert.equal((await call(pod, 'onboarding.addFact', card.cardId, 0, 'replace-or-add', { endsAt: '2020-01-01' })).error?.code, 'bad_day');
+    assert.equal((await facts()).length, before, 'nothing was saved');
+    const added = await ok(pod, 'onboarding.addFact', card.cardId, 0, 'replace-or-add', { startsAt: card.days.weekBefore, endsAt: card.days.endsAt });
+    const saved = (await facts()).find((f: { id: string }) => f.id === added.factId);
+    assert.deepEqual([saved.startsAt, saved.endsAt], [card.days.weekBefore, '2031-05-20']);
+  } finally {
+    await w.close();
+  }
+});

@@ -23,6 +23,7 @@ export interface DataServerInfo {
   limits: string[];
   placesNotLoaded: boolean;
 }
+export const UNKNOWN_SERVER: DataServerInfo = { limits: ALL_LIMITS, placesNotLoaded: false };
 
 async function ask<T>(cfg: LoadedConfig, query: string): Promise<{ ok: boolean; data?: T }> {
   const res = await fetch(cfg.dataServer.graphqlUrl, {
@@ -39,11 +40,10 @@ async function ask<T>(cfg: LoadedConfig, query: string): Promise<{ ok: boolean; 
  * whether its places are loaded. Any refusal gives the full list.
  */
 export async function fetchLimits(cfg: LoadedConfig): Promise<DataServerInfo> {
-  const unknown = { limits: ALL_LIMITS, placesNotLoaded: false };
   try {
     const shape = await ask<{ __type?: { fields?: { name: string; args?: { name: string }[] }[] } }>(cfg, '{ __type(name: "Query") { fields { name args { name } } } }');
     const fields = shape.data?.__type?.fields;
-    if (!shape.ok || !fields) return unknown;
+    if (!shape.ok || !fields) return UNKNOWN_SERVER;
     const has = ([query, arg]: [string, string?]) => {
       const field = fields.find((f) => f.name === query);
       return !!field && (!arg || (field.args ?? []).some((a) => a.name === arg));
@@ -53,7 +53,7 @@ export async function fetchLimits(cfg: LoadedConfig): Promise<DataServerInfo> {
     const status = await ask<{ newsServerStatus?: { placesSeeded?: boolean } }>(cfg, '{ newsServerStatus { placesSeeded } }').catch(() => null);
     return { limits, placesNotLoaded: status?.data?.newsServerStatus?.placesSeeded === false };
   } catch {
-    return unknown;
+    return UNKNOWN_SERVER;
   }
 }
 
@@ -207,6 +207,8 @@ export function judge(s: Snapshot, paused: boolean, returned = 0, now = Date.now
   return { state, hint, nextReadAt };
 }
 
+export const lastRunAtOf = (s: Snapshot): string | null => (s.lastRunMs === null ? null : new Date(s.lastRunMs).toISOString());
+
 export function buildStatus(cfg: LoadedConfig, control: Control, s: Snapshot, picks: number, server: DataServerInfo): PodStatus {
   const paused = control.get().paused;
   return {
@@ -215,7 +217,7 @@ export function buildStatus(cfg: LoadedConfig, control: Control, s: Snapshot, pi
     everyMinutes: control.get().everyMinutes,
     readingNow: s.readingNow,
     firstReadDone: s.lastRunMs !== null,
-    lastRunAt: s.lastRunMs === null ? null : new Date(s.lastRunMs).toISOString(),
+    lastRunAt: lastRunAtOf(s),
     nextReadAt: nextReadAtOf(s, paused),
     unscored: s.unscored,
     counts: { facts: s.facts, topics: s.topics, topicsPending: s.topicsPending, picks },

@@ -1,5 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { defaultResponder } from '../../src/testing';
 import { call, killAll, ok, startServicesPod, until, world } from './helpers';
 
 after(killAll);
@@ -33,8 +34,9 @@ test('followed stories: follow by text, grow with reads, fold copies, page, mark
     assert.deepEqual(await ok(pod, 'followed.follow', { text: 'Utrecht tram line' }), { ...followed, state: 'already', hint: followed.hint.replace('Following this story.', 'This story was already followed.') });
 
     // The follow starts a read, and the read grows the story.
-    const grown = await until(() => ok(pod, 'followed.list'), (r: any) => r.stories[0]?.articles === 3, 'the story to grow');
+    const grown = await until(() => ok(pod, 'followed.list'), (r: any) => r.stories[0]?.articles === 2, 'the story to grow');
     const [story] = grown.stories;
+    assert.equal(story.articles, 2, 'two reports of one story count once, as in the app');
     assert.deepEqual(
       { id: story.id, title: story.title, titleIsAi: story.titleIsAi, newCount: story.newCount, status: story.status, latest: story.latest?.id },
       { id: followed.id, title: 'Utrecht tram line', titleIsAi: true, newCount: 1, status: 'active', latest: 't3' },
@@ -118,6 +120,9 @@ test('followed stories without an AI service: the follow is saved and the hint s
     const followed = await ok(pod, 'followed.follow', { text: 'Utrecht tram line' });
     assert.equal(followed.state, 'followed');
     assert.match(followed.hint, /reading needs an AI service/);
+    assert.deepEqual([(await ok(pod, 'followed.page', followed.id)).grows, (await ok(pod, 'followed.page', followed.id)).entries], [false, []]);
+    assert.deepEqual(await ok(pod, 'followed.ideas'), { rows: [] });
+    assert.deepEqual(await ok(pod, 'followed.trending'), { rows: [], settled: true });
     assert.doesNotMatch(followed.hint, /—/);
     assert.deepEqual((await ok(pod, 'followed.list')).stories.map((s: any) => [s.id, s.articles, s.latest]), [[followed.id, 0, null]]);
 
@@ -170,11 +175,101 @@ test('keep articles for: a new follow keeps 2 days, a shorter setting deletes ol
     assert.deepEqual(await ok(pod, 'followed.setKeepFor', id, '1w'), { keepFor: '1w' });
     assert.deepEqual(await heads(), ['new', 'undated', 'week'], 'older than a week goes; an unknown date stays');
     assert.equal((await listed()).gaps.length, 1, 'a gap inside the keep stays');
+    await pod.ask('client', { file: 'database/services/saved-article-suggestion-service', fn: 'saveStandaloneArticle', args: [{ _id: 'week', title: 'Rent cap week', pubDate: new Date(Date.now() - 4 * day).toISOString() }] });
     assert.deepEqual(await ok(pod, 'followed.setKeepFor', id, '2d'), { keepFor: '2d' });
-    assert.deepEqual(await heads(), ['new', 'undated']);
+    assert.deepEqual(await heads(), ['new', 'undated', 'week'], 'a bookmarked article stays');
     assert.deepEqual((await listed()).gaps, [], 'a gap that ended before the keep goes');
     assert.deepEqual(await ok(pod, 'followed.setKeepFor', id, 'always'), { keepFor: 'always' });
     assert.equal((await listed()).keepFor, 'always');
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
+test('a whole story: copies folded with their own source, new marks, nothing marked until seen', async () => {
+  const articles = [
+    { _id: 't1', title: 'Tramlijn Utrecht gaat eindelijk open', title_en: 'Utrecht tram line finally opens', language_code: 'nl', country_code: 'NLD', publication_name: 'Kade', story_key: 'tram', pubDate: at(-120) },
+    { _id: 't2', title: 'Utrecht oeffnet die neue Strassenbahnlinie', title_en: 'Utrecht opens its new tram line', language_code: 'de', country_code: 'DEU', publication_name: 'Hafen', story_key: 'tram', pubDate: at(-60) },
+    { _id: 't3', title: 'Tram line delays expected all week', pubDate: at(5) },
+  ];
+  const w = await world({ articles, topics: { 'utrecht tram line': ['t1', 't2', 't3'] } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const { id } = await ok(pod, 'followed.follow', { text: 'Utrecht tram line' });
+    await until(() => ok(pod, 'followed.list'), (r: any) => r.stories[0]?.articles === 2, 'the story to grow');
+    await until(() => pod.ask('readsRunning'), (r) => r === false, 'reads to finish');
+
+    const page = await ok(pod, 'followed.page', id);
+    assert.deepEqual([page.grows, page.articles, page.story.articles, page.story.newCount], [true, 2, 2, 1]);
+    assert.deepEqual(page.entries.map((e: any) => [e.article.id, e.isNew, e.copies.map((c: any) => c.id)]), [['t3', true, []], ['t1', false, ['t2']]]);
+    const [head, [copy]] = [page.entries[1].article, page.entries[1].copies];
+    assert.deepEqual([head.title, head.titleEn, head.lang, head.country, head.publisher, head.url], ['Tramlijn Utrecht gaat eindelijk open', 'Utrecht tram line finally opens', 'nl', 'NLD', 'Kade', 'https://example.com/t1']);
+    assert.deepEqual([copy.lang, copy.country, copy.publisher, copy.storyId], ['de', 'DEU', 'Hafen', id], 'a filter can match on a copy');
+    assert.doesNotMatch(JSON.stringify(page), /Details of/, 'no article text');
+    assert.equal((await ok(pod, 'followed.list')).stories[0].newCount, 1, 'the page marks nothing');
+
+    assert.deepEqual(await ok(pod, 'followed.seen', id), { ok: true });
+    const after = await ok(pod, 'followed.page', id);
+    assert.deepEqual([after.story.newCount, after.entries.map((e: any) => e.isNew)], [0, [false, false]]);
+    assert.deepEqual(await ok(pod, 'followed.seen', id), { ok: true });
+    assert.equal((await call(pod, 'followed.seen', 'nope')).error?.code, 'unknown_story');
+    assert.equal((await call(pod, 'followed.page', 'nope')).error?.code, 'unknown_story');
+
+    // Removing the shown article takes its copies too.
+    await ok(pod, 'followed.removeArticle', id, 't1');
+    assert.deepEqual((await ok(pod, 'followed.page', id)).entries.map((e: any) => [e.article.id, e.copies]), [['t3', []]]);
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
+test('stories to follow come from real headlines: asked once, a followed one hidden, a partial list asked again after a pause', async () => {
+  const articles = [
+    { _id: 'h1', title: 'Utrecht tram line opens after ten years', country_code: 'NLD', pubDate: at(-60) },
+    { _id: 'h2', title: 'Harbour strike stops the ferries', country_code: 'USA', pubDate: at(-30) },
+  ];
+  const asks: string[] = [];
+  const responder = (body: any) => {
+    const user = String([...body.messages].reverse().find((m: any) => m.role === 'user')?.content ?? '');
+    if (user.includes('Place hints')) {
+      asks.push('trending');
+      // The country's headline is number 1, then the world's two; 0 is a place and is never offered.
+      return JSON.stringify({ hints: [{ text: 'Utrecht tram line', headline: 1 }, { text: 'Harbour strike', headline: 3 }, { text: 'Utrecht news', headline: 0 }] });
+    }
+    if (user.includes('Headlines from')) {
+      asks.push('ideas');
+      return JSON.stringify({ national: [{ search: 'Utrecht tram line', headline: 1, kind: 'plan', news: 'months', person: 'none' }], small: [] });
+    }
+    return defaultResponder(body);
+  };
+  const w = await world({ articles, model: { responder } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'onboarding.saveCountry', 'NL');
+
+    const today = await ok(pod, 'followed.trending');
+    assert.equal(today.settled, true);
+    assert.deepEqual(today.rows.map((r: any) => r.label).sort(), ['Harbour strike', 'Utrecht tram line']);
+    assert.ok(today.rows.every((r: any) => r.search === r.label));
+    assert.deepEqual((await ok(pod, 'followed.ideas')).rows, [{ label: 'Utrecht tram line', search: 'Utrecht tram line' }]);
+
+    // A followed story is not offered in Trending again, and no list is asked twice at once.
+    await ok(pod, 'followed.follow', { text: 'Harbour strike' });
+    assert.deepEqual((await ok(pod, 'followed.trending')).rows.map((r: any) => r.label), ['Utrecht tram line']);
+    await ok(pod, 'followed.ideas');
+    assert.deepEqual(asks.filter((a) => a === 'trending').length, 1);
+
+    // The ideas had no checked world stories, so they are asked again after ten minutes; Trending was whole.
+    const before = asks.filter((a) => a === 'ideas').length;
+    await pod.ask('later', 11 * 60_000);
+    await ok(pod, 'followed.ideas');
+    await ok(pod, 'followed.trending');
+    assert.ok(asks.filter((a) => a === 'ideas').length > before);
+    assert.equal(asks.filter((a) => a === 'trending').length, 1);
     await pod.ask('stop');
   } finally {
     await w.close();

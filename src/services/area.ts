@@ -2,7 +2,8 @@
 // `{ <area>, clear?, stop? }`: `clear` forgets what it holds in memory, `stop` ends its work.
 import type { PodPaths } from '../config';
 import type { Level } from '../host/telemetry';
-import type { PodServices } from '../plugin-api';
+import type { PodProblem, PodServices } from '../plugin-api';
+import { client } from './client';
 import { PodError } from './ledger';
 
 export interface AreaDeps {
@@ -21,8 +22,18 @@ export interface AreaDeps {
   dropAll(): void;
   /** Sends one `changed` event, for a change no table shows. */
   poke(): void;
+  /** What keeps the pod from reading, from this computer alone: no request, and nothing is written. */
+  problems(): Promise<{ problems: PodProblem[]; lastRunAt: string | null }>;
   /** Starts a read; answers as `reading.readNow`. */
   readNow(): Promise<string>;
+}
+
+/** The client turns country codes one way only. */
+export function alpha2Of(alpha3: string): string | null {
+  const { alpha2ToAlpha3 } = client<{ alpha2ToAlpha3(alpha2: string): string | null }>('explore/scopes');
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const a of A) for (const b of A) if (alpha2ToAlpha3(a + b) === alpha3) return a + b;
+  return null;
 }
 
 /** A member whose code is not written yet. */

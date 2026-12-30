@@ -18,7 +18,7 @@ import { createNewsSource } from './news-source';
 import { createOnboarding } from './onboarding';
 import { createProfile, readSetup } from './profile';
 import { createStories } from './stories';
-import { buildStatus, fetchLimits, judge, takeSnapshot } from './status';
+import { buildStatus, fetchLimits, judge, lastRunAtOf, problemsOf, takeSnapshot, UNKNOWN_SERVER, type DataServerInfo } from './status';
 import { watchFinishedStories, watchTopicsReady } from './watchers';
 import { createActivity } from './activity';
 import { createArticle } from './article';
@@ -38,6 +38,9 @@ import { client } from './client';
 import { dropAllUndo, undo } from './undo';
 
 export { PodError } from './ledger';
+
+/** How long a status waits, once after a start, to learn what the news server offers. */
+const FIRST_ANSWER_MS = 2000;
 
 /** `meraNewsBase` replaces https://api.mera.news, for tests only. */
 export function createServices(context: ServicesContext & { meraNewsBase?: string }): { services: PodServices; stop(): void } {
@@ -70,6 +73,14 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
   const running = targets.length > 0;
   // Asked once, in the background: a plugin that needs it waits for the answer.
   const dataServer = fetchLimits(cfg);
+  let known: DataServerInfo | undefined;
+  // A status asked while a server that does not answer is still being tried must not wait for it.
+  let giveUp: NodeJS.Timeout | undefined;
+  const soon = Promise.race([dataServer, new Promise<DataServerInfo>((resolve) => (giveUp = setTimeout(resolve, FIRST_ANSWER_MS, UNKNOWN_SERVER)))]);
+  void dataServer.then((info) => {
+    known = info;
+    clearTimeout(giveUp);
+  });
   const profile = createProfile(() => dataServer, () => !!cfg.ai);
   const news = createNewsService(cfg);
   // Before the first read of the Feed: a story the assistant left out is never a pick.
@@ -162,6 +173,10 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
       for (const area of each) area.clear?.();
     },
     poke: changes.poke,
+    async problems() {
+      const snapshot = await takeSnapshot(snapshotInputs);
+      return { problems: problemsOf(snapshot), lastRunAt: lastRunAtOf(snapshot) };
+    },
     readNow: () => services.reading.readNow(),
   };
   const areas = {
@@ -251,8 +266,9 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
         return (require('mera-news-client/dist/lib/scheduler/AppScheduler') as { AppScheduler: { trigger(name: string): Promise<string> } }).AppScheduler.trigger('feed-sync');
       },
       async status() {
-        const [snapshot, picks, known, setup] = await Promise.all([takeSnapshot(snapshotInputs), feed(), dataServer, readSetup(!!cfg.ai)]);
-        return { ...buildStatus(cfg, control, { ...snapshot, reasons: reasonsOn() }, picks.length, known), ...(setup.complete ? {} : { setup }) };
+        // The website asks this after every change, so it only reads: no pick is numbered here.
+        const [snapshot, { candidates }, server, setup] = await Promise.all([takeSnapshot(snapshotInputs), readFeed(stories.leftOut()), known ?? soon, readSetup(!!cfg.ai)]);
+        return { ...buildStatus(cfg, control, { ...snapshot, reasons: reasonsOn() }, candidates.length, server), ...(setup.complete ? {} : { setup }) };
       },
       async set(change) {
         if (change.paused !== undefined) control.setPaused(change.paused);
@@ -266,6 +282,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
     services,
     stop() {
       stopping.abort();
+      clearTimeout(giveUp);
       changes.stop();
       stopTopics();
       stopStories();

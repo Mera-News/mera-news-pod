@@ -53,6 +53,8 @@ export interface ViewContext {
   storyOfCluster: ReadonlyMap<string, string>;
   /** The filter each kept row had matched, by suggestion id. */
   filters: Readonly<Record<string, string>>;
+  /** Suggestion ids Mera is rating right now. */
+  reading: ReadonlySet<string>;
   /** False with no AI service, or with reasons turned off: no note is on its way. */
   writesNotes: boolean;
 }
@@ -115,6 +117,7 @@ export async function viewContext(hasAi: boolean): Promise<ViewContext> {
     storyOfArticle: new Map(active.flatMap((s) => (s.memberArticleIds ?? []).map((id): [string, string] => [id, s.id]))),
     storyOfCluster: new Map(active.flatMap((s) => (s.stableClusterId ? [[s.stableClusterId, s.id] as [string, string]] : []))),
     filters: client<{ useHardFilterLabelStore: { getState(): { labels: Record<string, string> } } }>('stores/hard-filter-label-store').useHardFilterLabelStore.getState().labels,
+    reading: client<{ useForYouStore: { getState(): { relevanceRun: { reading: ReadonlySet<string> } | null } } }>('stores/for-you-store').useForYouStore.getState().relevanceRun?.reading ?? new Set(),
     writesNotes: hasAi && reasonsOn(),
   };
 }
@@ -218,11 +221,10 @@ export const viewOfNews = (a: NewsRow, c: ViewContext): ArticleView =>
 
 const LEVELS: Record<string, PickLevel> = { EMERGENCY: 'emergency', HIGH: 'high', MEDIUM: 'medium', LOW: 'low' };
 
-/** `reading` is never answered here: a caller that knows the row is being rated right now replaces `notRead`. */
 function noteState(row: SuggestionRow, c: ViewContext): NoteState {
   const { isNotRead, isReadBelowGate } = client<{ isNotRead(row: SuggestionRow): boolean; isReadBelowGate(row: SuggestionRow): boolean }>('feed-ordering/pending-visibility');
   if (row.reason?.trim()) return 'reason';
-  if (isNotRead(row)) return 'notRead';
+  if (isNotRead(row)) return c.reading.has(row._id) ? 'reading' : 'notRead';
   if (row.status === 'excluded' || isReadBelowGate(row)) return 'discarded';
   if (!c.writesNotes) return 'off';
   return row.status === 'reason_pending' ? 'writing' : 'failed';
@@ -233,7 +235,7 @@ export function pickOf(row: SuggestionRow, c: ViewContext, facts: ReadonlyMap<st
   const state = noteState(row, c);
   return {
     ...viewOfSuggestion(row, c),
-    level: state === 'notRead' ? null : (LEVELS[client<{ bandOf(relevance: number | null): string }>('news-harness/feed-select/ownership').bandOf(row.relevance)] ?? null),
+    level: state === 'notRead' || state === 'reading' ? null : (LEVELS[client<{ bandOf(relevance: number | null): string }>('news-harness/feed-select/ownership').bandOf(row.relevance)] ?? null),
     note: {
       state,
       text: state === 'reason' ? row.reason!.trim() : null,

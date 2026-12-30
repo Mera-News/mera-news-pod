@@ -215,7 +215,7 @@ export interface FollowedStoryView {
   titleIsAi: boolean;
   /** Stories added since the person last looked, shared with the Mera News app. */
   newCount: number;
-  /** Articles on its timeline, copies of one story included. */
+  /** Stories on its timeline: copies of one count once. */
   articles: number;
   /** The newest article on its timeline. */
   latest: FollowedArticle | null;
@@ -620,6 +620,8 @@ export interface RelatedPage extends Page<ArticleView> {
   restarted: boolean;
   /** A report by a publication the person subscribes to. */
   subscribed: ArticleView | null;
+  /** About how many reports there are in all, `moreReports` included: on the first page only, null when not known. */
+  count: number | null;
 }
 
 /** One level of "What's wrong with this story?". */
@@ -648,7 +650,13 @@ export interface FeedbackView {
   title: string;
   because: string | null;
   root: FeedbackLevel;
-  answers: { leaf: string; said: Words }[];
+  answers: FeedbackAnswer[];
+}
+/** An answer given since the menu was last closed. `cause`: it changed the profile, or names a mistake of Mera's or of the publisher's. */
+export interface FeedbackAnswer {
+  leaf: string;
+  said: Words;
+  cause: 'config' | 'system' | 'source';
 }
 
 // Profile
@@ -756,9 +764,13 @@ export interface FoundPlaces {
   towns: { place: PlaceRef; name: string; region: string | null; country: string; open: number | null }[];
   /** False when the news server cannot look up towns. */
   towned: boolean;
+  /** The town search failed; the countries still stand. */
+  failed?: true;
 }
 export interface FoundPublications {
   publications: { publisherId: string; name: string; country: string | null; countryName: string | null; open: number | null }[];
+  /** The search over every publication failed; the ones shown are of the reader's country only. */
+  failed?: true;
 }
 
 export type PublicationChoice = 'none' | 'hidden' | 'preferred' | 'subscribed';
@@ -777,8 +789,12 @@ export interface PublicationRow extends PublicationRef {
   fromCountry: string | null;
 }
 export interface PublicationPage extends PublicationRow {
+  /** The name to draw. `name` is the one preferences go by: send that one back. */
+  shownName: string;
   /** The news server knows this publication. */
   known: boolean;
+  /** The news server could not be asked: only what this computer knows is here. */
+  failed?: true;
   official: 'government' | 'agency' | null;
   homepage: string | null;
   languages: string[];
@@ -869,6 +885,13 @@ export interface Offer {
   /** Saying yes removes a fact. */
   takesFact: boolean;
 }
+/** What the feedback sheet hands the chat: every answer in the words shown, and the screen it was left from. */
+export interface FeedbackHandoff {
+  answers: { cause: 'config' | 'system' | 'source'; question: string; answer?: string }[];
+  screen: string;
+  /** The fact that brought the story. */
+  fact?: string;
+}
 /** A notification in the Inbox. `opens` is what a click on it does. */
 export interface Note {
   id: string;
@@ -877,11 +900,13 @@ export interface Note {
   at: string;
   title: Words;
   body: Words;
-  opens: { chat: ChatPage; draft?: string } | { article: string } | { ended: true } | { plan: true } | null;
+  /** `note` is sent as the reader's first message (chat.open's `note`); `draft` only fills the box. */
+  opens: { chat: ChatPage; draft?: string; note?: Words } | { article: string } | { ended: true } | { plan: true } | null;
 }
 export interface TuneUp {
   changes: { id: string; text: string }[];
-  questions: { id: string; question: string; why: string; options: Words[]; picked: number }[];
+  /** `conflicts`: English headlines of stories the reader liked that speak against the change. */
+  questions: { id: string; question: string; why: string; conflicts: string[]; options: Words[]; picked: number }[];
 }
 
 // Settings and setup
@@ -954,10 +979,11 @@ export interface PodServices {
   chat: {
     /**
      * Opens the chat on a page, on an article (by id; `follow` also asks Mera to follow its story),
-     * or on following a story. A turn still running keeps its conversation whatever is asked; else a
+     * or on following a story. `note` on a page is sent as the reader's first message. `feedback` on an
+     * article hands over the answers already given in the feedback sheet. A turn still running keeps its conversation whatever is asked; else a
      * different context starts a new conversation.
      */
-    open(on: { page: ChatPage; subject?: string } | { article: string; follow?: true } | { followStory: true; draft?: string }): Promise<ChatView>;
+    open(on: { page: ChatPage; subject?: string; note?: string } | { article: string; follow?: true; feedback?: FeedbackHandoff } | { followStory: true; draft?: string }): Promise<ChatView>;
     /** Sends 1 to 2000 characters. Not accepted while a turn runs or the chat is blocked. */
     send(text: string): Promise<{ accepted: boolean }>;
     /** Ends the running turn; the text so far stays. */
@@ -1169,7 +1195,8 @@ export interface PodServices {
     /** One story with its whole timeline, at most 2,000 articles. Marks nothing. */
     page(id: string): Promise<StoryPage>;
     /** Clears the story's new count, also in the Mera News app: only for a story the person opened. */
-    seen(id: string): Promise<{ ok: true }>;
+    /** Without an id: the page of followed stories was opened, which puts out its first dot. */
+    seen(id?: string): Promise<{ ok: true }>;
     /** Stories Mera suggests from the profile, for an empty Follow a story. */
     ideas(): Promise<{ rows: StoryIdea[] }>;
     /** Stories to follow from today's headlines. `settled` is false while they are still being found. */
@@ -1203,7 +1230,8 @@ export interface PodServices {
   /** Contract version 2 and later. "What's wrong with this story?", by article id. */
   feedback: {
     open(id: string): Promise<FeedbackView>;
-    answer(id: string, a: { leaf: string; path: string[]; value?: string }): Promise<{ said: Words }>;
+    /** On the level `wrong_place`, the leaf without a `value` means none of its places: Mera looks for the right one again. */
+    answer(id: string, a: { leaf: string; path: string[]; value?: string }): Promise<Omit<FeedbackAnswer, 'leaf'>>;
     /** Ends it. Null when nothing was answered. */
     close(id: string): Promise<({ changed: number; mistakes: number } & Undo) | null>;
   };
@@ -1223,7 +1251,7 @@ export interface PodServices {
   /** Contract version 2 and later. The person's places and publications, and their news. */
   explore: {
     tabs(): Promise<ExploreTabs>;
-    /** `setup`: the first country also becomes the person's own country. */
+    /** `setup`: the first country is also saved as the person's own place, and its town as their home town. */
     add(what: ExploreAdd, opts?: { setup?: true }): Promise<ExploreTabs & { side: Side; open: number }>;
     remove(side: Side, id: string): Promise<ExploreTabs & Undo>;
     order(side: Side, ids: string[]): Promise<ExploreTabs>;
@@ -1259,7 +1287,8 @@ export interface PodServices {
   };
   /** Contract version 2 and later. */
   activity: {
-    figures(): Promise<ActivityFigures>;
+    /** `country` (alpha-3) keeps only its publications; the other figures stay whole. */
+    figures(q?: { country?: string }): Promise<ActivityFigures>;
     /** What was opened in the last 30 days, one entry per article. `day` is YYYY-MM-DD. */
     opened(q: { day?: string; language?: string }): Promise<{ visits: Visit[] }>;
   };

@@ -96,7 +96,7 @@ function Panel({ page, feed }: { page: FeedPage; feed: Feed }) {
     <div className="flex flex-col gap-2 px-4 pb-3 md:px-5">
       {message && <p className="text-body text-ink">{message}</p>}
       {sentence && <p className="text-small text-ink-3">{sentence}</p>}
-      <dl className="grid gap-1 text-small">
+      <dl className="grid max-w-[480px] gap-1 text-small">
         {rows.map(
           ([key, value]) =>
             value !== null && (

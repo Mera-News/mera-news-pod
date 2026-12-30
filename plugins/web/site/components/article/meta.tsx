@@ -29,9 +29,9 @@ export function PublicationName({ a, plain, info }: { a: ArticleView; plain?: bo
 
 function Place({ a }: { a: ArticleView }) {
   return (
-    <span className="flex min-w-0 items-center justify-end gap-1">
-      {/* The place gives all its room before the language gives any. */}
-      {a.place && <span className="shrink-[9999] truncate">{a.place}</span>}
+    <span className="@container flex min-w-0 items-center justify-end gap-1">
+      {/* The place gives all its room before the language gives any, and goes when only a letter would be left. */}
+      {a.place && <span className="hidden shrink-[9999] truncate @min-[100px]:block">{a.place}</span>}
       {a.country && <span aria-hidden className="shrink-0">{flag(a.country)}</span>}
       {a.lang !== 'und' && <span className="max-w-24 truncate">{languageName(a.lang)}</span>}
     </span>

@@ -83,6 +83,8 @@ export function Frame({ children }: FrameProps): ReactNode {
   const layout = useLayout();
   const setup = useSetup().on;
   const chat = useChatRequest();
+  // The chat takes the whole window there: nothing under it may be reached.
+  const covered = !!chat && layout.phone;
   useOpeningTab();
   // Where each tab was left, so the rail can take the reader back there.
   useEffect(() => remember(location.pathname + location.search));
@@ -102,7 +104,7 @@ export function Frame({ children }: FrameProps): ReactNode {
       <div className="relative flex min-h-0 w-full flex-1">
         {layout.rail !== 'none' && <Rail />}
         {/* Setup's card: a column before the page from 1024, else under it. */}
-        <div className="flex min-w-0 flex-1 flex-col min-[1024px]:flex-row">
+        <div inert={covered} className="flex min-w-0 flex-1 flex-col min-[1024px]:flex-row">
           <main id={PAGE_AREA} className="relative min-h-0 min-w-0 flex-1">
             {children}
             {!setup && !chat && <MeraButton />}
@@ -127,7 +129,7 @@ export function Frame({ children }: FrameProps): ReactNode {
           </div>
         )}
       </div>
-      {layout.phone && <TabBar />}
+      {layout.phone && <TabBar inert={covered} />}
       <Sheets />
       <ConfirmHost />
     </>

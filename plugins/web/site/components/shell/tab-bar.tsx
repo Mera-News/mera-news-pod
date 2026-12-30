@@ -31,7 +31,7 @@ function useFolded(path: string) {
 }
 
 /** Under 768 px: the five tabs, icons only. */
-export function TabBar(): ReactNode {
+export function TabBar({ inert }: { inert?: boolean }): ReactNode {
   const tabs = useTabs();
   const setup = useSetup().on;
   // Setup's card points at the bar, so it stays.
@@ -39,6 +39,7 @@ export function TabBar(): ReactNode {
   return (
     <nav
       aria-label={t('web.shell.tabs')}
+      inert={inert}
       className={cn('fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-base pb-[env(safe-area-inset-bottom)] transition-transform duration-150 [[data-motion=off]_&]:transition-none', folded && 'translate-y-full focus-within:translate-y-0')}
     >
       {tabs.map((tab) => (

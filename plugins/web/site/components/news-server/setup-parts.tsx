@@ -32,7 +32,7 @@ export function Screen({ title, width, children }: { title: string; width: strin
 }
 
 /**
- * The buttons stay at the bottom edge; `start` stands apart, at the other end. A pane keeps 96 px free
+ * The buttons stay at the bottom edge; `start` stands apart, at the other end. A pane keeps 96 px free or more
  * under its last line, so the bar sticks above that: its shadow hides what would scroll by below it.
  */
 export function Footer({ start, above, children }: { start?: ReactNode; above?: ReactNode; children?: ReactNode }) {

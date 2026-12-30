@@ -76,8 +76,8 @@ function Column({ level, hidden, divided, ...pane }: { level: Level; hidden: boo
           ref={scroller}
           data-pane-scroller
           onScroll={(e) => setFar(e.currentTarget.scrollTop > e.currentTarget.clientHeight * 1.5)}
-          // 96 px under the last line: the Mera button and the bottom bar cover nothing.
-          className="flex h-full flex-col overflow-y-auto overscroll-contain pb-24"
+          // Room under the last line: the Mera button and the bottom bar cover nothing.
+          className="flex h-full flex-col overflow-y-auto overscroll-contain pb-24 max-md:pb-34"
         >
           <Context value={{ ...pane, scroller }}>{level.node}</Context>
         </div>

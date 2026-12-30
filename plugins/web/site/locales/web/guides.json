@@ -1,1 +1,157 @@
-{}
+{
+  "tutorials": {
+    "hintReveal": "Choose each one.",
+    "hintRevealSome": "Choose at least {{count}}.",
+    "hintSort": "Choose a card, then where it belongs.",
+    "hintSortPick": "Now choose where it belongs.",
+    "hintBeforeAfter": "Choose the card to flip it over.",
+    "chapters": {
+      "welcome": {
+        "title": "Welcome to Mera News",
+        "slides": {
+          "matching": { "headline": "Your life, not your habits", "body": "A nurse in a small town and a nurse in a capital city get different news here. Not because one of them read more, but because different things actually reach them." }
+        }
+      },
+      "facts": {
+        "slides": {
+          "to-topics": { "body": "\"I am a nurse\" turns into search phrases: hospital staffing, nursing pay, health policy. Those phrases go out to find news. Then what comes back is read against your facts, to work out the impact on you." },
+          "sort-them": { "body": "Choose a card, then where it belongs." },
+          "importance": { "body": "Open For you, then Profile, and choose a fact. Under Config, Show me sets how much of its news you see. The menu at the top edits or removes it. Try High and up before you remove it." },
+          "your-profile": { "body": "Everything Mera uses to find what affects you. Choose each one." },
+          "profile-or-story": { "reveal": { "profile": { "text": "This affects you, so it goes in your profile. Mera reads the news against it and works out the impact on your trip." } } }
+        }
+      },
+      "feed": {
+        "slides": {
+          "what-counts-as-read": {
+            "body": "Choose at least two to see what counts.",
+            "reveal": {
+              "open": { "text": "Opening the full story counts, which is no surprise." },
+              "act": { "text": "Giving feedback, saving it, following the story or sending it to Mera all count as read." }
+            }
+          },
+          "order-holds-still": { "body": "Mera works out the order once, when you open Mera News or refresh the Feed, and then leaves it alone. Nothing rearranges itself while you are halfway down the list." }
+        }
+      },
+      "teaching": { "subtitle": "One question, a reason and an undo." },
+      "privacy": { "subtitle": "What leaves this computer, and what never does." },
+      "following": {
+        "slides": {
+          "two-ways-in": {
+            "steps": {
+              "0": "On an article, open the ••• menu and choose Follow this story.",
+              "1": "Or use the Mera button and say what you want to keep up with."
+            }
+          },
+          "pick-the-scope": { "body": "Mera offers three or four scopes and you pick one. Nothing is followed until you do. Which would you pick for a court case?" },
+          "stop-following": { "headline": "Stopping is quick" }
+        }
+      },
+      "explore": {
+        "slides": {
+          "the-plus-chip": {
+            "choose": {
+              "places": { "feedback": "Your places add their countries on their own. For any other country, use the add button at the top of Explore." },
+              "sources": { "feedback": "Right. Choose it, type the country, then choose its name." }
+            }
+          },
+          "hide-a-chip": { "body": "Use the x on a country to remove its page. If the country comes from one of your places, the place stays in your profile and only the page goes." }
+        }
+      },
+      "library": {
+        "subtitle": "What you keep and open.",
+        "slides": {
+          "saved": { "body": "Choose the bookmark on any article to keep it. Saved articles stay on this computer until you remove them." },
+          "history": { "body": "Activity lists the publications you opened on their own site, and how often you go back. It stays on this computer." },
+          "stats": { "body": "Activity counts only what Mera already keeps on this computer. Nothing is tracked to make it." }
+        }
+      },
+      "sources": {
+        "slides": {
+          "the-two-badges": { "body": "Choose each one to see what it means, and what the absence of one does not mean." },
+          "mute-is-not-a-downrank": { "body": "Mark a publication Not preferred and its stories leave your feed. World and related stories can still show them. Choose each card and put it where it belongs." }
+        }
+      },
+      "filters": {
+        "slides": {
+          "made-from-a-story": { "choose": { "from-an-article": { "feedback": "Yes. Tell Mera in chat, or use \"What's wrong with this story?\" on the story itself. The filter is made from that story's real place, so it lines up exactly." } } }
+        }
+      },
+      "chat": {
+        "slides": {
+          "where-mera-is": { "body": "The round Mera button opens the chat, starting from the page you are on. Chat needs an AI service." },
+          "say-it-plainly": { "body": "No commands, no syntax. Choose a couple of examples." },
+          "nothing-until-you-tap": {
+            "headline": "Nothing happens until you say so",
+            "body": "When Mera decides something should change, it stages the change as a card and stops. Say the card has two choices. What happens if you type \"yes, do it\" instead of using the card?",
+            "choose": {
+              "applies-immediately": { "feedback": "It does not. Mera cannot know which of the two you mean, and it does not guess." },
+              "waits-for-your-tap": { "feedback": "Right. Only you can choose between them, so the card waits. When a card offers one small change, typing yes can be enough." }
+            }
+          },
+          "take-it-back": { "beforeAfter": { "before": "Show more of, Show less of, a new topic or a removed filter: choose Undo and it goes back as it was." } }
+        }
+      }
+    }
+  },
+  "web": {
+    "guides": {
+      "welcome": {
+        "stays-here": {
+          "headline": "It stays on this computer",
+          "body": "Choose each one to see what that means.",
+          "reveal": {
+            "about-you": { "label": "What it knows about you", "text": "Your facts, the stories you follow and what you have read are kept on this computer. Mera Labs keeps no copy of them." },
+            "what-leaves": { "label": "What actually leaves", "text": "Short topic phrases, like \"hospital staffing\", go to your news server to find stories. An AI service or AI app, if you use one, reads what it needs to pick your news." }
+          }
+        }
+      },
+      "teaching": {
+        "one-question": { "headline": "Tell Mera what is wrong", "body": "Every story has a button that asks \"What's wrong with this story?\". It is the quickest way to correct your Feed." },
+        "answer-it": {
+          "headline": "A few short answers",
+          "body": "So Mera knows exactly what to change.",
+          "steps": {
+            "0": "Choose the button on a story.",
+            "1": "Say what is wrong: your profile, the place or the site.",
+            "2": "Choose how much news you want because of that fact."
+          }
+        },
+        "be-precise": {
+          "headline": "The reason is the useful part",
+          "body": "Which of these gives Mera something to act on?",
+          "choose": {
+            "vague": { "label": "\"I did not like this one\"", "feedback": "Mera cannot tell whether it was the subject, the source or just today." },
+            "precise": { "label": "\"Wrong place for me\"", "feedback": "That is the one. Now there is something specific to act on." }
+          }
+        },
+        "undo": { "headline": "Undo is right there", "body": "When your answers change something, a short message appears with an Undo beside it. Use it and it is as though nothing happened." }
+      },
+      "privacy": {
+        "kept-here": { "headline": "The part about you is kept here", "body": "Your facts, the stories you follow, your places and everything you have read are kept on this computer. Mera Labs keeps no copy of your profile. Removing Mera News together with its data removes them for good." },
+        "what-goes-out": {
+          "headline": "What actually goes out",
+          "body": "The main things, and where each one goes.",
+          "steps": {
+            "0": "Short topic phrases and your searches go to your news server.",
+            "1": "The name of a place you add is looked up there too.",
+            "2": "Your profile and the articles to rate go to the AI service or AI app you chose, if you chose one."
+          }
+        },
+        "who-reads": {
+          "headline": "Who reads your news",
+          "body": "You choose: an AI service, your AI app or a model on this computer.",
+          "beforeAfter": {
+            "before": "The version we would love to tell you: this computer does all of it, always.",
+            "after": "What is actually true: it does only if you run a model here. An AI service or AI app elsewhere reads your profile and the articles it rates."
+          }
+        },
+        "all-at-home": { "headline": "Keep it at home, if you want", "body": "Run a model on this computer and your own news server, and your profile and topics stay here. Publishers still see your computer when it fetches their news or when you open their site." },
+        "mera-labs": { "headline": "What Mera Labs gets", "body": "With Mera's news server, Mera Labs receives your topic phrases and searches, under your news key. With your own news server, it receives neither." }
+      },
+      "following": {
+        "find": { "headline": "Searching the news", "body": "\"Search all news\" on Explore looks through the news your news server has. It is for \"what happened with that thing\", not for research." }
+      }
+    }
+  }
+}

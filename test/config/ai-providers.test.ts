@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AI_PROVIDERS, endpointQuirks, modelsPath, reasoningFor } from '../../src/ai-providers';
+import { AI_PROVIDERS, LARGE_MODEL, endpointQuirks, modelsPath, reasoningFor } from '../../src/ai-providers';
 
 const A = 'https://api.anthropic.com';
 
@@ -49,4 +49,10 @@ test("the local services suggest the Qwen3.8 27B model by each catalogue's own n
 
 test('a local origin gets token headroom for a model that thinks inside max_tokens', () => {
   assert.deepEqual(reasoningFor('http://127.0.0.1:11434', 'qwen3'), { headroomTokens: 1024 });
+});
+
+test('no service suggests a large model, and the lists leave them out', () => {
+  for (const p of AI_PROVIDERS) for (const m of [p.chatModel, p.relevanceModel]) if (m) assert.doesNotMatch(m, LARGE_MODEL, p.id);
+  for (const m of ['claude-opus-5-6', 'anthropic/claude-opus-5.6', 'claude-fable-5-2', 'gpt-6.2-astra', 'openai/gpt-6.2-astra', 'gemini-3.1-pro-preview', 'mistral-large-latest']) assert.match(m, LARGE_MODEL);
+  for (const m of ['claude-sonnet-5-6', 'claude-haiku-5-5', 'gpt-6-luna', 'gemini-4-hydrogen', 'mistral-small-latest', 'qwen3.8:27b']) assert.doesNotMatch(m, LARGE_MODEL);
 });

@@ -51,7 +51,16 @@ test('setup writes the launcher, the current link, launcher.json and the icon; r
     for (const s of ['<string>news.mera.app</string>', '<key>LSUIElement</key><true/>', '<key>CFBundleExecutable</key><string>Mera News</string>']) assert.ok(plist.includes(s), s);
     const exe = path.join(icon, 'Contents', 'MacOS', 'Mera News');
     assert.equal(fs.statSync(exe).mode & 0o777, 0o755);
-    assert.equal(fs.readFileSync(exe, 'utf8'), `#!/bin/sh\nexec '${app}/mera-news' "\${@:-open}"\n`);
+    assert.equal(
+      fs.readFileSync(exe, 'utf8'),
+      `#!/bin/sh
+if [ ! -x '${app}/mera-news' ]; then
+  [ $# -gt 0 ] || osascript -e 'display alert "Mera News cannot find its folder" message "Put the Mera News folder back where it was, or run the install command again."'
+  exit 0
+fi
+exec '${app}/mera-news' "\${@:-open}"
+`,
+    );
     assert.ok(fs.statSync(path.join(icon, 'Contents', 'Resources', 'icon.icns')).size > 0);
   } else if (process.platform === 'linux') {
     icon = path.join(home, '.local', 'share', 'applications', 'mera-news.desktop');
@@ -128,4 +137,74 @@ test('the launcher runs again on exit 75 and puts the previous version back when
   await setup({ appHome: app, versionDir: path.join(app, 'versions', '2'), platform: process.platform, home, icon: false });
   await assert.rejects(run(path.join(app, 'mera-news'), ['status'], { env }), (e: { code: number }) => e.code === 3);
   assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['2 status']);
+});
+
+const mac = process.platform === 'darwin';
+
+test('with desktopIcon the Desktop gets a link to the app, and removeIcon takes it away', { skip: !mac }, async () => {
+  const { home, app, versionDir } = homes();
+  const desktop = path.join(home, 'Desktop');
+  fs.mkdirSync(desktop);
+  const options = { appHome: app, versionDir, platform: process.platform, home, icon: true };
+
+  await setup(options);
+  assert.deepEqual(fs.readdirSync(desktop), [], 'nobody asked for a Desktop icon');
+
+  await setup({ ...options, desktopIcon: true });
+  await setup({ ...options, desktopIcon: true }); // again, with the link already there
+  assert.equal(fs.readlinkSync(path.join(desktop, 'Mera News')), path.join(home, 'Applications', 'Mera News.app'));
+
+  removeIcon({ appHome: app, platform: process.platform, home });
+  assert.deepEqual(fs.readdirSync(desktop), []);
+  assert.equal(fs.existsSync(path.join(home, 'Applications', 'Mera News.app')), false);
+});
+
+test("the person's own Desktop item of that name survives setup and removeIcon", { skip: !mac }, async () => {
+  const own: [string, (at: string) => void, (at: string) => unknown][] = [
+    ['file', (at) => fs.writeFileSync(at, 'mine'), (at) => fs.readFileSync(at, 'utf8')],
+    ['folder', (at) => (fs.mkdirSync(at), fs.writeFileSync(path.join(at, 'note'), 'mine')), (at) => fs.readdirSync(at)],
+    ['link', (at) => fs.symlinkSync('/somewhere/else', at), (at) => fs.readlinkSync(at)],
+  ];
+  for (const [kind, make, read] of own) {
+    const { home, app, versionDir } = homes();
+    const item = path.join(home, 'Desktop', 'Mera News');
+    fs.mkdirSync(path.dirname(item));
+    make(item);
+    const before = read(item);
+    await setup({ appHome: app, versionDir, platform: process.platform, home, icon: true, desktopIcon: true });
+    assert.deepEqual(read(item), before, `${kind} after setup`);
+    removeIcon({ appHome: app, platform: process.platform, home });
+    assert.deepEqual(read(item), before, `${kind} after removeIcon`);
+  }
+});
+
+test('a missing Desktop folder does not fail setup', { skip: !mac }, async () => {
+  const { home, app, versionDir } = homes();
+  await setup({ appHome: app, versionDir, platform: process.platform, home, icon: true, desktopIcon: true });
+  assert.ok(fs.existsSync(path.join(home, 'Applications', 'Mera News.app')));
+  assert.equal(fs.existsSync(path.join(home, 'Desktop')), false);
+  removeIcon({ appHome: app, platform: process.platform, home });
+});
+
+test('the macOS app with its launcher gone exits 0, and shows an alert only when a person opened it', { skip: !mac }, async () => {
+  const { home, app, versionDir } = homes();
+  await setup({ appHome: app, versionDir, platform: process.platform, home, icon: true });
+  fs.rmSync(path.join(app, 'mera-news'));
+
+  // A stand-in osascript: no window opens in a test.
+  const bin = path.join(path.dirname(home), 'bin');
+  const log = path.join(bin, 'osascript.log');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'osascript'), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${log}'\n`, { mode: 0o755 });
+  const exe = path.join(home, 'Applications', 'Mera News.app', 'Contents', 'MacOS', 'Mera News');
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+
+  // run() rejects on any exit code but 0. With an argument it is launchd asking, which must not get a window.
+  await run(exe, ['run'], { env });
+  assert.equal(fs.existsSync(log), false);
+  await run(exe, [], { env });
+  assert.equal(
+    fs.readFileSync(log, 'utf8'),
+    '-e\ndisplay alert "Mera News cannot find its folder" message "Put the Mera News folder back where it was, or run the install command again."\n',
+  );
 });

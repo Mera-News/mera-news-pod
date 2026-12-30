@@ -32,7 +32,7 @@ export function AiTeach({ onDone, onSkip }: { onDone: () => void; onSkip: () => 
           </div>
         </>
       )}
-      {step === 'yes' && <AiForm ai={null} focus only={notLocal} submitLabel="Test and save" onDone={onDone} onCancel={() => setStep('ask')} />}
+      {step === 'yes' && <AiForm ai={null} focus submitLabel="Test and save" onDone={onDone} onCancel={() => setStep('ask')} />}
       {step === 'no' && (
         <div className="flex flex-col gap-3">
           <button type="button" onClick={() => setStep('local')} className="rounded-[14px] border bg-card p-4 text-left hover:border-primary/60">

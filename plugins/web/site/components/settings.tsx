@@ -439,7 +439,14 @@ export function AiForm({
     setListError(null);
     try {
       const r = await post<{ models: string[] }>('/api/ai/models/', { baseUrl: url, ...(key.trim() ? { apiKey: key } : {}) });
-      if (n === asked.current) setModels(r.models);
+      if (n !== asked.current) return;
+      setModels(r.models);
+      // On this computer only a downloaded model works, so a suggested one that is not there makes way.
+      if (r.models.length && providers?.find((p) => p.baseUrl === url)?.local) {
+        const there = (m: string) => (r.models.includes(m) ? m : r.models[0]);
+        setChat(there);
+        setRelevance(there);
+      }
     } catch (e) {
       if (n === asked.current) (setModels(null), setListError(asError(e)));
     } finally {
@@ -491,10 +498,10 @@ export function AiForm({
       setApiKey('');
       listedWith.current = '';
     }
-    if (p.listsModels && url && same) void listModels(url, '');
+    if (p.listsModels && url && (same || p.local)) void listModels(url, '');
   };
 
-  const canList = !!hostOf(baseUrl) && (!!apiKey.trim() || isCurrent);
+  const canList = !!hostOf(baseUrl) && (!!apiKey.trim() || isCurrent || !!provider?.local);
   const same = !!ai && baseUrl === start.current.baseUrl && chat.trim() === start.current.chat && relevance.trim() === start.current.relevance && !apiKey.trim();
   const reasonsOnly = same && reasons !== ai.reasons;
   const unchanged = same && reasons === ai.reasons;
@@ -582,9 +589,10 @@ export function AiForm({
 
       {provider && (
         <>
-          {(provider.keyUrl || provider.termsUrl || provider.pricingUrl) && (
+          {(provider.keyUrl || provider.setupUrl || provider.termsUrl || provider.pricingUrl) && (
             <p className="-mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] max-md:text-[14px]">
               {provider.keyUrl && <ProviderLink href={provider.keyUrl}>Where do I find my key?</ProviderLink>}
+              {provider.setupUrl && <ProviderLink href={provider.setupUrl}>Get {provider.name}</ProviderLink>}
               {provider.termsUrl && <ProviderLink href={provider.termsUrl}>Terms</ProviderLink>}
               {provider.pricingUrl && <ProviderLink href={provider.pricingUrl}>Pricing</ProviderLink>}
             </p>
@@ -608,7 +616,8 @@ export function AiForm({
               <Hint id="ai-url-hint">Any service with a chat completions API.</Hint>
             </div>
           )}
-          <div className="flex flex-col gap-1.5">
+          {/* A model on this computer needs no key. */}
+          {!provider.local && <div className="flex flex-col gap-1.5">
             <Label htmlFor="ai-key">Key</Label>
             <Input
               id="ai-key"
@@ -623,7 +632,7 @@ export function AiForm({
               className={FIELD}
             />
             <Hint id="ai-key-hint">Kept on this computer.{isCurrent ? ' Leave it empty to keep the saved key.' : error ? ' Type the key again to save.' : ''}</Hint>
-          </div>
+          </div>}
           {modelField('ai-chat', 'Chat model', 'For chat, your profile and topics.', chat, setChat)}
           {modelField('ai-relevance', 'Relevance model', 'Decides which stories are for you. A smaller, faster model works well.', relevance, setRelevance)}
           <datalist id="ai-models">{models?.map((m) => <option key={m} value={m} />)}</datalist>

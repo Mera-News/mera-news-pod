@@ -265,7 +265,7 @@ test('the model list keeps chat models only, sorted, with the key sent; a refusa
   const w = await world({ config: { ai: undefined } });
   const plain = await provider(() => ({
     status: 200,
-    body: { data: ['models/gpt-b', 'gpt-a', 'text-embedding-3', 'tts-1', 'whisper-1', 'dall-e-3', 'gpt-image-1', 'gpt-a', 'omni-moderation', 'gpt-realtime', 'gpt-audio'].map((id) => ({ id })) },
+    body: { data: ['models/gpt-b', 'gpt-a', 'text-embedding-3', 'tts-1', 'whisper-1', 'dall-e-3', 'gpt-image-1', 'gpt-a', 'claude-opus-5-6', 'gpt-6.2-astra', 'omni-moderation', 'gpt-realtime', 'gpt-audio'].map((id) => ({ id })) },
   }));
   const tagged = await provider(() => ({
     status: 200,

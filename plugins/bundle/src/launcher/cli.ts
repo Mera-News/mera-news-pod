@@ -214,6 +214,16 @@ function podHomeFree(home: string): boolean {
   }
 }
 
+/** Where a path really is: the installer makes both homes links when the person chose a folder. */
+const real = (p: string) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    // Not there, or a link to a folder that is gone: then where it led.
+    return fs.lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink() ? path.resolve(path.dirname(p), fs.readlinkSync(p)) : p;
+  }
+};
+
 /**
  * Removes the install once nothing runs: the login entry, the icon, the versions and the launcher's
  * files. The pod home (profile and settings) and the store home (own sources) stay unless deleteData.
@@ -222,6 +232,10 @@ function podHomeFree(home: string): boolean {
 export async function removeInstall(app: string, deleteData: boolean): Promise<void> {
   const home = podHomeDir();
   const p = appPaths(app);
+  const [realHome, realApp] = [real(home), real(app)];
+  const link = (f: string) => !!fs.lstatSync(f, { throwIfNoEntry: false })?.isSymbolicLink();
+  // Only the installer's own layout is followed: a link the person made may lead to a folder with more in it.
+  const chosen = link(home) && realHome === path.join(realApp, 'my-data');
   if (deleteData && !podHomeFree(home)) throw new Error(`Another app is using ${home}. Quit it, then run the uninstall again.`);
   try {
     await createKeepRunning(systemDeps(home, path.join(__dirname, 'server.cjs'))).turnOff();
@@ -237,12 +251,15 @@ export async function removeInstall(app: string, deleteData: boolean): Promise<v
     for (const v of fs.readdirSync(p.versions)) if (path.join(p.versions, v) !== inUse) fs.rmSync(path.join(p.versions, v), { recursive: true, force: true });
   } else fs.rmSync(p.versions, { recursive: true, force: true });
   if (deleteData) {
-    for (const d of [home, p.storeHome, p.logs, p.lock]) fs.rmSync(d, { recursive: true, force: true });
+    // The real folder first, then its link: removing only the link would leave the data behind.
+    if (chosen) fs.rmSync(realHome, { recursive: true, force: true });
+    for (const d of [home, p.storeHome, p.logs, p.lock, `${p.lock}-journal`, path.join(app, '.DS_Store')]) fs.rmSync(d, { recursive: true, force: true });
     try {
-      if (!inUse) fs.rmdirSync(app);
+      if (!inUse) fs.rmdirSync(realApp);
     } catch {
       // Something of the person's own is in there: leave it.
     }
+    if (link(app)) fs.rmSync(app);
   }
   if (inUse) {
     const target = deleteData ? app : inUse;
@@ -253,10 +270,14 @@ export async function removeInstall(app: string, deleteData: boolean): Promise<v
       windowsVerbatimArguments: true,
     }).unref();
   }
+  // A folder the person linked themselves, or one from before they started over.
+  const left = [realHome, path.join(realApp, 'my-data')].find((d) => fs.existsSync(d));
   await out(
     deleteData
-      ? 'Mera News is removed, with its profile, settings and sources.\n'
-      : `Mera News is removed. Your profile and settings are kept in ${home}, and your own sources in ${p.storeHome}. Delete those folders to remove them too.\n`,
+      ? left
+        ? `Mera News is removed. This data folder is still there: ${left}. Delete it if you do not need it.\n`
+        : 'Mera News is removed, with its profile, settings and sources.\n'
+      : `Mera News is removed. Your profile and settings are kept in ${realHome}, and your own sources in ${path.join(realApp, 'store')}. ${chosen ? `To remove them too, delete ${realApp} and the links ${app} and ${home}.` : 'Delete those folders to remove them too.'}\n`,
   );
 }
 
@@ -267,7 +288,7 @@ export async function uninstall(app: string, deleteData: boolean): Promise<void>
 
 /** The installer's last step: this version, already unpacked under versions/, becomes the current one. */
 export async function runSetup(app: string, args: string[]): Promise<void> {
-  await setup({ appHome: app, versionDir: path.dirname(__dirname), platform: process.platform, home: os.homedir(), icon: !args.includes('--no-icon') });
+  await setup({ appHome: app, versionDir: path.dirname(__dirname), platform: process.platform, home: os.homedir(), icon: !args.includes('--no-icon'), desktopIcon: args.includes('--desktop-icon') });
   if (!args.includes('--no-open')) {
     try {
       await open(app);

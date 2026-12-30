@@ -25,6 +25,8 @@ Where things live:
 - Your profile and picks: `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows).
 - The app files and the store for your own sources: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
 
+On macOS and Linux, a first install asks where to save Mera News. It makes one `Mera News` folder there, with the app files and your data in `my-data`. On a Mac, an icon also goes on your Desktop. `~/.mera-news` and `~/.mera-news-pod` are then links into that folder, so every command in the docs stays the same. Do not move or rename the folder afterwards. On a Mac, the installer does not save it in Desktop, Documents, Downloads or a cloud folder, where macOS can block it. With an argument such as `--no-open`, without a terminal, in CI, or on Windows, the installer does not ask and uses the folders above.
+
 The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOCALAPPDATA%\Mera News\mera-news.cmd` on Windows. The installer does not add it to your `PATH`, so run it by its full path, for example `~/.mera-news/mera-news status`, or in PowerShell `& "$env:LOCALAPPDATA\Mera News\mera-news.cmd" status`. The table writes it as `mera-news`. `--help` lists the commands and `--version` says which version you have.
 
 | Command | What it does |
@@ -33,7 +35,7 @@ The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOC
 | `mera-news status` | Says whether it runs, which version, and where the news comes from. |
 | `mera-news stop` | Stops it and waits until it has stopped. |
 | `mera-news update` | Installs the newest version. |
-| `mera-news uninstall` | Removes the app. It keeps both folders above and prints where they are. Add `--delete-data` to remove them too. |
+| `mera-news uninstall` | Removes the app. It keeps both folders above and prints where they are. Add `--delete-data` to remove them too. If you chose where to save Mera News, this removes the data from your `Mera News` folder, and both links. |
 | `mera-news mcp` | Connects an AI app. The app runs this for you, see [clients](clients.md#connect-an-ai-agent). |
 
 Without the installer, the Mera News extension for Claude Desktop, or the plugin for Claude Code, also runs a pod: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). The rest of this guide is for setting up the pod yourself, and for running everything yourself, the data server included.
@@ -145,11 +147,11 @@ and start it again. If you built the plugins too, run `npm ci` and `npm run buil
 
 ## Back up
 
-Stop the pod first, then copy the whole home folder (`~/.mera-news-pod`). It holds your config, your keys, the profile (`data/mera.db`) and the pick list. Copying while the pod runs can give a broken copy.
+Stop the pod first, then copy the whole home folder (`~/.mera-news-pod`). It holds your config, your keys, the profile (`data/mera.db`) and the pick list. If you chose where to save Mera News, `~/.mera-news-pod` is only a link: copy `my-data` in your `Mera News` folder instead. Copying while the pod runs can give a broken copy.
 
 ## Wipe
 
-Stop the pod and delete `~/.mera-news-pod/data`. That removes the profile, the pick list and the plugin token. Delete the whole folder to remove the config and keys too.
+Stop the pod and delete `~/.mera-news-pod/data`. That removes the profile, the pick list and the plugin token. Delete the whole folder to remove the config and keys too. If `~/.mera-news-pod` is a link, delete what is inside `my-data` instead, and keep `my-data` itself.
 
 ## Running the pod by hand
 

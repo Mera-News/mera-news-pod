@@ -3,7 +3,7 @@
 // until every model answered a short test request.
 import fs from 'node:fs';
 import path from 'node:path';
-import { AI_PROVIDERS, modelsPath, reasoningFor } from '../ai-providers';
+import { AI_PROVIDERS, LARGE_MODEL, modelsPath, reasoningFor } from '../ai-providers';
 import type { PodPaths } from '../config';
 import type { PodServices } from '../plugin-api';
 import { client } from './client';
@@ -250,7 +250,7 @@ export function createAiService(deps: AiServiceDeps) {
       const rows = entries.filter((e): e is { id: string; capabilities?: { completion_chat?: boolean } } => typeof e?.id === 'string');
       const tagged = rows.some((e) => typeof e.capabilities?.completion_chat === 'boolean');
       const ids = rows.filter((e) => (tagged ? e.capabilities?.completion_chat === true : !NOT_CHAT.test(e.id))).map((e) => e.id.replace(/^models\//, ''));
-      return { models: [...new Set(ids)].sort() };
+      return { models: [...new Set(ids)].filter((id) => !LARGE_MODEL.test(id)).sort() };
     },
 
     providers: () => AI_PROVIDERS,

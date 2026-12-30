@@ -13,6 +13,8 @@ export interface SetupOptions {
   platform: NodeJS.Platform;
   home: string;
   icon: boolean;
+  /** Also put the app on the Desktop (macOS): the person answered the installer's question. */
+  desktopIcon?: boolean;
 }
 
 /** Quotes a value for sh. */
@@ -143,6 +145,10 @@ function macApp(home: string): string {
   return path.join(home, 'Applications', 'Mera News.app');
 }
 
+function macDesktopLink(home: string): string {
+  return path.join(home, 'Desktop', 'Mera News');
+}
+
 function startMenuLink(home: string): string {
   const roaming = process.env.APPDATA || path.win32.join(home, 'AppData', 'Roaming');
   return path.win32.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Mera News.lnk');
@@ -197,6 +203,15 @@ function powershell(script: string): void {
 }
 const psq = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
+/** Exits 0 when the launcher is gone (its folder was moved or deleted), or launchd would try again every ten seconds. */
+const macExecutable = (launcher: string) => `#!/bin/sh
+if [ ! -x ${shq(launcher)} ]; then
+  [ $# -gt 0 ] || osascript -e 'display alert "Mera News cannot find its folder" message "Put the Mera News folder back where it was, or run the install command again."'
+  exit 0
+fi
+exec ${shq(launcher)} "\${@:-open}"
+`;
+
 function addIcon(appHome: string, versionDir: string, platform: NodeJS.Platform, home: string): void {
   if (platform === 'darwin') {
     const app = macApp(home);
@@ -206,7 +221,7 @@ function addIcon(appHome: string, versionDir: string, platform: NodeJS.Platform,
     fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true });
     fs.writeFileSync(path.join(contents, 'Info.plist'), PLIST);
     const exe = path.join(contents, 'MacOS', 'Mera News');
-    fs.writeFileSync(exe, `#!/bin/sh\nexec ${shq(appPaths(appHome, platform).launcher)} "\${@:-open}"\n`, { mode: 0o755 });
+    fs.writeFileSync(exe, macExecutable(appPaths(appHome, platform).launcher), { mode: 0o755 });
     fs.chmodSync(exe, 0o755);
     const png = path.join(versionDir, 'icon.png');
     if (fs.existsSync(png)) buildIcns(png, path.join(contents, 'Resources', 'icon.icns'));
@@ -247,17 +262,33 @@ function addIcon(appHome: string, versionDir: string, platform: NodeJS.Platform,
   );
 }
 
-export async function setup({ appHome, versionDir, platform, home, icon }: SetupOptions): Promise<void> {
+/** A link to the app, never over something already there. */
+function addDesktopIcon(home: string): void {
+  try {
+    fs.symlinkSync(macApp(home), macDesktopLink(home));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') process.stderr.write('The Mera News icon could not be put on the Desktop. Mera News is in the Applications folder in your home folder.\n');
+  }
+}
+
+export async function setup({ appHome, versionDir, platform, home, icon, desktopIcon }: SetupOptions): Promise<void> {
   await stopRunning(appHome);
   fs.mkdirSync(appHome, { recursive: true });
   writeLaunchers(appHome, platform);
   pointCurrent(appHome, versionDir, platform);
   await ensureLauncherFile(appHome, platform);
   if (icon) addIcon(appHome, versionDir, platform, home);
+  if (icon && desktopIcon && platform === 'darwin') addDesktopIcon(home);
 }
 
 export function removeIcon({ platform, home }: { appHome: string; platform: NodeJS.Platform; home: string }): void {
-  if (platform === 'darwin') fs.rmSync(macApp(home), { recursive: true, force: true });
-  else if (platform === 'win32') fs.rmSync(startMenuLink(home), { force: true });
+  if (platform === 'darwin') {
+    try {
+      if (fs.readlinkSync(macDesktopLink(home)) === macApp(home)) fs.rmSync(macDesktopLink(home));
+    } catch {
+      // No icon of ours on the Desktop, or macOS keeps this process out of it.
+    }
+    fs.rmSync(macApp(home), { recursive: true, force: true });
+  } else if (platform === 'win32') fs.rmSync(startMenuLink(home), { force: true });
   else fs.rmSync(desktopFile(home), { force: true });
 }

@@ -63,6 +63,9 @@ export async function ensureConfig(home: string, serverDir: string, env: NodeJS.
   const wantWeb = webWanted(env) && fs.existsSync(webFile);
   const entry = async (pkg: string): Promise<PluginEntry> => ({ package: pkg, config: { port: await freePort() } });
   if (!fs.existsSync(file)) {
+    // The installer's link to a folder the person chose. Never made again here: the drive may only be unplugged.
+    if (fs.lstatSync(home, { throwIfNoEntry: false })?.isSymbolicLink() && !fs.existsSync(home))
+      throw new Error(`your data was in ${fs.readlinkSync(home)}, and that folder is gone. Put it back or connect its drive. To start over without it, delete ${home}.`);
     fs.mkdirSync(home, { recursive: true, mode: 0o700 });
     const locale = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale);
     const mcp = await entry(mcpFile);

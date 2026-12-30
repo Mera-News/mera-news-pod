@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -33,6 +33,18 @@ test('the first run names the website after mcp, unless the setting turns it off
     await ensureConfig(h, dir, { MERA_POD_WEB: value });
     assert.equal(plugins(h).length, 2, value);
   }
+});
+
+test('a link to a data folder that is gone is refused in one plain sentence, and nothing is made', async () => {
+  const h = home();
+  // A junction on Windows, which needs no extra right; an ordinary link elsewhere.
+  symlinkSync(path.join(path.dirname(h), 'unplugged', 'my-data'), h, 'junction');
+  const target = readlinkSync(h);
+  await assert.rejects(ensureConfig(h, serverDir(), {}), {
+    message: `your data was in ${target}, and that folder is gone. Put it back or connect its drive. To start over without it, delete ${h}.`,
+  });
+  assert.deepEqual(readdirSync(path.dirname(h)), ['home']);
+  assert.equal(readlinkSync(h), target);
 });
 
 test('later runs add, remove and move the bundled website, and keep its port', async () => {

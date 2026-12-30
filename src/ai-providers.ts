@@ -3,14 +3,14 @@
 // A model these rules do not know is sent as it is.
 import type { AiProvider } from './plugin-api';
 
-/** The services a person can pick on the pod's settings page, with the models suggested for each. */
+/** The services a person can pick on the pod's settings page, with the models suggested for each: small ones, which are enough for this work. */
 export const AI_PROVIDERS: readonly AiProvider[] = [
   {
     id: 'anthropic', name: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', chatModel: 'claude-sonnet-5-5', relevanceModel: 'claude-haiku-5-5', listsModels: true,
     keyUrl: 'https://platform.claude.com/keys/api-keys', termsUrl: 'https://www.anthropic.com/legal/commercial-terms', pricingUrl: 'https://platform.claude.com/docs/en/about-claude/pricing',
   },
   {
-    id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', chatModel: 'gpt-6.2-astra', relevanceModel: 'gpt-6-luna', listsModels: true,
+    id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', chatModel: 'gpt-6-luna', relevanceModel: 'gpt-6-luna', listsModels: true,
     keyUrl: 'https://platform.openai.com/api-keys', termsUrl: 'https://openai.com/policies/terms-of-use/', pricingUrl: 'https://openai.com/business/pricing/',
   },
   {
@@ -22,7 +22,7 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     keyUrl: 'https://aistudio.google.com/apikey', termsUrl: 'https://aistudio.google.com/docs/terms', pricingUrl: 'https://aistudio.google.com/docs/pricing',
   },
   {
-    id: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', chatModel: 'mistral-large-latest', relevanceModel: 'mistral-small-latest', listsModels: true,
+    id: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', chatModel: 'mistral-small-latest', relevanceModel: 'mistral-small-latest', listsModels: true,
     keyUrl: 'https://console.mistral.ai/api-keys', termsUrl: 'https://legal.mistral.ai/terms/get-started/', pricingUrl: 'https://mistral.ai/pricing/',
   },
   {
@@ -41,6 +41,9 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
   },
   { id: 'other', name: 'Other', baseUrl: null, listsModels: true, keyUrl: null, termsUrl: null, pricingUrl: null },
 ];
+
+/** Large, expensive models that this work does not need: left out of the lists a person picks from, and still accepted when typed. */
+export const LARGE_MODEL = /claude-(opus|fable)|^(openai\/)?gpt-.*(astra|-pro)|^(google\/)?gemini-.*-pro|mistral-large/;
 
 export interface Reasoning {
   /** Merged into the body of a call that does not ask for thinking. */

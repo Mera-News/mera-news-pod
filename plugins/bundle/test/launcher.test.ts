@@ -37,6 +37,21 @@ async function until<T>(what: string, fn: () => Promise<T | undefined | false>, 
   }
 }
 
+function assertBuilt() {
+  assert.ok(fs.existsSync(path.join(dist, 'server.cjs')), 'run npm run build first');
+  const sources = Math.max(newest(path.join(pkg, 'src')), newest(path.join(repo, 'plugins/mcp/src')), newest(path.join(repo, 'plugins/web/src')));
+  assert.ok(fs.statSync(path.join(dist, 'server.cjs')).mtimeMs >= sources, 'the bundle is older than its sources: run npm run build');
+}
+
+/** versions/<v> as the archive unpacks it, with this Node as its Node. */
+function unpack(versionDir: string) {
+  fs.mkdirSync(path.join(versionDir, 'server'), { recursive: true });
+  for (const f of ['server.cjs', 'mcp-plugin.cjs', 'web-plugin.cjs']) fs.copyFileSync(path.join(dist, f), path.join(versionDir, 'server', f));
+  fs.cpSync(path.join(dist, 'web'), path.join(versionDir, 'server', 'web'), { recursive: true });
+  fs.mkdirSync(path.join(versionDir, 'node', 'bin'), { recursive: true });
+  fs.symlinkSync(process.execPath, path.join(versionDir, 'node', 'bin', 'node'));
+}
+
 // The launcher is a POSIX shell script here; Windows runs the .cmd, which CI does not cover yet.
 describe('the launcher: supervisor, control server and commands', { skip: process.platform === 'win32' }, () => {
   let data: FakeDataServer;
@@ -106,9 +121,7 @@ describe('the launcher: supervisor, control server and commands', { skip: proces
   }
 
   before(async () => {
-    assert.ok(fs.existsSync(path.join(dist, 'server.cjs')), 'run npm run build first');
-    const sources = Math.max(newest(path.join(pkg, 'src')), newest(path.join(repo, 'plugins/mcp/src')), newest(path.join(repo, 'plugins/web/src')));
-    assert.ok(fs.statSync(path.join(dist, 'server.cjs')).mtimeMs >= sources, 'the bundle is older than its sources: run npm run build');
+    assertBuilt();
 
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mera-launcher-')));
     const home = path.join(root, 'home');
@@ -116,11 +129,7 @@ describe('the launcher: supervisor, control server and commands', { skip: proces
     podHome = path.join(root, 'pod');
     const versionDir = path.join(app, 'versions', VERSION);
     fs.mkdirSync(home, { recursive: true });
-    fs.mkdirSync(path.join(versionDir, 'server'), { recursive: true });
-    for (const f of ['server.cjs', 'mcp-plugin.cjs', 'web-plugin.cjs']) fs.copyFileSync(path.join(dist, f), path.join(versionDir, 'server', f));
-    fs.cpSync(path.join(dist, 'web'), path.join(versionDir, 'server', 'web'), { recursive: true });
-    fs.mkdirSync(path.join(versionDir, 'node', 'bin'), { recursive: true });
-    fs.symlinkSync(process.execPath, path.join(versionDir, 'node', 'bin', 'node'));
+    unpack(versionDir);
     const storeCli = path.join(versionDir, 'store', 'local', 'dist', 'cli.mjs');
     fs.mkdirSync(path.dirname(storeCli), { recursive: true });
     fs.writeFileSync(storeCli, `import ${JSON.stringify(pathToFileURL(path.join(__dirname, 'fixtures', 'store-cli.mjs')).href)};\n`);
@@ -292,5 +301,150 @@ describe('the launcher: supervisor, control server and commands', { skip: proces
     for (const f of ['versions', 'current', 'mera-news', 'launcher.json', 'run.json']) assert.equal(fs.existsSync(path.join(app, f)), false, f);
     assert.ok(fs.existsSync(path.join(podHome, 'pod.json')));
     assert.ok(fs.existsSync(path.join(app, 'store', 'config.json')));
+  });
+});
+
+// Both homes as install.sh leaves them when the person chose a folder: links into one "Mera News".
+describe('uninstall with the homes in a chosen folder', { skip: process.platform === 'win32' }, () => {
+  const roots: string[] = [];
+  after(() => roots.forEach((r) => fs.rmSync(r, { recursive: true, force: true })));
+
+  const there = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false }); // a dangling link counts
+  const write = (file: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x');
+  };
+
+  /** A set up install with data in it. `linked` false leaves the old hidden folders in the home folder. */
+  async function install(linked: boolean, homeThroughLink = false) {
+    assertBuilt();
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mera-uninstall-')));
+    roots.push(root);
+    let home = path.join(root, 'home');
+    fs.mkdirSync(path.join(home, 'Desktop'), { recursive: true });
+    if (homeThroughLink) {
+      // As on a system where the home folder is reached through a link, such as /home on Fedora Atomic.
+      fs.symlinkSync(home, path.join(root, 'linked-home'));
+      home = path.join(root, 'linked-home');
+    }
+    const app = path.join(home, '.mera-news');
+    const podHome = path.join(home, '.mera-news-pod');
+    const place = path.join(root, 'chosen', 'Mera News');
+    if (linked) {
+      fs.mkdirSync(path.join(place, 'my-data'), { recursive: true, mode: 0o700 });
+      fs.symlinkSync(place, app);
+      fs.symlinkSync(path.join(place, 'my-data'), podHome);
+    }
+    const versionDir = path.join(app, 'versions', VERSION);
+    unpack(versionDir);
+    fs.mkdirSync(podHome, { recursive: true, mode: 0o700 });
+    await setup({ appHome: app, versionDir: fs.realpathSync(versionDir), platform: process.platform, home, icon: true, desktopIcon: true });
+    write(path.join(podHome, 'pod.json'));
+    fs.mkdirSync(path.join(podHome, 'data'));
+    acquireLock(path.join(podHome, 'data', 'pod.lock.db')).release();
+    write(path.join(app, 'store', 'config.json'));
+    write(path.join(app, 'logs', 'launcher.log'));
+    acquireLock(path.join(app, 'launcher.lock.db')).release();
+    write(path.join(app, 'launcher.lock.db-journal'));
+    write(path.join(app, '.DS_Store'));
+    write(path.join(podHome, '.DS_Store'));
+
+    // The installed launcher names no home in its environment: both come from HOME.
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home };
+    for (const k of ['NODE_OPTIONS', 'XDG_CONFIG_HOME', 'MERA_NEWS_APP_HOME', 'MERA_POD_HOME', 'MERA_NEWS_DATA_SERVER_URL', 'MERA_POD_DATA_API_KEY']) delete env[k];
+    const uninstall = (...args: string[]) =>
+      new Promise<{ code: number; stdout: string; stderr: string }>((resolve) =>
+        execFile(path.join(app, 'mera-news'), ['uninstall', ...args], { env, timeout: 30_000 }, (error, stdout, stderr) =>
+          resolve({ code: error ? ((error as { code?: number }).code ?? 1) : 0, stdout, stderr }),
+        ),
+      );
+    return { home, app, podHome, place, uninstall };
+  }
+  const REMOVED = 'Mera News is removed, with its profile, settings and sources.\n';
+
+  it('uninstall keeps the data and both links, and names the folder and both links', { timeout: 60_000 }, async () => {
+    const { home, app, podHome, place, uninstall } = await install(true);
+    const r = await uninstall();
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(
+      r.stdout,
+      `Mera News is removed. Your profile and settings are kept in ${path.join(place, 'my-data')}, and your own sources in ${path.join(place, 'store')}. To remove them too, delete ${place} and the links ${app} and ${podHome}.\n`,
+    );
+    for (const f of ['versions', 'current', 'mera-news', 'launcher.json']) assert.equal(there(path.join(place, f)), false, f);
+    assert.equal(fs.readlinkSync(app), place);
+    assert.equal(fs.readlinkSync(podHome), path.join(place, 'my-data'));
+    assert.ok(fs.existsSync(path.join(podHome, 'pod.json')));
+    assert.ok(fs.existsSync(path.join(app, 'store', 'config.json')));
+    assert.deepEqual(fs.readdirSync(path.join(home, 'Desktop')), []);
+  });
+
+  it('uninstall --delete-data removes the data, the links and the Mera News folder', { timeout: 60_000 }, async () => {
+    const { home, app, podHome, place, uninstall } = await install(true);
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, REMOVED);
+    assert.deepEqual([place, app, podHome].filter(there), []);
+    assert.ok(there(path.dirname(place)), 'the chosen folder itself stays');
+    assert.deepEqual(fs.readdirSync(path.join(home, 'Desktop')), []);
+  });
+
+  it("a file of the person's own in Mera News stays with the folder, and the links go", { timeout: 60_000 }, async () => {
+    const { app, podHome, place, uninstall } = await install(true);
+    fs.writeFileSync(path.join(place, 'notes.txt'), 'mine');
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(fs.readdirSync(place), ['notes.txt']);
+    assert.equal(fs.readFileSync(path.join(place, 'notes.txt'), 'utf8'), 'mine');
+    assert.deepEqual([app, podHome].filter(there), []);
+  });
+
+  it('--delete-data with the data folder already deleted says only that Mera News is removed', { timeout: 60_000 }, async () => {
+    const { app, podHome, place, uninstall } = await install(true);
+    fs.rmSync(path.join(place, 'my-data'), { recursive: true });
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, REMOVED);
+    assert.deepEqual([place, app, podHome].filter(there), []);
+  });
+
+  it('--delete-data names an older data folder it leaves in Mera News', { timeout: 60_000 }, async () => {
+    const { podHome, place, uninstall } = await install(true);
+    fs.rmSync(podHome);
+    fs.mkdirSync(podHome);
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(r.stdout.includes(`This data folder is still there: ${path.join(place, 'my-data')}.`), r.stdout);
+    assert.ok(there(path.join(place, 'my-data')) && !there(podHome));
+  });
+
+  it('--delete-data keeps a folder the person linked the data folder to, removes the link and says so', { timeout: 60_000 }, async () => {
+    const { home, app, podHome, uninstall } = await install(false);
+    const mine = path.join(path.dirname(home), 'mine');
+    fs.renameSync(podHome, mine);
+    fs.symlinkSync(mine, podHome);
+    write(path.join(mine, 'notes.txt'));
+    const before = fs.readdirSync(mine, { recursive: true }).sort();
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, `Mera News is removed. This data folder is still there: ${mine}. Delete it if you do not need it.\n`);
+    assert.deepEqual(fs.readdirSync(mine, { recursive: true }).sort(), before);
+    assert.equal(fs.readFileSync(path.join(mine, 'pod.json'), 'utf8'), 'x');
+    assert.deepEqual([app, podHome].filter(there), []);
+  });
+
+  it('with no links, --delete-data leaves no app folder behind', { timeout: 60_000 }, async () => {
+    const { app, podHome, uninstall } = await install(false);
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, REMOVED);
+    assert.deepEqual([app, podHome].filter(there), []);
+  });
+
+  it('with no links and a home folder reached through a link, --delete-data still ends well', { timeout: 60_000 }, async () => {
+    const { app, podHome, uninstall } = await install(false, true);
+    const r = await uninstall('--delete-data');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, REMOVED);
+    assert.deepEqual([app, podHome].filter(there), []);
   });
 });

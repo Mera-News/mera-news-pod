@@ -19,6 +19,10 @@ export interface ControlHandlers {
   downloadNewsServer(): NewsServerView;
   cancelNewsServer(): NewsServerView;
   removeNewsServer(deleteData: boolean): Promise<NewsServerView>;
+  /** These three answer at once, and `doing` says the work is still to come. */
+  newsServerSettings(everyMinutes: number | null): NewsServerView;
+  restartNewsServer(): NewsServerView;
+  deleteOldNews(days: number): NewsServerView;
 }
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
@@ -46,6 +50,9 @@ export async function startControl(token: string, h: ControlHandlers): Promise<{
         send(500);
       }
     };
+    const badInput = () => {
+      throw new NewsError('bad_input', 'That is not a value the news server takes.', 'Reload the page and try again.');
+    };
     switch (route) {
       case 'GET /news-server':
         return orRefusal(h.newsServer);
@@ -55,6 +62,18 @@ export async function startControl(token: string, h: ControlHandlers): Promise<{
         return orRefusal(h.cancelNewsServer);
       case 'POST /news-server/remove':
         return orRefusal(() => h.removeNewsServer(url.searchParams.get('deleteData') === '1'));
+      case 'POST /news-server/settings': {
+        // 0 is "only when you ask"; a missing number must not be read as 0.
+        const given = url.searchParams.get('everyMinutes') ?? '';
+        const n = /^\d+$/.test(given) ? Number(given) : NaN;
+        return orRefusal(() => (n === 0 || (n >= 30 && n <= 1440) ? h.newsServerSettings(n || null) : badInput()));
+      }
+      case 'POST /news-server/restart':
+        return orRefusal(h.restartNewsServer);
+      case 'POST /news-server/delete-old': {
+        const days = Number(url.searchParams.get('days'));
+        return orRefusal(() => ([7, 30, 90].includes(days) ? h.deleteOldNews(days) : badInput()));
+      }
       case 'GET /status':
         return send(200, h.status());
       case 'POST /stop':

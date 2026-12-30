@@ -61,12 +61,41 @@ const NEXT_ID = 'aaaaaaaaaaaa';
 const need = (id = ID) => ({ id, bytes: 2_400_000, unpackedBytes: 2_500_000, modelBytes: 135_392_016 });
 const there = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false }); // a dangling link counts
 
-/** A news server folder whose program is the fake store. With `ran`, each start notes which copy it was. */
+/**
+ * A news server folder whose program is the fake store. With `ran`, each start notes which copy it was
+ * and its arguments, and files beside `ran` make it start slowly (.slow), end at once saying the
+ * file's text (.crash), take 6 s to stop as with a fetch running (.fetching), or answer prune (.prune).
+ */
 function program(dir: string, ran?: string) {
   const file = path.join(dir, 'local', 'dist', 'cli.mjs');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const note = ran ? `import fs from 'node:fs';\nif (process.argv[2] === 'serve') fs.appendFileSync(${JSON.stringify(ran)}, import.meta.url + '\\n');\n` : '';
-  fs.writeFileSync(file, `${note}import ${JSON.stringify(pathToFileURL(path.join(__dirname, 'fixtures', 'store-cli.mjs')).href)};\n`);
+  const note = ran
+    ? `import fs from 'node:fs';
+const ran = ${JSON.stringify(ran)};
+const args = process.argv.slice(2);
+if (args[0] !== 'config') fs.appendFileSync(ran + '.args', args.join(' ') + '\\n');
+if (args[0] === 'serve') {
+  fs.appendFileSync(ran, import.meta.url + '\\n');
+  if (fs.existsSync(ran + '.crash')) {
+    process.stdout.write(fs.readFileSync(ran + '.crash', 'utf8'));
+    process.exit(1);
+  }
+  if (fs.existsSync(ran + '.slow')) await new Promise((r) => setTimeout(r, 2500));
+  if (fs.existsSync(ran + '.fetching')) {
+    const exit = process.exit;
+    process.exit = (code) => setTimeout(() => exit(code), 6000);
+  }
+}
+if (args[0] === 'prune') {
+  const port = /--port (\\d+)/.exec(fs.readFileSync(ran + '.args', 'utf8'))[1];
+  const serving = await fetch('http://127.0.0.1:' + port + '/health/ready').then(() => true, () => false);
+  const reply = fs.existsSync(ran + '.prune') ? fs.readFileSync(ran + '.prune', 'utf8') : JSON.stringify({ ok: true, removed: serving ? 0 : 42 });
+  process.stdout.write(reply + '\\n');
+  process.exit(reply.includes('"ok":false') ? 2 : 0);
+}
+`
+    : '';
+  fs.writeFileSync(file, `${note}await import(${JSON.stringify(pathToFileURL(path.join(__dirname, 'fixtures', 'store-cli.mjs')).href)});\n`);
 }
 
 // The launcher is a POSIX shell script here; Windows runs the .cmd, which CI does not cover yet.
@@ -593,6 +622,15 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
       view,
       start,
       stop,
+      /** The knob files and the argument lines of `program`. */
+      knob: (name: string, text = '') => fs.writeFileSync(`${ran}.${name}`, text),
+      drop: (name: string) => fs.rmSync(`${ran}.${name}`, { force: true }),
+      argLines: (command: string) => (fs.existsSync(`${ran}.args`) ? fs.readFileSync(`${ran}.args`, 'utf8').split('\n').filter((l) => l.startsWith(`${command} `)) : []),
+      /** The view once nothing asked of the news server is left to do and it answers. */
+      settled: () => until('the news server to be done', async () => {
+        const s = await view();
+        return s.doing === null && s.running === 'ready' && s;
+      }),
       /** null while no launcher has written run.json: between an update and the next start. */
       storePid: () => (there(path.join(app, 'run.json')) ? run().storePid : null),
       output: () => output,
@@ -721,6 +759,8 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     const w = await world({ own: true, program: true });
     await w.start();
     await until('the news server', async () => (await w.storeState()) === 'ready');
+    await w.control('POST', '/news-server/settings?everyMinutes=120');
+    await w.settled();
     const pid = w.storePid();
     w.offer('99.0.0', NEXT_ID);
     w.releases.fault(NEXT, 'slow');
@@ -730,8 +770,10 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
       return (s.update?.doneBytes ?? 0) > 0 && s;
     });
     assert.deepEqual([fetching.state, fetching.update!.version, fetching.update!.bytes], ['downloaded', '99.0.0', 2_400_000]);
-    const refused = await w.control('POST', '/news-server/download');
-    assert.deepEqual([refused.status, refused.body.code], [409, 'news_server_updating']);
+    for (const route of ['download', 'settings?everyMinutes=60', 'restart', 'delete-old?days=7']) {
+      const refused = await w.control('POST', `/news-server/${route}`);
+      assert.deepEqual([refused.status, refused.body.code], [409, 'news_server_updating'], route);
+    }
     assert.match((await w.cmd('status')).stdout, /\nMera News 99\.0\.0 is being installed\. Its news server is downloading: 1 of 2 MB\.\n$/);
 
     // Asked twice, it runs once: a cancel ends it.
@@ -758,6 +800,7 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     await until('the new version', async () => w.current() === '99.0.0' && !there(path.join(w.app, 'pending-update')) && (await w.storeState().catch(() => '')) === 'ready');
     assert.match(w.lastRan(), /\/news-server\/aaaaaaaaaaaa\//);
     assert.deepEqual(w.programs(), [ID, NEXT_ID].sort(), 'the version before keeps its own');
+    assert.match(w.argLines('serve').at(-1)!, /--every 120$/, 'the setting survives the update');
   });
 
   it('a news server that stops while an update downloads is started again', { timeout: 90_000 }, async () => {
@@ -828,12 +871,140 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     const w = await world({ own: true, program: true });
     await w.start();
     await until('the news server', async () => (await w.storeState()) === 'ready');
+    await w.control('POST', '/news-server/settings?everyMinutes=180');
+    await w.settled();
     w.offer('99.0.0', NEXT_ID, 'process.exit(3);\n');
     const before = w.storePid();
     await w.control('POST', '/update');
     await until('the version before', async () => there(path.join(w.app, 'versions', '99.0.0')) && w.current() === VERSION && !there(path.join(w.app, 'pending-update')) && w.storePid() !== before && (await w.storeState().catch(() => '')) === 'ready');
     assert.ok(w.releases.asked.includes(NEXT), 'the new one was fetched before the switch');
     assert.match(w.lastRan(), /\/news-server\/2cfd05eb763c\//);
+    assert.match(w.argLines('serve').at(-1)!, /--every 180$/, 'the setting survives the rollback');
+  });
+
+  it('the news server is started with the interval that is set, and none when only asked', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    await w.start();
+    const first = await w.settled();
+    assert.equal(first.everyMinutes, 30);
+    assert.match(first.startedAt!, /^\d{4}-\d\d-\d\dT/);
+    assert.match(w.argLines('serve').at(-1)!, /--every 30$/, 'a missing setting is 30');
+
+    const asked = await w.control('POST', '/news-server/settings?everyMinutes=60');
+    assert.deepEqual([asked.status, asked.body.everyMinutes, asked.body.doing], [200, 60, 'restarting']);
+    const after = await w.settled();
+    assert.ok(after.startedAt! > first.startedAt!);
+    assert.match(w.argLines('serve').at(-1)!, /--every 60$/);
+
+    const starts = w.argLines('serve').length;
+    assert.equal((await w.control('POST', '/news-server/settings?everyMinutes=60')).body.doing, null, 'the same value cuts no fetch');
+    await w.control('POST', '/news-server/settings?everyMinutes=0');
+    assert.equal((await w.settled()).everyMinutes, null);
+    assert.equal(w.argLines('serve').length, starts + 1);
+    assert.doesNotMatch(w.argLines('serve').at(-1)!, /--every/);
+
+    for (const bad of ['settings', 'settings?everyMinutes=', 'settings?everyMinutes=29', 'settings?everyMinutes=1441', 'settings?everyMinutes=1.5', 'delete-old?days=0', 'delete-old']) {
+      const r = await w.control('POST', `/news-server/${bad}`);
+      assert.deepEqual([r.status, r.body.code], [409, 'bad_input'], bad);
+    }
+    assert.equal((await w.view()).everyMinutes, null);
+  });
+
+  it('while news comes from another server, a setting is saved and nothing starts, and Remove works', { timeout: 90_000 }, async () => {
+    const w = await world({ program: true });
+    await w.start();
+    const saved = await w.control('POST', '/news-server/settings?everyMinutes=360');
+    assert.deepEqual([saved.status, saved.body.everyMinutes, saved.body.doing, saved.body.running], [200, 360, null, 'off']);
+    for (const route of ['restart', 'delete-old?days=7']) {
+      const r = await w.control('POST', `/news-server/${route}`);
+      assert.deepEqual([r.status, r.body.code], [409, 'news_server_not_in_use'], route);
+    }
+    assert.equal(w.storePid(), null);
+    assert.deepEqual(w.argLines('serve'), []);
+    assert.equal((await w.control('POST', '/news-server/remove?deleteData=0')).status, 200);
+  });
+
+  it('delete old news runs while the server is stopped, and it comes back also after a failure', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    await w.start();
+    await w.settled();
+    const prune = async (days: number) => {
+      const r = await w.control('POST', `/news-server/delete-old?days=${days}`);
+      assert.deepEqual([r.status, r.body.doing], [200, 'deleting']);
+      return w.settled();
+    };
+    // A store with no news is not opened, or its folder would count as set up.
+    assert.equal((await prune(7)).deleted, 0);
+    assert.deepEqual(w.argLines('prune'), []);
+    fs.writeFileSync(path.join(w.app, 'store', 'news.db'), 'news');
+
+    const done = await prune(30);
+    assert.deepEqual([done.deleted, done.fault], [42, null]);
+    assert.equal(w.argLines('prune').at(-1), `prune --older-than 30 --home ${path.join(w.app, 'store')} --json`);
+
+    w.knob('prune', JSON.stringify({ ok: false, code: 'no_ingest_yet', message: 'Nothing has been fetched yet.' }));
+    assert.deepEqual([(await prune(90)).deleted, (await w.view()).fault], [0, null]);
+    w.knob('prune', JSON.stringify({ ok: false, code: 'store_busy', message: 'Another process is fetching.' }));
+    assert.deepEqual((await prune(7)).fault, { code: 'store_busy', message: 'Another process is fetching.' });
+  });
+
+  it('settings, restart and delete answer at once while a fetch runs', { timeout: 120_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    w.knob('fetching');
+    await w.start();
+    await w.settled();
+    for (const route of ['settings?everyMinutes=60', 'restart', 'delete-old?days=30']) {
+      const from = Date.now();
+      assert.equal((await w.control('POST', `/news-server/${route}`)).status, 200, route);
+      assert.ok(Date.now() - from < 5_000, route);
+    }
+    assert.equal((await w.view()).doing, 'deleting');
+    const busy = await w.control('POST', '/news-server/remove?deleteData=1');
+    assert.equal(busy.body.code, 'news_server_in_use');
+    w.drop('fetching');
+    await w.settled();
+  });
+
+  it('why it stopped is read from this start alone', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    fs.mkdirSync(path.join(w.app, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(w.app, 'logs', 'store.log'), `${JSON.stringify({ ok: false, code: 'from_before', message: 'An old start.' })}\n`);
+    await w.start();
+    await w.settled();
+    const after = async (says: string) => {
+      w.knob('crash', says);
+      await w.control('POST', '/news-server/restart');
+      return until('it to fail', async () => {
+        const s = await w.view();
+        return s.doing === null && s.running === 'failed' && s;
+      });
+    };
+    const silent = await after('Error: boom\n');
+    assert.deepEqual([silent.fault, silent.startedAt], [null, null]);
+    assert.deepEqual((await after(`${JSON.stringify({ ok: false, code: 'error', message: 'listen EADDRINUSE' })}\n`)).fault, { code: 'error', message: null });
+    assert.deepEqual((await after(`${JSON.stringify({ ok: false, code: 'store_too_old', message: 'Saved by a newer version.' })}\n`)).fault, { code: 'store_too_old', message: 'Saved by a newer version.' });
+    w.drop('crash');
+    await w.control('POST', '/news-server/restart');
+    assert.equal((await w.settled()).fault, null);
+  });
+
+  it('a news server that answers after the wait is still called ready', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true, env: { MERA_NEWS_STORE_READY_MS: '300' } });
+    w.knob('slow');
+    await w.start();
+    assert.equal(await w.storeState(), 'starting', 'the pod did not wait for it');
+    await until('the news server', async () => (await w.storeState()) === 'ready');
+    assert.match(w.output(), /did not answer in 0\.3 s/);
+  });
+
+  it('a set up that fails is tried again by itself', { timeout: 90_000 }, async () => {
+    const w = await world({ own: true, program: true });
+    const marker = path.join(w.app, 'store-config-fails');
+    fs.writeFileSync(marker, '');
+    await w.start();
+    assert.equal((await w.view()).running, 'failed');
+    fs.rmSync(marker);
+    await until('the news server', async () => (await w.storeState()) === 'ready', 20_000);
   });
 
   it('status says the state in plain words', { timeout: 60_000 }, async () => {

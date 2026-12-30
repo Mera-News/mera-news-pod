@@ -24,7 +24,8 @@ const ERRORS = {
   news_server_failed: ["The news server's folder could not be changed.", 'Check that {} can be written and that no other program uses it, then try again.'],
   news_server_updating: ['Mera News is updating.', 'Try again when the update is finished.'],
   news_server_downloading: ['The news server is still downloading.', 'Cancel the download first.'],
-  news_server_in_use: ['Your news comes from this news server.', 'Choose another source for your news first.'],
+  news_server_in_use: ['Your news comes from this news server.', 'Choose another news server first.'],
+  news_server_not_in_use: ['Your news does not come from this news server.', 'Choose it first, then try again.'],
 } as const;
 
 export function newsError(code: keyof typeof ERRORS, fill = ''): NewsError {
@@ -164,11 +165,56 @@ function sizeOf(dir: string): number {
   return total;
 }
 
+/** Minutes between the news server's fetches, from launcher.json; null: only when asked. */
+export function readEvery(app: string): number | null {
+  try {
+    const every = (JSON.parse(fs.readFileSync(appPaths(app).launcherFile, 'utf8')) as { everyMinutes?: unknown }).everyMinutes;
+    if (every === null || (Number.isInteger(every) && (every as number) >= 30 && (every as number) <= 1440)) return every as number | null;
+  } catch {
+    // No setting yet.
+  }
+  return 30;
+}
+
+export function saveEvery(app: string, everyMinutes: number | null): void {
+  const file = appPaths(app).launcherFile;
+  let kept = {};
+  try {
+    kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    // Nothing to keep.
+  }
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, `${JSON.stringify({ ...kept, everyMinutes }, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+}
+
+/**
+ * Why the news server ended, from what it wrote: its last refusal line. The message of code `error`
+ * is dropped, because it can be raw text such as EADDRINUSE.
+ */
+export function faultOf(text: string): NewsServerView['fault'] {
+  for (const line of text.split('\n').reverse()) {
+    try {
+      const r = JSON.parse(line) as { ok?: unknown; code?: unknown; message?: unknown };
+      if (r.ok !== false || typeof r.code !== 'string') continue;
+      return { code: r.code, message: r.code !== 'error' && typeof r.message === 'string' ? r.message.slice(0, 300) : null };
+    } catch {
+      // Not one of its JSON lines.
+    }
+  }
+  return null;
+}
+
 /** What the supervisor knows beyond the disk. */
 export interface Live {
   job: { phase: 'downloading' | 'unpacking'; doneBytes: number; update: boolean; version: string; need: NewsServerNeed } | null;
   error: NewsServerView['error'];
   running: NewsServerView['running'];
+  startedAt?: string | null;
+  doing?: NewsServerView['doing'];
+  deleted?: number | null;
+  fault?: NewsServerView['fault'];
 }
 
 export function newsServerView(app: string, inUse: boolean, live: Live = { job: null, error: null, running: 'off' }): NewsServerView {
@@ -195,10 +241,10 @@ export function newsServerView(app: string, inUse: boolean, live: Live = { job: 
     inUse,
     running: live.running,
     update,
-    everyMinutes: 30,
-    startedAt: null,
-    doing: null,
-    deleted: null,
-    fault: null,
+    everyMinutes: readEvery(app),
+    startedAt: live.startedAt ?? null,
+    doing: live.doing ?? null,
+    deleted: live.deleted ?? null,
+    fault: live.fault ?? null,
   };
 }

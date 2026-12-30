@@ -12,7 +12,7 @@ import type * as Embed from 'mera-news-pod/embed';
 import { appHome, appPaths, cliIn, newsServerCli, newsServerNeed, readLauncherState, type NewsServerNeed, type NewsServerView } from '../../../web/src/app-home';
 import { alive, dataServerUrl, openLog, ownSourcesChosen, podHomeDir, removeInstall, sourceKind } from './cli';
 import { startControl } from './control';
-import { getNewsServer, newsError, newsServerView, oldStore, programDir, removeNewsServer, sweepNewsServer, toNewsError, type Live } from './news-server';
+import { faultOf, getNewsServer, newsError, newsServerView, oldStore, programDir, readEvery, removeNewsServer, saveEvery, sweepNewsServer, toNewsError, type Live } from './news-server';
 import { checkForUpdate, currentVersion, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from './update';
 
 declare const __MERA_NEWS_VERSION__: string;
@@ -21,7 +21,7 @@ export const VERSION = typeof __MERA_NEWS_VERSION__ === 'string' ? __MERA_NEWS_V
 
 const RESTART_BACKOFF_MS = [5_000, 30_000, 60_000];
 const TRIAL_MS = 90_000;
-const STORE_READY_MS = 30_000;
+const STORE_READY_MS = Number(process.env.MERA_NEWS_STORE_READY_MS) || 30_000;
 const POD_STOP_MS = 30_000;
 const STORE_STOP_MS = 10_000;
 const FIRST_CHECK_MS = 60_000;
@@ -36,6 +36,7 @@ type StoreState = NewsServerView['running'];
 
 const log = (line: string) => console.error(`${new Date().toISOString()} ${line}`);
 const oneLine = (e: unknown) => String((e as Error)?.message ?? e).split('\n')[0];
+const exec = promisify(execFile);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function writePrivate(file: string, text: string): void {
@@ -43,6 +44,24 @@ function writePrivate(file: string, text: string): void {
   fs.writeFileSync(tmp, text, { mode: 0o600 });
   fs.chmodSync(tmp, 0o600);
   fs.renameSync(tmp, file);
+}
+
+/** The last 4 KB written to `file` after byte `from`. */
+function writtenSince(file: string, from: number): string {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const size = fs.fstatSync(fd).size;
+      const at = Math.max(from, size - 4096);
+      const buf = Buffer.alloc(Math.max(0, size - at));
+      fs.readSync(fd, buf, 0, buf.length, at);
+      return buf.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
+  }
 }
 
 /** Resolves true once the child exits, false when it is still running after ms. */
@@ -101,6 +120,12 @@ export async function run(): Promise<void> {
   let storeState: StoreState = 'off';
   let podFails = 0;
   let storeFails = 0;
+  let storeRetry: NodeJS.Timeout | undefined;
+  let startedAt: string | null = null;
+  let fault: NewsServerView['fault'] = null;
+  let deleted: number | null = null;
+  /** What was asked of the news server and is not done yet. */
+  const asked: NonNullable<NewsServerView['doing']>[] = [];
   let stopping = false;
   const stoppedOnPurpose = new WeakSet<ChildProcess>();
   const timers = new Set<NodeJS.Timeout>();
@@ -123,8 +148,8 @@ export async function run(): Promise<void> {
 
   const storeWanted = () => ownSourcesChosen(app);
 
-  async function storeReady(port: number, child: ChildProcess): Promise<boolean> {
-    const until = Date.now() + STORE_READY_MS;
+  async function storeReady(port: number, child: ChildProcess, ms: number): Promise<boolean> {
+    const until = Date.now() + ms;
     while (Date.now() < until && !stopping && child.exitCode === null && child.signalCode === null) {
       try {
         const res = await fetch(`http://127.0.0.1:${port}/health/ready`, { redirect: 'error', signal: AbortSignal.timeout(2000) });
@@ -138,53 +163,81 @@ export async function run(): Promise<void> {
     return false;
   }
 
+  /** This version's program, else the copy an older version carried, run where it is. */
+  function storeCli(): string | null {
+    const need = newsServerNeed(paths.current);
+    const carried = need && oldStore(app, need.id);
+    return newsServerCli(app) ?? (carried ? cliIn(carried) : null);
+  }
+
+  /** After a crash or a failed set up: 5, 30, then every 60 s. */
+  function startStoreLater(what: string): void {
+    const wait = RESTART_BACKOFF_MS[Math.min(storeFails++, RESTART_BACKOFF_MS.length - 1)];
+    log(`${what}; trying again in ${wait / 1000} s.`);
+    clearTimeout(storeRetry);
+    storeRetry = later(wait, () => queue(async () => (storeWanted() ? startStore() : undefined)));
+  }
+
   async function startStore(): Promise<void> {
     if (storeChild) return;
     const port = readLauncherState(app).storePort!;
     const need = newsServerNeed(paths.current);
-    const carried = need && oldStore(app, need.id);
-    // This version's program, else the copy an older version carried, run where it is.
-    const cli = newsServerCli(app) ?? (carried ? cliIn(carried) : null);
+    const cli = storeCli();
+    fault = null;
     if (!cli) {
       storeState = need ? 'waiting' : 'failed';
       log(need ? 'The news server is not on this computer yet, so there is no new news from your own sources until it is.' : 'This version of Mera News has no own sources, so news cannot come from them.');
       return;
     }
-    const fd = openLog(path.join(paths.logs, 'store.log'));
+    const storeLog = path.join(paths.logs, 'store.log');
+    const fd = openLog(storeLog);
+    // Only what this start writes may say why it ended.
+    const from = fs.fstatSync(fd).size;
     try {
       // A new store home gets the small embedding model; the hand-run store keeps its own default.
       if (!fs.existsSync(paths.storeHome) || fs.readdirSync(paths.storeHome).length === 0) {
         try {
-          await promisify(execFile)(process.execPath, [cli, 'config', 'set', 'embedder.model', 'e5-small', '--home', paths.storeHome], { env: env(), windowsHide: true });
+          await exec(process.execPath, [cli, 'config', 'set', 'embedder.model', 'e5-small', '--home', paths.storeHome], { env: env(), windowsHide: true });
         } catch (e) {
           // The pod still starts: its website is where the person changes the source back.
           storeState = 'failed';
-          log(`Your own sources could not be set up: ${oneLine(e)}`);
+          fault = faultOf(String((e as { stdout?: unknown }).stdout ?? ''));
+          startStoreLater(`Your own sources could not be set up: ${oneLine(e)}`);
           return;
         }
       }
       if (stopping) return;
-      const child = spawn(process.execPath, [cli, 'serve', '--home', paths.storeHome, '--port', String(port), '--every', '30'], {
+      const every = readEvery(app);
+      // Without --every it fetches neither at start nor by itself.
+      const child = spawn(process.execPath, [cli, 'serve', '--home', paths.storeHome, '--port', String(port), ...(every === null ? [] : ['--every', String(every)])], {
         stdio: ['ignore', fd, fd, 'ipc'],
         env: env(),
         windowsHide: true,
       });
       storeChild = child;
       storeState = 'starting';
+      startedAt = new Date().toISOString();
       writeRun();
       child.once('exit', (code, signal) => {
         if (storeChild === child) storeChild = null;
         if (stoppedOnPurpose.has(child) || stopping) return;
         storeState = 'failed';
+        startedAt = null;
+        fault = faultOf(writtenSince(storeLog, from));
         writeRun();
-        const wait = RESTART_BACKOFF_MS[Math.min(storeFails++, RESTART_BACKOFF_MS.length - 1)];
-        log(`Your own sources stopped (${signal ?? code}); starting them again in ${wait / 1000} s.`);
-        later(wait, () => queue(async () => (storeWanted() ? startStore() : undefined)));
+        startStoreLater(`Your own sources stopped (${signal ?? code})`);
       });
-      if (await storeReady(port, child)) {
+      const answered = () => {
+        if (storeChild !== child || stoppedOnPurpose.has(child)) return;
         storeState = 'ready';
         storeFails = 0;
-      } else if (storeChild === child) log(`Your own sources did not answer in ${STORE_READY_MS / 1000} s. Look at ${path.join(paths.logs, 'store.log')}.`);
+      };
+      if (await storeReady(port, child, STORE_READY_MS)) answered();
+      else if (storeChild === child) {
+        log(`Your own sources did not answer in ${STORE_READY_MS / 1000} s. Look at ${storeLog}.`);
+        // The pod is not held up any longer, but a slow start still ends as ready.
+        void storeReady(port, child, Infinity).then((ok) => ok && answered());
+      }
     } finally {
       fs.closeSync(fd);
     }
@@ -192,7 +245,9 @@ export async function run(): Promise<void> {
 
   async function stopStore(): Promise<void> {
     const child = storeChild;
+    clearTimeout(storeRetry);
     storeState = 'off';
+    startedAt = null;
     if (!child) return;
     stoppedOnPurpose.add(child);
     // The store finishes its running fetch and exits when its channel closes.
@@ -203,6 +258,48 @@ export async function run(): Promise<void> {
     }
     if (storeChild === child) storeChild = null;
     if (!stopping) writeRun();
+  }
+
+  async function restartStore(): Promise<void> {
+    await stopStore();
+    if (storeWanted()) await startStore();
+  }
+
+  /** Deletes while the server is stopped, so nothing writes beside it; then it starts again. */
+  async function deleteOld(days: number): Promise<void> {
+    await stopStore();
+    const cli = storeCli();
+    let failed: NewsServerView['fault'] = null;
+    // No news yet: opening the store would fill its folder, and a new one then gets the large search model.
+    if (cli && !fs.existsSync(path.join(paths.storeHome, 'news.db'))) deleted = 0;
+    else if (cli) {
+      try {
+        const { stdout } = await exec(process.execPath, [cli, 'prune', '--older-than', String(days), '--home', paths.storeHome, '--json'], { env: env(), windowsHide: true });
+        deleted = (JSON.parse(stdout) as { removed: number }).removed;
+      } catch (e) {
+        const why = faultOf(String((e as { stdout?: unknown }).stdout ?? ''));
+        if (why?.code === 'no_ingest_yet') deleted = 0;
+        else {
+          failed = why ?? { code: 'error', message: null };
+          log(`Old news was not deleted: ${why?.message ?? oneLine(e)}`);
+        }
+      }
+    }
+    if (storeWanted()) await startStore();
+    // A server that then did not start says why itself.
+    if (failed && storeState !== 'failed') fault = failed;
+  }
+
+  /** Runs after the reply is sent, one at a time with the starts: the pod is left running. */
+  function asksStore(what: NonNullable<NewsServerView['doing']>, fn: () => Promise<void>): void {
+    asked.push(what);
+    void queue(async () => {
+      try {
+        await fn();
+      } finally {
+        asked.splice(asked.indexOf(what), 1);
+      }
+    });
   }
 
   // --- The pod.
@@ -281,7 +378,11 @@ export async function run(): Promise<void> {
   let fetchedByItself = false;
   let tries = 0;
   let retry: NodeJS.Timeout | undefined;
-  const view = () => newsServerView(app, storeWanted(), { job, error: failure, running: storeState });
+  const doing = () => (asked.includes('deleting') ? 'deleting' : (asked[0] ?? null));
+  const view = () => newsServerView(app, storeWanted(), { job, error: failure, running: storeState, startedAt, doing: doing(), deleted, fault });
+  const refuseWhileUpdating = () => {
+    if (updating || trialPending(app)) throw newsError('news_server_updating');
+  };
 
   /** Copies or downloads the news server `need` names; `update` when a Mera News update waits for it. */
   function fetchNewsServer(version: string, need: NewsServerNeed, update = false) {
@@ -461,7 +562,7 @@ export async function run(): Promise<void> {
     newsServer: view,
     downloadNewsServer: () => {
       if (!newsServerNeed(paths.current)) throw newsError('news_server_unsupported');
-      if (updating || trialPending(app)) throw newsError('news_server_updating');
+      refuseWhileUpdating();
       if (view().state === 'not_downloaded') download();
       return view();
     },
@@ -475,12 +576,32 @@ export async function run(): Promise<void> {
     },
     removeNewsServer: async (deleteData) => {
       if (!job) await lastDone; // A cancelled download still cleans up.
-      if (storeWanted() || storeChild) throw newsError('news_server_in_use');
-      if (updating || trialPending(app)) throw newsError('news_server_updating');
+      if (storeWanted() || storeChild || asked.length) throw newsError('news_server_in_use');
+      refuseWhileUpdating();
       if (job) throw newsError('news_server_downloading');
       clearTimeout(retry);
       failure = null;
       void removeNewsServer(app, deleteData);
+      return view();
+    },
+    newsServerSettings: (everyMinutes) => {
+      refuseWhileUpdating();
+      const changed = readEvery(app) !== everyMinutes;
+      saveEvery(app, everyMinutes);
+      // Setup saves this before the switch, so nothing may start then; and the same value again cuts no fetch.
+      if (storeWanted() && (changed || !storeChild)) asksStore('restarting', restartStore);
+      return view();
+    },
+    restartNewsServer: () => {
+      refuseWhileUpdating();
+      if (!storeWanted()) throw newsError('news_server_not_in_use');
+      asksStore('restarting', restartStore);
+      return view();
+    },
+    deleteOldNews: (days) => {
+      refuseWhileUpdating();
+      if (!storeWanted()) throw newsError('news_server_not_in_use');
+      if (!asked.includes('deleting')) asksStore('deleting', () => deleteOld(days));
       return view();
     },
     stop: () => void shutdown(0),

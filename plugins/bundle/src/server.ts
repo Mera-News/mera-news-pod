@@ -13,7 +13,7 @@ import { runBridge } from '../../mcp/src/bin/bridge';
 import { mcpDataDir, NEWS_ROUTING_HINT, sessionHint } from '../../mcp/src/digest';
 import { appHome, installed, supervised } from '../../web/src/app-home';
 import { createKeepRunning, logFile, systemDeps } from '../../web/src/keep-running';
-import { ensureConfig } from './config';
+import { ensureConfig, newsServerSetting } from './config';
 import * as cli from './launcher/cli';
 import { run, VERSION } from './launcher/supervisor';
 
@@ -27,6 +27,15 @@ const MAX_LOG_BYTES = 5 * 1024 * 1024;
 function dropDebrisKey() {
   const given = process.env.MERA_POD_DATA_API_KEY;
   if (given !== undefined && (given.trim().length < 16 || /["'\s]|\$\{/.test(given))) delete process.env.MERA_POD_DATA_API_KEY;
+}
+
+/**
+ * The app's key is for the Mera News server, or for the address in the app's own setting. pod.json
+ * may name another server, set by a run that had no such key: it must never be sent there.
+ */
+function dropForeignKey(home: string) {
+  const url = cli.dataServerUrl(home);
+  if (cli.sourceKind(url) !== 'mera' && url !== newsServerSetting(process.env)) delete process.env.MERA_POD_DATA_API_KEY;
 }
 
 async function listening(port: number, ms: number): Promise<boolean> {
@@ -55,6 +64,7 @@ async function main(): Promise<void> {
   const pod = require('mera-news-pod/embed') as typeof Embed;
   const home = pod.podHome();
   const port = await ensureConfig(home, __dirname);
+  dropForeignKey(home);
   // "Keep Mera News running" names a server.cjs; an update can remove it, so point the agent here.
   await createKeepRunning(systemDeps(home, path.join(__dirname, 'server.cjs'))).refresh();
 
@@ -101,6 +111,7 @@ async function serve(): Promise<void> {
   // settings, so it never puts back a website the person turned off.
   const launcher = supervised();
   await ensureConfig(home, __dirname, launcher ? { ...process.env, MERA_NEWS_DATA_SERVER_URL: undefined } : process.env, { addWeb: launcher });
+  dropForeignKey(home);
   // Each failed boot leaves the pod's fetch guard installed; the next try must start from the real fetch.
   const realFetch = globalThis.fetch;
   let running: Embed.Pod | undefined;

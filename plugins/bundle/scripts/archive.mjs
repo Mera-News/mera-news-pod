@@ -3,7 +3,7 @@
 //   node scripts/archive.mjs --platform <darwin-arm64|darwin-x64|linux-x64|win-x64> --store <data server git checkout>
 // writes two files (.zip for win-x64, only the first on darwin-x64, which has no news server):
 //   dist/mera-news-<v>-<platform>.tar.gz     node/ (the pinned Node.js), server/ (the bundle), the
-//     icons, news-server.json, VERSION, LICENSE, LICENSE-EXCEPTIONS.md and THIRD-PARTY-NOTICES;
+//     icons, news-server.json and publications.json, VERSION, LICENSE, LICENSE-EXCEPTIONS.md and THIRD-PARTY-NOTICES;
 //   dist/news-server-<id>-<platform>.tar.gz  only the news server with its native modules, run with
 //     `node local/dist/cli.mjs`; the launcher downloads it when asked. <id> is the first 12 characters
 //     of the checkout's commit. Its native modules come from npm on this computer, so it is built on its own platform.
@@ -24,6 +24,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { FEED_LIST, FEED_LIST_NOTICE, publications } from './publications.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, '..');
@@ -132,9 +133,8 @@ function stageStore(dir, store) {
   for (const f of ['package.json', 'package-lock.json']) fs.copyFileSync(path.join(local, f), path.join(to, f));
   // Scripts off: prepare needs the build tools, and onnxruntime-node's postinstall fetches GPU libraries.
   sh('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], to, env);
-  const feeds = path.join('apps', 'mera-scripts', 'seed-data', 'active-feeds-auto-generated.json');
-  fs.mkdirSync(path.dirname(path.join(dir, feeds)), { recursive: true });
-  fs.copyFileSync(path.join(store, feeds), path.join(dir, feeds));
+  fs.mkdirSync(path.dirname(path.join(dir, FEED_LIST)), { recursive: true });
+  fs.copyFileSync(path.join(store, FEED_LIST), path.join(dir, FEED_LIST));
   // The store's own licence texts travel with it. A revision before the relicensing has no exceptions file.
   for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) {
     if (fs.existsSync(path.join(store, f))) fs.copyFileSync(path.join(store, f), path.join(dir, f));
@@ -204,7 +204,12 @@ async function build() {
   try {
     fs.mkdirSync(path.join(stage, 'server'), { recursive: true });
     const node = await stageNode(stage, tmp);
-    if (target.store) fs.writeFileSync(path.join(stage, 'news-server.json'), `${JSON.stringify(buildNewsServer(tmp, path.resolve(store)))}\n`);
+    if (target.store) {
+      const need = buildNewsServer(tmp, path.resolve(store));
+      fs.writeFileSync(path.join(stage, 'news-server.json'), `${JSON.stringify(need)}\n`);
+      const rows = publications(JSON.parse(fs.readFileSync(path.join(store, FEED_LIST), 'utf8')));
+      fs.writeFileSync(path.join(stage, 'publications.json'), JSON.stringify({ id: need.id, rows }));
+    }
     for (const f of ['server.cjs', 'mcp-plugin.cjs', 'web-plugin.cjs']) fs.copyFileSync(path.join(dist, f), path.join(stage, 'server', f));
     fs.cpSync(path.join(dist, 'web'), path.join(stage, 'server', 'web'), { recursive: true });
     for (const f of ['icon.png', 'icon.ico']) fs.copyFileSync(path.join(pkg, 'assets', f), path.join(stage, f));
@@ -212,6 +217,7 @@ async function build() {
     for (const f of ['LICENSE', 'LICENSE-EXCEPTIONS.md']) fs.copyFileSync(path.join(repo, f), path.join(stage, f));
     const sections = [fs.readFileSync(path.join(dist, 'THIRD-PARTY-NOTICES.txt'), 'utf8').trimEnd()];
     sections.push(`Node.js ${node.v} (node/), with its licence.\n\n${node.license}\n`);
+    if (target.store) sections.push(`${FEED_LIST_NOTICE}\n`);
     fs.writeFileSync(path.join(stage, 'THIRD-PARTY-NOTICES'), sections.join('\n\n----\n\n'));
     release(stage, archiveName(version));
   } finally {
@@ -330,7 +336,9 @@ async function smoke() {
 
     // 2. The install holds no news server.
     if (fs.existsSync(path.join(current(), 'store'))) throw new Error('The install archive holds a news server.');
-    if (fs.existsSync(path.join(current(), 'news-server.json')) !== target.store) throw new Error(`The archive ${target.store ? 'has no' : 'has a'} news-server.json.`);
+    for (const f of ['news-server.json', 'publications.json']) {
+      if (fs.existsSync(path.join(current(), f)) !== target.store) throw new Error(`The archive ${target.store ? 'has no' : 'has a'} ${f}.`);
+    }
 
     // 3. The news server asset runs by itself on a plain Node.js 24, and its native modules load.
     const natives = (cwd) => run(node(), ['--input-type=module', '-e', "await import('onnxruntime-node'); await import('sharp');"], { env, cwd });

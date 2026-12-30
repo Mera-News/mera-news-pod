@@ -6,10 +6,13 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { newsServerNeed, pointCurrent, type NewsServerNeed } from '../../web/src/app-home';
 import {
+  faultOf,
   getNewsServer,
   newsServerView,
   oldStore,
+  readEvery,
   removeNewsServer,
+  saveEvery,
   sweepNewsServer,
   toNewsError,
   type GetNewsServer,
@@ -230,4 +233,32 @@ test('a version without news-server.json is unsupported', () => {
   assert.equal(view.state, 'unsupported');
   assert.deepEqual([view.bytes, view.diskBytes, view.modelBytes, view.update], [null, null, null, null]);
   assert.equal(view.running, 'off');
+});
+
+test('the fetch interval is 30 until it is set, and lives beside the store port', () => {
+  const app = home();
+  const file = path.join(app, 'launcher.json');
+  assert.equal(readEvery(app), 30);
+  fs.writeFileSync(file, JSON.stringify({ storePort: 4455 }));
+  assert.equal(readEvery(app), 30);
+  for (const every of [null, 30, 1440]) {
+    saveEvery(app, every);
+    assert.equal(readEvery(app), every);
+    assert.equal(newsServerView(app, false).everyMinutes, every);
+  }
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).storePort, 4455);
+  for (const bad of ['{"everyMinutes":5}', '{"everyMinutes":1441}', '{"everyMinutes":"60"}', '{nope']) {
+    fs.writeFileSync(file, bad);
+    assert.equal(readEvery(app), 30, bad);
+  }
+  assert.deepEqual(fs.readdirSync(app).sort(), ['current', 'launcher.json', 'versions']);
+});
+
+test('why it stopped is its last refusal line, with no message for a plain error', () => {
+  const line = (code: string, message: string) => JSON.stringify({ ok: false, code, message, fix: null });
+  assert.equal(faultOf(''), null);
+  assert.equal(faultOf('{"event":"serve_start"}\nTypeError: boom\n{"ok":true}\n'), null);
+  assert.deepEqual(faultOf(`${line('store_busy', 'first')}\n${line('store_too_old', 'Saved by a newer version.')}\nnoise\n`), { code: 'store_too_old', message: 'Saved by a newer version.' });
+  assert.deepEqual(faultOf(line('error', 'listen EADDRINUSE 127.0.0.1')), { code: 'error', message: null });
+  assert.equal(faultOf(line('store_busy', 'x'.repeat(400)))!.message!.length, 300);
 });

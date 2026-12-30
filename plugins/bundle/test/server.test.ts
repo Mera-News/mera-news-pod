@@ -244,14 +244,19 @@ describe('the bundle, run as an AI app runs it', () => {
     // Viewing the Feed never takes a story from the assistant: the site reads with peek.
     const tool = async (name: string, args: object = {}) => JSON.parse((await s.request('tools/call', { name, arguments: args })).result.content[0].text);
     await tool('add_facts', { statements: [{ statement: 'Lives in Utrecht', topics: ['Utrecht trams'] }] });
-    const feed = async () => (await (await fetch(`${site.origin}/api/feed/`, { headers: { authorization: `Bearer ${token}` } })).json()) as { stories: { id: string; verdict?: unknown }[] };
-    assert.deepEqual((await feed()).stories.map((x) => x.id), ['a1']);
-    assert.deepEqual((await feed()).stories.map((x) => x.id), ['a1']);
+    const feed = async () => {
+      const body = JSON.stringify({ session: null, sort: 'picked', deepest: null, onScreen: [], limit: 60 });
+      const res = await fetch(`${site.origin}/api/feed/`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: site.origin }, body });
+      return ((await res.json()) as { rows: { kind: string; article?: { id: string } }[] }).rows.flatMap((r) => (r.article ? [r.article.id] : []));
+    };
+    assert.deepEqual(await feed(), [], 'nothing is picked yet');
     const first = await tool('news_for_profile');
     assert.deepEqual(first.toJudge.flatMap((g: { stories: { id: string }[] }) => g.stories.map((x) => x.id)), ['a1'], 'the site took nothing');
-    const second = await tool('news_for_profile');
-    assert.deepEqual([second.toJudge, second.shownBefore], [[], 1], 'the assistant\'s own read did');
-    assert.deepEqual((await feed()).stories.map((x) => x.id), ['a1'], 'the site still shows it');
+    await tool('rate_stories', { stories: [{ id: 'a1', verdict: 'picked', level: 'high', reason: 'A tram line near your home was approved.' }] });
+    assert.deepEqual(await feed(), ['a1']);
+    assert.deepEqual(await feed(), ['a1']);
+    const picks = await tool('get_suggestions');
+    assert.deepEqual(picks.picks.map((p: { title: string }) => p.title), ['Tram line approved'], 'the site took no pick from the assistant');
     assert.equal(await s.close(), 0);
 
     const off = startServer(full, home, { ...env, MERA_POD_WEB: 'false' });
@@ -421,6 +426,52 @@ describe('the bundle, run as an AI app runs it', () => {
     assert.equal(unknown.stdout, '');
     assert.match(unknown.stderr, /^Mera News has no command "stauts"\.\nUsage: mera-news <command>/);
     assert.ok(!existsSync(path.join(home, 'pod')), 'none of these starts Mera News');
+  });
+
+  it("the app's key is sent to the Mera News server and to the app's own address, never to another one in pod.json", async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'mera-bundle-key-'));
+    const seen = path.join(tmp, 'seen');
+    // Loaded before the pod, so its guard wraps this: the Mera News address is answered by the fake.
+    const preload = path.join(tmp, 'net.cjs');
+    writeFileSync(
+      preload,
+      `const fs = require('node:fs');
+const real = globalThis.fetch;
+globalThis.fetch = (input, init) => {
+  const url = String(input?.url ?? input);
+  if (url.startsWith('http://127.0.0.1') && !url.includes('/graphql')) return real(input, init);
+  fs.appendFileSync(${JSON.stringify(seen)}, new URL(url).origin + ' ' + new Headers(init?.headers).get('x-api-key') + '\\n');
+  return real(url.replace('https://api.mera.news', ${JSON.stringify(data.origin)}), init);
+};
+`,
+    );
+    const keys = async (serverUrl: string, setting: string | undefined, args: string[] = []) => {
+      const home = mkdtempSync(path.join(os.tmpdir(), 'mera-bundle-home-'));
+      writeFileSync(path.join(home, 'pod.json'), JSON.stringify({ dataServer: { url: serverUrl }, plugins: [] }), { mode: 0o600 });
+      writeFileSync(path.join(home, 'secrets.json'), '{}\n', { mode: 0o600 });
+      rmSync(seen, { force: true });
+      const env: NodeJS.ProcessEnv = { ...process.env, MERA_POD_HOME: home, MERA_NEWS_APP_HOME: path.join(home, 'no-app'), MERA_POD_DATA_API_KEY: KEY, MERA_POD_WEB: 'false' };
+      if (setting) env.MERA_NEWS_DATA_SERVER_URL = setting;
+      else delete env.MERA_NEWS_DATA_SERVER_URL;
+      delete env.NODE_OPTIONS;
+      const child = spawn(process.execPath, ['--require', preload, path.join(dir, 'server.cjs'), ...args], { env, stdio: 'pipe' });
+      process.on('exit', () => child.kill('SIGKILL'));
+      let err = '';
+      child.stderr.on('data', (c) => (err += c));
+      const exited = new Promise((r) => child.once('exit', r));
+      const end = Date.now() + 40_000;
+      while (!existsSync(seen) && Date.now() < end) await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 500));
+      child.stdin.end();
+      child.kill('SIGTERM');
+      await exited;
+      assert.ok(existsSync(seen), `no request reached the news server: ${err}`);
+      return [...new Set(readFileSync(seen, 'utf8').trim().split('\n'))];
+    };
+    assert.deepEqual(await keys(data.origin, undefined), [`${data.origin} null`]);
+    assert.deepEqual(await keys(data.origin, undefined, ['serve']), [`${data.origin} null`]);
+    assert.deepEqual(await keys('https://api.mera.news', undefined), [`https://api.mera.news ${KEY}`]);
+    assert.deepEqual(await keys(data.origin, data.origin), [`${data.origin} ${KEY}`]);
   });
 
   it('the plugin folder carries this build', () => {

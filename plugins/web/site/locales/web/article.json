@@ -1,1 +1,12 @@
-{}
+{
+  "web": {
+    "article": {
+      "pane": "Article",
+      "pickHint": "Pick a story to read it here",
+      "supportHint": "Reddit, FAQ, tutorial",
+      "linkCopied": "Link copied",
+      "pickAnother": "Pick another reason, or choose Done.",
+      "readingHistory": "Mera keeps track of your reading patterns for you. That record is kept on this computer, and Mera's servers never see it."
+    }
+  }
+}

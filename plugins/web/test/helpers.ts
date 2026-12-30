@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import type { PluginContext, PodPlugin, PodServices, PodStatus } from 'mera-news-pod/plugin-api';
 import { createPlugin } from '../src';
+import { siteLink } from '../src/link';
+import { samples, type Samples } from './fixtures/replies';
 
 export const SITE = path.resolve(__dirname, '..', 'site', 'out');
 
@@ -38,6 +40,123 @@ export interface Running {
   request(o: { path?: string; method?: string; headers?: Record<string, string | undefined>; body?: string | Buffer }): Promise<Reply>;
   session(code: string): Promise<Reply>;
   stop(): Promise<void>;
+}
+
+/** The parts of a pod's services a test replaces: only the calls it names. */
+export type Over = { [K in keyof PodServices]?: Partial<PodServices[K]> };
+
+/** Every service, answering with the sample replies, so a route test names only the calls it looks at. Typed whole, so a changed service breaks here. */
+export function sampleServices(over: Over = {}, s: Samples = samples()): PodServices {
+  const { get, post } = s;
+  const notUsed = () => Promise.reject(new Error('the samples have no answer for this call'));
+  const ok = async () => ({ ok: true as const });
+  const publicationArticles = async () => get['/api/publication/articles/'];
+  const { agent: _agent, version: _version, firstRun: _firstRun, ...status } = get['/api/status/'];
+  const base: PodServices = {
+    reading: { status: async () => status, set: async () => status, readNow: async () => 'ran' },
+    events: { on: () => () => {} },
+    undo: { run: ok },
+    feed: { open: async () => post['/api/feed/'], seen: ok, counts: async () => get['/api/feed/counts/'], refresh: async () => post['/api/feed/refresh/'] },
+    article: { get: async () => get['/api/article/'], visits: async () => get['/api/article/visits/'], related: async () => get['/api/article/related/'], opened: ok, visited: ok },
+    feedback: { open: async () => get['/api/feedback/'], answer: async () => post['/api/feedback/answer/'], close: async () => post['/api/feedback/close/'] },
+    facts: { cards: async () => get['/api/facts/'], page: async () => get['/api/fact/'], topicArticles: async () => get['/api/fact/topic/'], edit: async () => post['/api/fact/edit/'] },
+    changes: { list: async () => get['/api/changes/'], undo: ok },
+    explore: {
+      tabs: async () => get['/api/explore/'],
+      add: async () => post['/api/explore/add/'],
+      remove: async () => post['/api/explore/remove/'],
+      order: async () => post['/api/explore/order/'],
+      list: async () => post['/api/explore/list/'],
+      findPlaces: async () => post['/api/explore/find-place/'],
+      findPublications: async () => post['/api/explore/find-publication/'],
+      search: async () => post['/api/search/'],
+    },
+    publications: {
+      page: async () => get['/api/publication/'],
+      articles: publicationArticles,
+      history: async () => get['/api/publication/history/'],
+      mine: async () => get['/api/publications/'],
+      find: async () => post['/api/publications/find/'],
+      ofCountry: async () => post['/api/publications/country/'],
+      set: async () => post['/api/publications/set/'],
+      keep: ok,
+      notYet: ok,
+      dropCountry: async () => post['/api/publications/drop-country/'],
+    },
+    followed: {
+      list: async () => get['/api/followed/'],
+      get: notUsed,
+      follow: async () => post['/api/followed/follow/'],
+      unfollow: async () => post['/api/followed/unfollow/'],
+      removeArticle: async () => post['/api/followed/remove/'],
+      setKeepFor: async (_id, keepFor) => ({ keepFor }),
+      page: async () => get['/api/followed/story/'],
+      seen: ok,
+      ideas: async () => get['/api/followed/ideas/'],
+      trending: async () => get['/api/followed/trending/'],
+    },
+    library: { saved: async () => get['/api/library/'], setGroupBy: ok, save: async () => post['/api/library/save/'], unsave: async () => post['/api/library/unsave/'], export: async () => post['/api/library/export/'] },
+    activity: { figures: async () => get['/api/activity/'], opened: async () => get['/api/activity/opened/'] },
+    inbox: {
+      list: async () => get['/api/inbox/'],
+      read: ok,
+      remove: ok,
+      answer: async () => post['/api/inbox/answer/'],
+      addBack: async () => post['/api/inbox/add-back/'],
+      plan: async () => get['/api/inbox/plan/'],
+      applyPlan: async () => ({ applied: true }),
+      dropPlan: ok,
+    },
+    nav: { dots: async () => get['/api/nav/'] },
+    setup: { state: async () => get['/api/setup/'], go: async () => post['/api/setup/go/'], finish: async () => post['/api/setup/finish/'] },
+    settings: {
+      prefs: async () => get['/api/prefs/'],
+      setPrefs: async () => post['/api/prefs/'],
+      notify: async () => get['/api/notify/'],
+      setNotify: async () => ({ set: true }),
+      data: async () => get['/api/data/'],
+      table: async () => get['/api/data/table/'],
+      exportHistory: async () => post['/api/data/export/'],
+      clear: ok,
+    },
+    chat: {
+      open: async () => post['/api/chat/open/'],
+      send: async () => ({ accepted: true }),
+      stop: () => {},
+      retry: () => true,
+      newChat: async () => post['/api/chat/new/'],
+      older: async () => post['/api/chat/older/'],
+      act: async () => post['/api/chat/act/'],
+      view: async () => get['/api/chat/'],
+      watch: () => () => {},
+    },
+    aiService: { set: async () => ({ set: true }), models: async () => post['/api/ai/models/'], providers: () => [], setReasons: async () => ({ set: true }), clear: async () => ({ set: true }) },
+    newsSource: { get: async () => ({ kind: 'mera', url: 'https://api.mera.news', keySaved: true }), set: async () => ({ set: true }) },
+    profile: { get: notUsed, addFacts: notUsed, removeFacts: async (ids) => ({ removed: ids.map((id) => ({ id, statement: 'x', topics: [] })), notFound: [] }), editTopics: async () => ({ results: [] }), addTopics: notUsed },
+    // Each named by the test that uses it: the pages read these through the areas above.
+    onboarding: {} as never,
+    suggestions: {} as never,
+    stories: {} as never,
+    commands: {} as never,
+    model: {} as never,
+    news: {} as never,
+    display: {} as never,
+  };
+  for (const [k, v] of Object.entries(over)) Object.assign(base[k as keyof PodServices], v);
+  return base;
+}
+
+/** `run`, signed in. `get` and `post` answer the status and the parsed body. */
+export async function signedIn(opts: Parameters<typeof run>[0] = {}) {
+  const r = await run(opts);
+  const code = /#c=(.+)$/.exec(siteLink(r.dataDir))![1];
+  const { session } = JSON.parse((await r.session(code)).body) as { session: string };
+  const headers = { authorization: `Bearer ${session}`, origin: r.origin(), 'content-type': 'application/json' };
+  const ask = async (path: string, body?: unknown): Promise<{ status: number; body: any }> => {
+    const res = await r.request({ path, headers, ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }) });
+    return { status: res.status, body: res.body ? JSON.parse(res.body) : null };
+  };
+  return { r, headers, get: (path: string) => ask(path), post: (path: string, body: object = {}) => ask(path, body) };
 }
 
 /** The web plugin on fake services, serving the built export, on a free port. */

@@ -166,7 +166,7 @@ test('with no assistant on this pod the digest says so and saves nothing', async
 });
 
 type Ai = PodServices['aiService'];
-const AI: Ai = { set: async () => ({ set: true }), models: async () => ({ models: [] }), providers: () => [], setReasons: async () => ({ set: true }) };
+const AI: Ai = { set: async () => ({ set: true }), models: async () => ({ models: [] }), providers: () => [], setReasons: async () => ({ set: true }), clear: async () => ({ set: true }) };
 const podError = (code: string, message: string, next: string) => Object.assign(new Error(message), { code, next });
 
 test('the AI service goes to the pod trimmed, an empty key or relevance model is left out, and the answer is only that it is set', async () => {

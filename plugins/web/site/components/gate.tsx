@@ -14,7 +14,8 @@ export function Gate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const path = usePathname();
   const step = c.kind === 'ready' ? c.status.firstRun?.step : undefined;
-  const toStart = !!step && step !== 'done' && !path.startsWith('/start/');
+  // Setup's questions stand over the real pages; every step before it is a screen of /start/.
+  const toStart = !!step && step !== 'done' && step !== 'setup' && !path.startsWith('/start/');
   useEffect(() => {
     if (toStart) router.replace('/start/');
   }, [toStart, router]);

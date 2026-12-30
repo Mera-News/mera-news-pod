@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { ArticleDetail } from '@/components/article-detail';
-import { ChatPanel } from '@/components/chat/panel';
 import { Gate } from '@/components/gate';
-import { MeraButton } from '@/components/mera-button';
-import { Rail } from '@/components/rail';
 import { SessionProvider } from '@/components/session';
-import { TabBar } from '@/components/tab-bar';
 import { APPEARANCE_SCRIPT } from '@/lib/appearance';
 import './globals.css';
 
@@ -41,17 +36,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="flex min-h-dvh bg-background font-sans text-foreground antialiased">
         <SessionProvider>
-          <Rail />
-          <main className="flex min-w-0 flex-1 flex-col max-md:pb-[calc(env(safe-area-inset-bottom)+84px)]">
-            <Gate>
-              {children}
-              {/* An article's detail opens over any page, named in the address. */}
-              <ArticleDetail />
-              <MeraButton />
-              <ChatPanel />
-            </Gate>
+          <main className="flex min-w-0 flex-1 flex-col">
+            <Gate>{children}</Gate>
           </main>
-          <TabBar />
         </SessionProvider>
       </body>
     </html>

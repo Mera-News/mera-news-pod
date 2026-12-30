@@ -253,7 +253,7 @@ describe('fake data server', () => {
 
 
   it('answers 501 for a real operation it does not serve', async () => {
-    const res = await query(data, '{ articleById(id: "a1") { _id } }');
+    const res = await query(data, '{ relatedArticles(articleId: "a1") { _id } }');
     assert.equal(res.status, 501);
     assert.equal(((await res.json()) as any).errors[0].extensions.code, 'NOT_IMPLEMENTED');
   });
@@ -400,6 +400,45 @@ describe('fake data server', () => {
       const fresh = (await top(null)).data.topHeadlinesForCountry;
       assert.notEqual(fresh.editionBuiltAt, builtAt);
       assert.equal((await top(fresh.pageInfo.endCursor)).data.topHeadlinesForCountry.headlines.length, 1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('serves one article, its related coverage, a place and the world list the pages of the website ask for', async () => {
+    const at = (hour: number) => `2026-01-02T0${hour}:00:00.000Z`;
+    const server = await startFakeDataServer({
+      schemaPath: defaultSchemaPath(),
+      articles: [
+        { _id: 'r1', title: 'Dam', story_key: 'dam', pubDate: at(1), geo_tags: [{ city: 'utrecht', region: 'utrecht', countryCode: 'NL' }] },
+        { _id: 'r2', title: 'Dam two', story_key: 'dam', pubDate: at(2), publication_name: 'Paper B', geo_tags: [{ city: 'zeist', region: 'utrecht', countryCode: 'NL' }] },
+        { _id: 'r3', title: 'Dam three', story_key: 'dam', pubDate: at(3) },
+        { _id: 'x', title: 'Other', pubDate: at(4) },
+      ],
+      topics: {},
+    });
+    try {
+      const ask = async (q: string, variables?: object) => ((await (await query(server, q, variables)).json()) as any).data;
+      assert.equal((await ask('{ articleById(id: "r1"){ _id publicationSource { publication_name } } }')).articleById.publicationSource.publication_name, 'Pub r1');
+      assert.equal((await ask('{ articleById(id: "gone"){ _id } }')).articleById, null);
+
+      const related = async (args: string) => (await ask(`{ relatedArticlesPage(articleId: "r1", ${args}){ articles { _id title_original } restarted pageInfo { endCursor hasNextPage } facets { countries { count } } } }`)).relatedArticlesPage;
+      const ids = async (args: string) => (await related(args)).articles.map((a: any) => a._id);
+      assert.deepEqual(await ids('sortMode: NEWEST'), ['r3', 'r2']);
+      assert.deepEqual(await ids('sortMode: OLDEST'), ['r2', 'r3']);
+      assert.deepEqual(await ids('context: { subscribedPublications: ["paper b"] }'), ['r2', 'r3']);
+      assert.deepEqual(await ids('excludeIds: ["r3"]'), ['r2']);
+      const first = await related('sortMode: NEWEST, first: 1');
+      assert.deepEqual([first.pageInfo, first.restarted], [{ endCursor: 'r3', hasNextPage: true }, false]);
+      assert.deepEqual(await ids('sortMode: NEWEST, after: "r3"'), ['r2']);
+      assert.equal((await related('after: "gone"')).restarted, true);
+
+      const place = async (args: string) => (await ask(`{ articlesForPlace(countryCode: "NL", ${args}){ articles { _id } levels } }`)).articlesForPlace;
+      assert.deepEqual(await place('city: "utrecht", region: "Utrecht"'), { articles: [{ _id: 'r1' }, { _id: 'r2' }], levels: ['CITY', 'REGION'] });
+      assert.deepEqual((await place('region: "Utrecht"')).levels, ['REGION', 'REGION']);
+
+      const world = (await ask('{ worldHeadlines(first: 1){ headlines { publisherCount article { _id } } facets { count } unavailableReason pageInfo { hasNextPage } } }')).worldHeadlines;
+      assert.deepEqual(world, { headlines: [{ publisherCount: 3, article: { _id: 'r1' } }], facets: [], unavailableReason: null, pageInfo: { hasNextPage: true } });
     } finally {
       await server.close();
     }

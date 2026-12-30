@@ -21,8 +21,10 @@ test('a link opens one session, which reads the status; the code then works no m
     const { session } = JSON.parse(res.body);
     const status = await r.request({ path: '/api/status/', headers: { authorization: `Bearer ${session}` } });
     assert.equal(status.status, 200);
-    // The site adds the first-run step; a pod with facts has none left.
-    assert.deepEqual(JSON.parse(status.body), { ...STATUS, firstRun: { step: 'done' } });
+    // The site adds the first-run step (a pod with facts has none left), who picks, and the version.
+    const { version, ...rest } = JSON.parse(status.body);
+    assert.match(version, /^\d+\.\d+\.\d+/);
+    assert.deepEqual(rest, { ...STATUS, agent: false, firstRun: { step: 'done' } });
     assert.equal((await r.session(codeOf(url))).status, 401, 'a code works once');
     for (const f of ['link-key', 'address.json']) {
       const stat = lstatSync(path.join(r.dataDir, f));

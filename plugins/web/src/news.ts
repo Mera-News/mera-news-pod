@@ -3,19 +3,12 @@
 // allows and keeps the key. A reply carries only the fields named here, never a description or any
 // other article text.
 import type { PodServices } from 'mera-news-pod/plugin-api';
+import { NewsError } from './args';
 import { alpha3Of, countryName, flagOf } from './countries';
 
-type Services = Pick<PodServices, 'news' | 'display'>;
+export { NewsError } from './args';
 
-export class NewsError extends Error {
-  constructor(
-    public code: string,
-    message: string,
-    public next: string,
-  ) {
-    super(message);
-  }
-}
+type Services = Pick<PodServices, 'news' | 'display'>;
 
 const ARTICLE = '_id title title_en article_url image_url pubDate original_language_code publicationSource { publication_name }';
 const TOP = `query GetTopHeadlinesForCountry($countryCode: String, $first: Int, $after: String) { topHeadlinesForCountry(countryCode: $countryCode, first: $first, after: $after) { headlines { clusterSize article { ${ARTICLE} } } pageInfo { endCursor hasNextPage } } }`;

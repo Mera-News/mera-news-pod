@@ -3,6 +3,7 @@
 // conversation, open it on a context, turn a tap into the client's card action, and draw a plain view.
 // Message text is never logged.
 import type { ChatAction, ChatCardView, ChatMessageView, ChatOpenedOn, ChatPage, ChatView, PodServices } from '../plugin-api';
+import { notReady } from './area';
 import { client } from './client';
 import { PodError } from './ledger';
 
@@ -540,6 +541,13 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
           floating.getState().resolveProposal('applied');
           break;
         }
+        case 'factsToStory':
+        case 'followToFact':
+        case 'moreStories':
+        case 'allChoices':
+        case 'asWritten':
+          await notReady();
+          break;
         default:
           throw bad('type is not an action chat.act knows.');
       }

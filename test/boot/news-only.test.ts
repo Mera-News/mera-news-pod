@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { defaultSchemaPath, startFakeDataServer, startFakeModel } from '../../src/testing';
-import { call, killAll, ok, startServicesPod } from '../services/helpers';
+import { call, killAll, ok, startServicesPod, world } from '../services/helpers';
 import { endPods, fixture, removeDir } from './helpers';
 
 after(killAll);
@@ -77,6 +77,37 @@ test('news-only: the pod starts with no ai, sends nothing to any AI origin, and 
     assert.equal(w.model.requests.length, 0);
     assert.equal(w.model.bodies.length, 0);
     assert.deepEqual(pod.logs.filter((l) => l.includes('blocked request to')), []);
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
+test('news-only: a pod whose AI service is removed while it runs sends it nothing more, and one still in pod.json changes nothing', async () => {
+  const w = await world();
+  const file = path.join(w.home, 'pod.json');
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const refused = await pod.ask('applyNoAi');
+    assert.equal(refused.crashed, 'pod.json still has an AI service');
+    assert.equal((await ok(pod, 'reading.status')).ai?.model, 'm', 'the service is still in use');
+
+    const { ai: _ai, ...rest } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify(rest));
+    assert.equal(await pod.ask('applyNoAi'), null);
+    const status = await ok(pod, 'reading.status');
+    assert.equal(status.ai, null);
+    assert.notEqual(status.reading, 'on');
+    assert.ok(status.problems.some((p: { code: string }) => p.code === 'no_ai_service'));
+    assert.equal(await pod.ask('trigger'), 'paused', 'a read is held');
+    assert.equal((await call(pod, 'model.chatCompletions', { messages: [{ role: 'user', content: 'hi' }] })).error?.code, 'no_ai_service');
+
+    const before = w.model.bodies.length;
+    await ok(pod, 'profile.addFacts', ['Follows sailing']); // makes topics and looks for its places, both through the transport
+    await new Promise((r) => setTimeout(r, 2000));
+    assert.equal(w.model.bodies.length, before);
+    assert.deepEqual(pod.logs.filter((l) => l.includes('blocked request to')), [], 'nothing fell back to another service');
     await pod.ask('stop');
   } finally {
     await w.close();

@@ -9,10 +9,20 @@ import path from 'node:path';
 import type { PluginContext, PluginModule, PodPlugin } from 'mera-news-pod/plugin-api';
 import { hostAllowed, originAllowed } from './guard';
 import { ADDRESS_FILE, checkCode, LINK_KEY_FILE, readPrivate } from './link';
-import { feed, FEED_PAGE } from './feed';
+import { NewsError, textOf } from './args';
+import { createArticle } from './article';
+import { createChanges } from './changes';
+import { createEvents } from './events';
+import { createExplore } from './explore';
+import { createFacts } from './facts';
+import { createFeed } from './feed';
+import { createFeedback } from './feedback';
+import { createLibrary } from './library';
+import { createPublications } from './publications';
+import { createSettings } from './settings';
 import { createFollowed } from './followed';
 import { createOnboarding } from './onboarding';
-import { article, createCountries, NewsError, publication, publicationArticles, search, storyReports, topStories } from './news';
+import { createCountries } from './news';
 import { createAgent } from './agent';
 import { createChat } from './chat';
 import { createFirstRun } from './first-run';
@@ -204,33 +214,21 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
   const chat = createChat(services);
   const launcher = createLauncher();
   const firstRun = createFirstRun(ctx.dataDir, writePrivate);
-  // Each argument is checked here; a bad one answers the pod's error shape with what to do.
-  const arg = (q: URLSearchParams, key: string, pattern: RegExp, fallback?: string) => {
-    const v = q.get(key) ?? fallback;
-    if (v === undefined || !pattern.test(v)) throw new NewsError('bad_input', `The "${key}" in this address is not valid.`, 'Go back to your news and try again.');
-    return v;
-  };
-  const cursor = (q: URLSearchParams) => (q.has('after') ? arg(q, 'after', /^[\w.:+/=-]{1,500}$/) : null);
+  // Every page's routes, one file each.
+  const pages = [
+    createFeed(services),
+    createArticle(services),
+    createFeedback(services),
+    createFacts(services, ctx.dataDir),
+    createChanges(services),
+    createExplore(services),
+    createPublications(services),
+    createLibrary(services),
+    createSettings(services, { dataDir: ctx.dataDir, firstRun }),
+  ];
   const routes: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
-    '/api/status/': async () => {
-      const status = await services.reading.status();
-      return { ...status, firstRun: firstRun.read(status) };
-    },
+    ...Object.assign({}, ...pages.map((p) => p.reads)),
     '/api/countries/': () => countries(),
-    '/api/top/': (q) => topStories(services, arg(q, 'c', /^(GLOBAL|[A-Z]{3})$/, 'GLOBAL'), cursor(q)),
-    '/api/story/': (q) => storyReports(services, arg(q, 'id', /^[\w.:-]{1,100}$/), cursor(q)),
-    '/api/article/': (q) => article(services, arg(q, 'id', /^[\w.:-]{1,100}$/)),
-    // `after` is a run and a position (the pod's own form); `limit=0` asks for the run's numbers only; `fact` reads one fact's lane.
-    '/api/feed/': (q) =>
-      feed(
-        services,
-        q.has('after') ? arg(q, 'after', /^[0-9a-f]{8}\.\d{1,6}$/) : null,
-        Number(arg(q, 'limit', /^(0|30)$/, String(FEED_PAGE))),
-        q.has('fact') ? arg(q, 'fact', /^[\w.:-]{1,100}$/) : null,
-      ),
-    '/api/publication/': (q) => publication(services, arg(q, 'name', /^(?=[\s\S]*\S)[\s\S]{1,200}$/), q.has('c') ? arg(q, 'c', /^[A-Z]{2,3}$/) : undefined),
-    '/api/publication/articles/': (q) => publicationArticles(services, arg(q, 'id', /^[\w.:-]{1,100}$/), cursor(q)),
-    '/api/search/': (q) => search(services, arg(q, 'q', /^(?=[\s\S]*\S)[\s\S]{1,200}$/).trim()),
     ...you.reads,
     ...followed.reads,
     ...onboarding.reads,
@@ -242,6 +240,9 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     '/api/keep-running/': () => keepRunning.state(),
   };
   const writes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
+    ...Object.assign({}, ...pages.map((p) => p.writes)),
+    // Any change that can be taken back answers a token for this.
+    '/api/undo/': (body) => services.undo.run(textOf(body.undo, 1, 100, 'This undo')),
     ...you.writes,
     ...followed.writes,
     ...onboarding.writes,
@@ -266,7 +267,7 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     },
   };
 
-  const streams: Record<string, (req: http.IncomingMessage, res: http.ServerResponse) => Promise<void>> = chat.streams;
+  const streams: Record<string, (req: http.IncomingMessage, res: http.ServerResponse) => Promise<void>> = { ...chat.streams, ...createEvents(services).streams };
 
   /** The body as an object, or undefined once an error answer was sent. Never logged: it can hold a fact, a key or a code. */
   async function jsonBody(req: http.IncomingMessage, res: http.ServerResponse): Promise<Record<string, unknown> | undefined> {
@@ -340,13 +341,14 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
       if (!isApi) return send(res, 405, { allow: 'GET, HEAD' });
       if (!/^application\/json(;|$)/i.test(req.headers['content-type'] ?? '')) return send(res, 415);
     }
-    if (!files || !key) {
+    // The API needs no page files, so it answers without them.
+    if (!key || !(files || isApi)) {
       return isApi ? send(res, 503) : send(res, 503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, 'The Mera News website could not start. Restart your AI app or your pod.\n');
     }
     if (isApi) return api(req, res, pathname);
-    const file = files.get(pathname);
+    const file = files!.get(pathname);
     if (file) return send(res, 200, file.headers, req.method === 'HEAD' ? undefined : file.body);
-    const missing = files.get('/404.html');
+    const missing = files!.get('/404.html');
     return missing ? send(res, 404, missing.headers, req.method === 'HEAD' ? undefined : missing.body) : send(res, 404);
   }
 

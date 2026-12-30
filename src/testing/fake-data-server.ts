@@ -204,7 +204,73 @@ function resolversFor(options: FakeDataServerOptions, edition: { builtAt: string
     return { articles: page.map(withSource), pageInfo, itemCursors: page.map((a) => a._id) };
   };
 
+  // One headline per story, led by its first served report. Cursors are opaque offsets. Only a per-headline cursor carries the edition's builtAt (and answers EDITION_CHANGED after a rebuild); pageInfo.endCursor is a bare { offset } and pages across a rebuild, as the real one does.
+  const headlinePage = ({ countryCode, first, after, windowHours }: { countryCode?: string | null; first: number; after?: string | null; windowHours: number }) => {
+    if (!WINDOWS.includes(windowHours)) throw new GraphQLError(`windowHours must be one of ${WINDOWS.join(', ')}`, { extensions: { code: 'BAD_WINDOW' } });
+    const code = countryCode?.toUpperCase() === 'GLOBAL' ? null : countryCode;
+    const leads = byCountry(code)
+      .filter((a) => served.includes(a))
+      .filter((a, i, list) => !a.story_key || list.findIndex((b) => b.story_key === a.story_key) === i);
+    const encode = (offset: number, builtAt?: string) => Buffer.from(JSON.stringify(builtAt ? { offset, builtAt } : { offset }), 'utf-8').toString('base64');
+    let offset = 0;
+    if (after != null) {
+      let c: { offset?: unknown; builtAt?: unknown };
+      try {
+        c = JSON.parse(Buffer.from(after, 'base64').toString('utf-8'));
+      } catch {
+        c = {};
+      }
+      if (after.length > 512 || typeof c.offset !== 'number' || !Number.isInteger(c.offset) || c.offset < 0 || (c.builtAt !== undefined && (typeof c.builtAt !== 'string' || Number.isNaN(Date.parse(c.builtAt))))) throw new GraphQLError('after is not a cursor this server gave out', { extensions: { code: 'BAD_USER_INPUT' } });
+      if (c.builtAt !== undefined && c.builtAt !== edition.builtAt) throw new GraphQLError('The headline list was rebuilt after this cursor was given out. Start again from the first page.', { extensions: { code: 'EDITION_CHANGED' } });
+      offset = c.offset;
+    }
+    const size = clamp(first, 20, 1, 200);
+    const page = leads.slice(offset, offset + size);
+    const hasNextPage = offset + page.length < leads.length;
+    const picked = page.map(withSource);
+    return {
+      articles: picked,
+      headlines: page.map((a, i) => ({ article: picked[i], clusterSize: reportsOf(a).length, cursor: encode(offset + i + 1, edition.builtAt), publisherCount: reportsOf(a).length < 2 ? 0 : new Set(reportsOf(a).map((r) => withDefaults(r, now).publication_name)).size, stableClusterId: `stable-${a.story_key ?? a._id}` })),
+      editionBuiltAt: edition.builtAt,
+      pageInfo: { endCursor: hasNextPage ? encode(offset + page.length) : null, hasNextPage, pageSize: page.length },
+    };
+  };
+
   return {
+    articleById: ({ id }: { id: string }) => {
+      const found = articles.find((a) => a._id === id);
+      return found ? withSource(found) : null;
+    },
+    // The other reports of the article's story.
+    // shortcut: `countries` and `languages` filter nothing, no page of the pod sends them; upgrade when one does.
+    relatedArticlesPage: ({ articleId, excludeIds, first, after, sortMode, context }: RelatedQuery) => {
+      const found = articles.find((a) => a._id === articleId);
+      const time = (a: { pubDate: string }) => Date.parse(a.pubDate);
+      const rank = (a: { publication_name: string; language_code: string }) =>
+        context?.subscribedPublications?.includes(norm(a.publication_name)) ? 0 : context?.preferredPublications?.includes(norm(a.publication_name)) ? 1 : a.language_code === context?.appLanguageBase ? 2 : 3;
+      const list = (found ? reportsOf(found) : [])
+        .filter((a) => a._id !== articleId && !excludeIds?.includes(a._id))
+        .map((a) => ({ title_original: a.title, ...withDefaults(a, now) }))
+        .sort((a, b) => (sortMode === 'OLDEST' ? time(a) - time(b) : (sortMode === 'NEWEST' ? 0 : rank(a) - rank(b)) || time(b) - time(a)));
+      // An `after` that is gone starts the list over and says so.
+      const restarted = after != null && !list.some((a) => a._id === after);
+      const { page, pageInfo } = pageOf(list, clamp(first, 10, 1, 50), restarted ? null : after);
+      const count = (codes: string[]) => [...new Set(codes)].map((code) => ({ code, count: codes.filter((c) => c === code).length }));
+      return { articles: page, pageInfo, restarted, facets: { countries: count(list.map((a) => a.country_code ?? 'GLOBAL')), languages: count(list.map((a) => a.language_code)) } };
+    },
+    // A town's stories by geo tag, then its region's; without a city the region's alone.
+    articlesForPlace: ({ region, city, first, after }: { region?: string | null; city?: string | null; first?: number | null; after?: string | null }) => {
+      const tagged = (level: 'city' | 'region', name?: string | null) =>
+        newestFirst(articles.filter((a) => !!name && (withDefaults(a, now).geo_tags as { city?: string; region?: string }[]).some((t) => norm(t[level] ?? '') === norm(name))));
+      const town = tagged('city', city);
+      const { page, pageInfo } = pageOf([...town, ...tagged('region', region).filter((a) => !town.includes(a))], clamp(first, 20, 1, 50), after);
+      return { articles: page.map(withSource), levels: page.map((a) => (town.includes(a) ? 'CITY' : 'REGION')), pageInfo };
+    },
+    // shortcut: the edition's own reports, so the reader's language and publications change nothing; upgrade when a test needs them to.
+    worldHeadlines: (q: { countryCode?: string | null; first: number; after?: string | null; windowHours: number }) => {
+      const { articles: _articles, ...page } = headlinePage(q);
+      return { ...page, facets: [], unavailableReason: null };
+    },
     allCountries: () =>
       [...new Set(articles.flatMap((a) => (a.country_code ? [a.country_code.toUpperCase()] : [])))].sort(),
     searchNews: ({ query, limit }: { query: string; limit?: number | null }) => {
@@ -364,37 +430,7 @@ function resolversFor(options: FakeDataServerOptions, edition: { builtAt: string
       vectorIndexState: null,
       embeddingModel: null,
     }),
-    // One headline per story, led by its first served report. Cursors are opaque offsets. Only a per-headline cursor carries the edition's builtAt (and answers EDITION_CHANGED after a rebuild); pageInfo.endCursor is a bare { offset } and pages across a rebuild, as the real one does.
-    topHeadlinesForCountry: ({ countryCode, first, after, windowHours }: { countryCode?: string | null; first: number; after?: string | null; windowHours: number }) => {
-      if (!WINDOWS.includes(windowHours)) throw new GraphQLError(`windowHours must be one of ${WINDOWS.join(', ')}`, { extensions: { code: 'BAD_WINDOW' } });
-      const code = countryCode?.toUpperCase() === 'GLOBAL' ? null : countryCode;
-      const leads = byCountry(code)
-        .filter((a) => served.includes(a))
-        .filter((a, i, list) => !a.story_key || list.findIndex((b) => b.story_key === a.story_key) === i);
-      const encode = (offset: number, builtAt?: string) => Buffer.from(JSON.stringify(builtAt ? { offset, builtAt } : { offset }), 'utf-8').toString('base64');
-      let offset = 0;
-      if (after != null) {
-        let c: { offset?: unknown; builtAt?: unknown };
-        try {
-          c = JSON.parse(Buffer.from(after, 'base64').toString('utf-8'));
-        } catch {
-          c = {};
-        }
-        if (after.length > 512 || typeof c.offset !== 'number' || !Number.isInteger(c.offset) || c.offset < 0 || (c.builtAt !== undefined && (typeof c.builtAt !== 'string' || Number.isNaN(Date.parse(c.builtAt))))) throw new GraphQLError('after is not a cursor this server gave out', { extensions: { code: 'BAD_USER_INPUT' } });
-        if (c.builtAt !== undefined && c.builtAt !== edition.builtAt) throw new GraphQLError('The headline list was rebuilt after this cursor was given out. Start again from the first page.', { extensions: { code: 'EDITION_CHANGED' } });
-        offset = c.offset;
-      }
-      const size = clamp(first, 20, 1, 200);
-      const page = leads.slice(offset, offset + size);
-      const hasNextPage = offset + page.length < leads.length;
-      const picked = page.map(withSource);
-      return {
-        articles: picked,
-        headlines: page.map((a, i) => ({ article: picked[i], clusterSize: reportsOf(a).length, cursor: encode(offset + i + 1, edition.builtAt), publisherCount: reportsOf(a).length < 2 ? 0 : new Set(reportsOf(a).map((r) => withDefaults(r, now).publication_name)).size, stableClusterId: `stable-${a.story_key ?? a._id}` })),
-        editionBuiltAt: edition.builtAt,
-        pageInfo: { endCursor: hasNextPage ? encode(offset + page.length) : null, hasNextPage, pageSize: page.length },
-      };
-    },
+    topHeadlinesForCountry: headlinePage,
     newsClusterForArticle: ({ articleId }: { articleId: string }) => {
       const found = articles.find((a) => a._id === articleId);
       if (!found) return null;
@@ -449,6 +485,15 @@ function queryLimits(context: ValidationContext): ASTVisitor {
       if (failure) context.reportError(new GraphQLError(failure, { nodes: operation, extensions: { code: 'QUERY_TOO_COMPLEX' } }));
     },
   };
+}
+
+interface RelatedQuery {
+  articleId: string;
+  excludeIds?: string[] | null;
+  first?: number | null;
+  after?: string | null;
+  sortMode?: string | null;
+  context?: { appLanguageBase?: string | null; preferredPublications?: string[] | null; subscribedPublications?: string[] | null } | null;
 }
 
 interface PersonaQuery {

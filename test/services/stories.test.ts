@@ -1,5 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createStories } from '../../src/services/stories';
 import { call, killAll, ok, startServicesPod, world, until } from './helpers';
 
 after(killAll);
@@ -304,5 +308,23 @@ test('judge accepts 500 verdicts and refuses 501', async () => {
     await pod.ask('stop');
   } finally {
     await w.close();
+  }
+});
+
+test('clearing the verdicts forgets the reasons on disk and lets a story be judged again', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mera-verdicts-'));
+  const file = path.join(dir, 'verdicts.json');
+  try {
+    const at = new Date().toISOString();
+    fs.writeFileSync(file, JSON.stringify({ stories: { a: { verdict: 'left_out', reason: 'You moved away from Utrecht.', at, ids: ['a'] } }, shown: { b: Date.now() } }));
+    let changes = 0;
+    const s = createStories({ news: {} as never, profile: {} as never, file, onChange: () => changes++ });
+    assert.equal(s.leftOut().size, 1);
+    await s.clearVerdicts();
+    assert.equal(s.leftOut().size, 0);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { stories: {}, shown: {} });
+    assert.equal(changes, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

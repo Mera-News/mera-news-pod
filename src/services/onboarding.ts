@@ -462,7 +462,7 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       const cardId = randomUUID();
       cards.set(cardId, { options, landing, plans, replaces });
       if (cards.size > MAX_CARDS_HELD) cards.delete(cards.keys().next().value!);
-      return { cardId, options, roles, topSkillId: top?.skillId ?? null, plans, replaces };
+      return { cardId, options, roles, topSkillId: top?.skillId ?? null, plans, replaces, ask: null, days: { startsAt: null, weekBefore: null, endsAt: null } };
     },
 
     async addFact(cardId, option, mode) {

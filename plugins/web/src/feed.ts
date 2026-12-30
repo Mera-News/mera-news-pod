@@ -48,3 +48,9 @@ export async function feed(services: Pick<PodServices, 'stories'>, after: string
     nextCursor: page.nextCursor ?? null,
   };
 }
+
+export function createFeed(_services: PodServices) {
+  const reads: Record<string, (q: URLSearchParams) => Promise<unknown>> = {};
+  const writes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {};
+  return { reads, writes };
+}

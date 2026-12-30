@@ -20,7 +20,22 @@ import { createProfile, readSetup } from './profile';
 import { createStories } from './stories';
 import { buildStatus, fetchLimits, judge, takeSnapshot } from './status';
 import { watchFinishedStories, watchTopicsReady } from './watchers';
+import { createActivity } from './activity';
+import { createArticle } from './article';
+import { createChanges } from './changes';
+import { createExplore } from './explore';
+import { createFacts } from './facts';
+import { createFeed } from './feed';
+import { createFeedback } from './feedback';
+import { createInbox } from './inbox';
+import { createLibrary } from './library';
+import { createNav } from './nav';
+import { createPublications } from './publications';
+import { createSettings } from './settings';
+import { createSetup } from './setup';
+import type { AreaDeps } from './area';
 import { client } from './client';
+import { dropAllUndo, undo } from './undo';
 
 export { PodError } from './ledger';
 
@@ -131,7 +146,55 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
   // Served while reading is paused: it only reads what is already stored.
   const display = createDisplayService();
   const onboarding = createOnboarding(news);
+  const deps: AreaDeps = {
+    paths: cfg.paths,
+    fetch: context.aiFetch,
+    log,
+    // Set below: an area reads the others when it is called, never while it is made.
+    get services() {
+      return services;
+    },
+    hasAi: () => !!cfg.ai,
+    leftOut: stories.leftOut,
+    clearVerdicts: stories.clearVerdicts,
+    dropAll() {
+      dropAllUndo();
+      for (const area of each) area.clear?.();
+    },
+    poke: changes.poke,
+    readNow: () => services.reading.readNow(),
+  };
+  const areas = {
+    feed: createFeed(deps),
+    article: createArticle(deps),
+    feedback: createFeedback(deps),
+    facts: createFacts(deps),
+    changes: createChanges(deps),
+    explore: createExplore(deps),
+    publications: createPublications(deps),
+    library: createLibrary(deps),
+    activity: createActivity(deps),
+    inbox: createInbox(deps),
+    nav: createNav(deps),
+    setup: createSetup(deps),
+    settings: createSettings(deps),
+  };
+  const each: { clear?(): void; stop?(): void }[] = Object.values(areas);
   const services: PodServices = {
+    undo,
+    feed: areas.feed.feed,
+    article: areas.article.article,
+    feedback: areas.feedback.feedback,
+    facts: areas.facts.facts,
+    changes: areas.changes.changes,
+    explore: areas.explore.explore,
+    publications: areas.publications.publications,
+    library: areas.library.library,
+    activity: areas.activity.activity,
+    inbox: areas.inbox.inbox,
+    nav: areas.nav.nav,
+    setup: areas.setup.setup,
+    settings: areas.settings.settings,
     onboarding: onboarding.onboarding,
     aiService: createAiService({
       paths: cfg.paths,
@@ -208,6 +271,8 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
       stopStories();
       onboarding.stop();
       chat.stop();
+      for (const area of each) area.stop?.();
+      dropAllUndo();
       // A paired phone's mute and topic delete leave timers in the client; a stopped pod keeps none.
       client<{ cancelPendingPurges(): void }>('database/services/publication-pref-ui-actions').cancelPendingPurges();
       client<{ cancelPendingDeletes(): void }>('database/services/topic-decline-service').cancelPendingDeletes();

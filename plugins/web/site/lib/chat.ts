@@ -14,7 +14,7 @@ const set = (next: ChatOpen | null) => {
 };
 
 /** Opens the chat panel for this page, article or follow box. */
-export const openChat = (open: ChatOpen) => set(open);
+export const openChat = (open: ChatOpen & { draft?: string }) => set(open);
 /** Closes the panel and tells the page (an article's Following state may have changed). */
 export const closeChat = () => {
   if (request === null) return;

@@ -49,6 +49,10 @@ function fake() {
     },
     removeArticle: async (id, articleId) => (calls.push({ op: 'remove', args: [id, articleId] }), { removed: true }),
     setKeepFor: async (_id, keepFor) => ({ keepFor }),
+    page: async () => Promise.reject(new Error('not used')),
+    seen: async () => ({ ok: true }),
+    ideas: async () => ({ rows: [] }),
+    trending: async () => ({ rows: [], settled: true }),
   };
   return { followed, calls };
 }

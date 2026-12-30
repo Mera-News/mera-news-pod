@@ -390,25 +390,41 @@ export interface FactCardPlan {
   keepBothOffered: boolean;
 }
 
+/** What `onboarding.factCard` answers: the ways to save what was typed. */
+export interface FactReading {
+  cardId: string;
+  options: string[];
+  roles: { landing: boolean; skillId: string | null; asTyped: boolean }[];
+  topSkillId: string | null;
+  plans: FactCardPlan[];
+  replaces: { statement: string; topicCount: number; attribute: string | null } | null;
+  /** A question Mera needs answered before it can save the fact well. */
+  ask: { question: string; options: string[] } | null;
+  /** Days (YYYY-MM-DD) read out of what was typed. */
+  days: { startsAt: string | null; weekBefore: string | null; endsAt: string | null };
+}
+
 /** The pages the chat can be opened from; each opens with that page's own chat. */
 export type ChatPage = 'feed' | 'interest' | 'stories' | 'world' | 'checks' | 'library' | 'profile' | 'facts' | 'sources' | 'settings';
 
 /** What the chat was opened on. `article` is the id of the article it is about. */
 export type ChatOpenedOn =
   | { kind: 'page'; page: ChatPage; subject?: string }
-  | { kind: 'article'; article: string; title: string }
+  /** `pick`: the pod found it for the person. */
+  | { kind: 'article'; article: string; title: string; pick?: true }
   /** `draft`: the text to start the composer with, as `open` was given it; never sent. */
   | { kind: 'followStory'; draft?: string };
 
 /** A card under one of Mera's messages. `id` names it to `chat.act`. */
 export type ChatCardView =
-  /** A question with answers to tap; `answered` once a later message exists. */
-  | { kind: 'choice'; id: string; question: string | null; options: string[]; answered: boolean }
+  /** A question with answers to tap; `answered` once a later message exists. `facts`: each option is a separate fact, so all can be saved. */
+  | { kind: 'choice'; id: string; question: string | null; options: string[]; answered: boolean; facts?: true }
   /**
    * Readings of something the person said, to save as a fact. `replaces` is the fact a save would
-   * replace. `stale` cards are from an earlier conversation and take no tap.
+   * replace. `stale` cards are from an earlier conversation and take no tap. `factId` is the fact a
+   * saved card made; `undo` takes a skip back.
    */
-  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean }
+  | { kind: 'facts'; id: string; options: string[]; replaces: { id: string; statement: string; topicCount?: number } | null; status: 'pending' | 'saved' | 'skipped'; saved: string[]; stale: boolean; factId?: string; undo?: string }
   /** Facts saved, removed or changed. */
   | { kind: 'factChange'; id: string; action: 'saved' | 'deleted' | 'deleteKept' | 'updated'; statements: string[] }
   /** Facts Mera offers to remove; nothing is removed until `delete` with `remove`. */
@@ -417,9 +433,17 @@ export type ChatCardView =
   | { kind: 'follow'; id: string; options: { label: string; outcome?: 'following' | 'already' | 'failed' }[]; status: 'pending' | 'followed' | 'addedToProfile' | 'dismissed' | 'expired' }
   /**
    * Changes Mera proposes. `chooseOne`: the actions are alternatives and one is applied. Only the
-   * waiting proposal takes a tap; an older one is `expired`.
+   * waiting proposal takes a tap; an older one is `expired`. `undo` takes an applied one back.
    */
-  | { kind: 'proposal'; id: string; explanation: string; expectedEffects: string; actions: unknown[]; chooseOne: boolean; status: 'pending' | 'applied' | 'cancelled' | 'expired' };
+  | { kind: 'proposal'; id: string; explanation: string; expectedEffects: string; actions: unknown[]; chooseOne: boolean; status: 'pending' | 'applied' | 'cancelled' | 'expired'; undo?: string };
+
+/** One thing Mera did or is doing in a turn. */
+export interface ChatStep {
+  id: string;
+  kind: 'think' | 'facts' | 'web' | 'place' | 'ask' | 'skill' | 'remove' | 'link' | 'pen';
+  label: Words;
+  state: 'now' | 'done' | 'failed';
+}
 
 export interface ChatMessageView {
   id: string;
@@ -431,6 +455,8 @@ export interface ChatMessageView {
   stopped?: true;
   /** True for a message of an earlier conversation. */
   earlier?: true;
+  /** What Mera did for this message, in order. */
+  steps?: ChatStep[];
   cards: ChatCardView[];
 }
 
@@ -460,7 +486,438 @@ export type ChatAction = { card: string } & (
   | { type: 'skipFacts' }
   | { type: 'delete'; choice: 'remove' | 'keep' }
   | { type: 'proposal'; choice: 'apply' | 'cancel'; option?: number }
+  /** On a `facts` card: follow it as a story instead. */
+  | { type: 'factsToStory' }
+  /** On a `follow` card: save it as a fact instead, or ask for more stories. */
+  | { type: 'followToFact' }
+  | { type: 'moreStories' }
+  /** On a `choice` card whose options are facts: save them all, or the words as the person wrote them. */
+  | { type: 'allChoices' }
+  | { type: 'asWritten' }
 );
+
+// --- What the website shows ----------------------------------------------------------------------
+// Contract version 2 and later. One shape per thing a page draws, the same on both sides of a route.
+
+/** Words the pod picked: a key of the website's own texts with its values, or plain text (a model's words, a name). */
+export interface Words {
+  key?: string;
+  vars?: Record<string, string | number>;
+  text?: string;
+}
+
+/** One page of a list; `cursor` goes back as `after`, null on the last page. */
+export interface Page<T> {
+  items: T[];
+  cursor: string | null;
+}
+
+/** A change that can be taken back once with `undo.run`, for 10 minutes (hiding a publication: 55 seconds). */
+export interface Undo {
+  undo: string;
+}
+
+/** An article as a card, a row or the article page shows it: never any article text. */
+export interface ArticleView {
+  /** The article's id. */
+  id: string;
+  /** The id of the pod's own row for it, null for an article the pod did not find for the person. */
+  suggestionId: string | null;
+  /** The headline in the article's own language (`lang`), or the English one when the pod has only that. */
+  title: string;
+  /** The English headline, when it differs from `title`. */
+  titleEn?: string;
+  /** `und` when unknown. */
+  lang: string;
+  publisher: string;
+  publisherId: string | null;
+  /** The publisher's country, alpha-3. */
+  country: string | null;
+  /** The town or region the story is about. */
+  place: string | null;
+  url: string | null;
+  /** The publisher's image, https only. */
+  image: string | null;
+  publishedAt: string | null;
+  /** The person starred or subscribed to its publication. */
+  starred: boolean;
+  saved: 'later' | 'archive' | null;
+  opened: boolean;
+  /** The person said what is wrong with it. */
+  feedback: boolean;
+  /** The followed story it belongs to. */
+  storyId: string | null;
+}
+
+/** `reason`: the note is there. `reading`: waits to be rated. `notRead`: fetched, and Mera has not read it. */
+export type NoteState = 'reason' | 'writing' | 'reading' | 'paused' | 'off' | 'failed' | 'discarded' | 'notRead';
+
+/** An article the pod found for the person. */
+export interface PickArticle extends ArticleView {
+  /** Null while it is not rated. */
+  level: PickLevel | null;
+  /** `facts` holds the statements it matched, filled only while there is no reason. */
+  note: { state: NoteState; text: string | null; facts: string[] };
+  /** The strict filter that would have left it out, when Mera kept it anyway. */
+  filtered: string | null;
+}
+
+// Feed, article, feedback
+
+export type FeedSort = 'picked' | 'priority' | 'newest';
+
+export type FeedRow =
+  | { kind: 'card'; key: string; compact: boolean; isNew: boolean; reserveNote: boolean; moreReports: number | null; article: PickArticle }
+  /** Above the stories Mera has not read: `count` of them follow. */
+  | { kind: 'divider'; count: number };
+
+export interface FeedPage {
+  /** `noProfile`: there is no fact, so there is no Feed and `rows` is empty. */
+  state: 'noProfile' | 'ready';
+  /** Pass to the next `feed.open`. */
+  session: string;
+  /** The order started over: show it from the top. */
+  reset: boolean;
+  rows: FeedRow[];
+  /** Rows in all, and how many of them are picks. */
+  total: number;
+  picks: number;
+  /** Picks that wait for the next session, so nothing moves under the reader. */
+  held: number;
+  /** High or Medium picks that landed below a lower row the person has not read. */
+  newAbove: number;
+  progress: Progress | null;
+  bar: { line: 'count' | 'updating' | 'ai' | 'news'; count: number };
+}
+
+/** What a running read is doing. `done` and `total` are 0 for a stage with no numbers. */
+export interface Progress {
+  stage: 'fetching' | 'downloading' | 'grouping' | 'analysing' | 'summarising' | 'preparing';
+  index: number;
+  done: number;
+  total: number;
+}
+
+export interface FeedCounts {
+  /** Articles the news server took in today; null when it does not say. */
+  published: number | null;
+  analysed: number;
+  relevant: number;
+  read: number;
+  lastRunAt: string | null;
+  /** `page` is the settings page that fixes it. */
+  problem: { message: string; page: string | null } | null;
+}
+
+/** Where an article was opened from. */
+export type ArticleSurface = 'feed' | 'fact' | 'story' | 'saved' | 'explore' | 'search';
+export type RelatedSort = 'best' | 'newest' | 'oldest';
+
+export type ArticleReply = { kind: 'pick'; article: PickArticle; moreReports: ArticleView[] } | { kind: 'plain'; article: ArticleView };
+
+export interface RelatedPage extends Page<ArticleView> {
+  /** The list started over: replace what is shown, do not add to it. */
+  restarted: boolean;
+  /** A report by a publication the person subscribes to. */
+  subscribed: ArticleView | null;
+}
+
+/** One level of "What's wrong with this story?". */
+export interface FeedbackLevel {
+  id: string;
+  title: Words;
+  note?: Words;
+  rows: FeedbackRow[];
+}
+export interface FeedbackRow {
+  id: string;
+  icon: string;
+  label: Words;
+  hint?: Words;
+  /** The level this row opens. */
+  opens?: FeedbackLevel;
+  /** The answer this row gives, for `feedback.answer`. */
+  leaf?: string;
+  /** Something the page does itself. */
+  does?: 'tellMera' | 'openFact' | 'pickCountry';
+  factId?: string;
+  /** Asked before the answer is sent. */
+  confirm?: { title: Words; body: Words };
+}
+export interface FeedbackView {
+  title: string;
+  because: string | null;
+  root: FeedbackLevel;
+  answers: { leaf: string; said: Words }[];
+}
+
+// Profile
+
+export type FactFeedLevel = 'low' | 'medium' | 'high';
+
+export interface FactCard {
+  id: string;
+  title: string;
+  statement: string;
+  topics: number;
+  /** Null: it never had a story. */
+  stats: { high: number; medium: number; low: number; unread: number; waiting: number; newestAt: string | null; lastNewAt: string | null } | null;
+  step: 'finding' | 'fetching' | 'failed' | 'unloaded' | 'empty' | 'noTopics' | null;
+  /** `share` is 0 to 1, null whenever it cannot be measured. */
+  work: { kind: 'finding' | 'fetching' | 'reading' | 'writing'; share: number | null } | null;
+  /** Days are YYYY-MM-DD. */
+  startsAt: string | null;
+  endsAt: string | null;
+  level: FactFeedLevel;
+}
+
+export interface FactPage {
+  card: FactCard;
+  articles: PickArticle[];
+  /** ISO time each article was found, by article id. */
+  addedAt: Record<string, string>;
+  discarded: PickArticle[];
+  topics: { id: string; text: string; stories: number }[];
+  showLess: { id: string; text: string }[];
+  /** Mera makes this fact's topics. */
+  topicsAuto: boolean;
+  canSuggest: boolean;
+  askRemoval: boolean;
+  /** `id` is an alpha-3 country code. */
+  places: { id: string; label: string }[];
+  /** News from any country counts. */
+  anywhere: boolean;
+  weekBefore: string | null;
+  /** The fact after this one in the list. */
+  next: { id: string; statement: string } | null;
+}
+
+/** One change to a fact. Days are YYYY-MM-DD, places alpha-3; topics and places are taken back by their id. */
+export type FactEdit =
+  | { topicsAuto: boolean }
+  | { addTopic: string }
+  | { showLess: string }
+  | { undoShowLess: string }
+  | { level: FactFeedLevel }
+  | { startsAt: string | null }
+  | { endsAt: string | null }
+  | { addPlace: string }
+  | { removePlace: string }
+  | { anywhere: true };
+
+export interface ProfileChange {
+  id: string;
+  at: string;
+  source: string;
+  text: Words;
+  undone: boolean;
+  canUndo: boolean;
+}
+
+// Explore, publications, search
+
+export type Side = 'places' | 'publications';
+
+export interface ExploreTab {
+  id: string;
+  kind: 'world' | 'country' | 'region' | 'town' | 'publication';
+  label: string;
+  /** The label as a screen reader says it. */
+  full: string;
+  flag?: string;
+  removable: boolean;
+  publisherId?: string;
+  starred?: boolean;
+}
+export interface ExploreTabs {
+  places: ExploreTab[];
+  publications: ExploreTab[];
+}
+export interface PlaceRef {
+  /** Alpha-2. */
+  countryCode: string;
+  region: string | null;
+  city: string;
+  normalized: string;
+}
+export type ExploreAdd =
+  | { kind: 'country'; alpha2: string }
+  | { kind: 'place'; place: PlaceRef }
+  | { kind: 'publication'; publisherId: string; name: string; country: string | null; star?: true };
+export interface ExploreList extends Page<ArticleView & { sources: number | null }> {
+  state: 'ok' | 'gathering' | 'unreachable';
+  sortable: boolean;
+  /** The list covers this many hours; null when the news server does not say. */
+  hours: number | null;
+}
+/** `open` is the position of the tab that is already there, null when there is none. */
+export interface FoundPlaces {
+  countries: { alpha2: string; name: string; flag: string; open: number | null }[];
+  towns: { place: PlaceRef; name: string; region: string | null; country: string; open: number | null }[];
+  /** False when the news server cannot look up towns. */
+  towned: boolean;
+}
+export interface FoundPublications {
+  publications: { publisherId: string; name: string; country: string | null; countryName: string | null; open: number | null }[];
+}
+
+export type PublicationChoice = 'none' | 'hidden' | 'preferred' | 'subscribed';
+export interface PublicationRef {
+  publisherId: string | null;
+  name: string;
+  /** Alpha-3. */
+  country: string | null;
+}
+export interface PublicationRow extends PublicationRef {
+  countryName: string | null;
+  flag: string;
+  choice: PublicationChoice;
+  /** False without a `publisherId`. */
+  canSubscribe: boolean;
+  fromCountry: string | null;
+}
+export interface PublicationPage extends PublicationRow {
+  /** The news server knows this publication. */
+  known: boolean;
+  official: 'government' | 'agency' | null;
+  homepage: string | null;
+  languages: string[];
+  categories: string[];
+  /** How well it reads on a phone, 0 to 100. */
+  score: number | null;
+  subscribeUrl: string | null;
+  /** Articles opened there in the last 30 days. */
+  opened30: number;
+  askSubscribed: boolean;
+}
+export interface CountryRow {
+  alpha3: string;
+  name: string;
+  flag: string;
+}
+/** An article the person opened, and when. */
+export interface Visit {
+  article: ArticleView;
+  at: string;
+}
+
+// Stories and Library
+
+/** A followed story and its whole timeline, copies of one event folded into one entry. */
+export interface StoryPage {
+  story: FollowedStoryView;
+  /** False with no AI service: the pod fetches nothing for it then. */
+  grows: boolean;
+  entries: { article: ArticleView; copies: ArticleView[]; isNew: boolean }[];
+  /** Entries, so copies count once. */
+  articles: number;
+}
+export interface StoryFilter {
+  countries: string[];
+  languages: string[];
+  publications: string[];
+}
+/** What to follow: `label` is shown, `search` finds it. */
+export interface StoryIdea {
+  label: string;
+  search: string;
+}
+
+export type SavedList = 'later' | 'archive';
+/** The app's own stored values. */
+export type SavedGroupBy = 'newest' | 'facts' | 'priority';
+export interface SavedPage {
+  groupBy: SavedGroupBy;
+  groups: { title: Words | null; articles: PickArticle[] }[];
+  total: number;
+}
+/** `labels` holds the file's own words. */
+export interface ExportRequest {
+  what: 'saved' | 'archive' | 'story';
+  storyId?: string;
+  ids: string[] | 'all';
+  reasons: boolean;
+  images: boolean;
+  format: 'markdown' | 'json';
+  labels: Record<string, string>;
+}
+export interface ExportFile {
+  name: string;
+  text: string;
+}
+
+/** The last 30 days, counted on this computer from what it already keeps. */
+export interface ActivityFigures {
+  /** Only the ones with data, in the order to show them. */
+  cards: ('publications' | 'languages' | 'days' | 'opened' | 'fresh' | 'now' | 'top')[];
+  publications: { name: string; country: string | null; publisherId: string | null; visits: number; lastAt: string; daysAgo: number }[];
+  countries: { alpha3: string; publications: number; articles: number }[];
+  languages: { code: string; articles: number; share: number }[];
+  /** `day` is YYYY-MM-DD, `weekday` 0 for Sunday. */
+  days: { day: string; count: number; weekday: number }[];
+  daysRead: number;
+  opened: number;
+  fresh: { medianHours: number | null; bands: number[]; sampled: number; total: number };
+  now: { saved: number; following: number };
+}
+
+/** A change to the profile Mera offers. */
+export interface Offer {
+  id: string;
+  kind: 'duplicate' | 'broad' | 'staleTopic' | 'staleFact' | 'incoherent' | 'places' | 'followInstead';
+  summary: Words;
+  /** Saying yes removes a fact. */
+  takesFact: boolean;
+}
+/** A notification in the Inbox. `opens` is what a click on it does. */
+export interface Note {
+  id: string;
+  type: string;
+  unread: boolean;
+  at: string;
+  title: Words;
+  body: Words;
+  opens: { chat: ChatPage; draft?: string } | { article: string } | { ended: true } | { plan: true } | null;
+}
+export interface TuneUp {
+  changes: { id: string; text: string }[];
+  questions: { id: string; question: string; why: string; options: Words[]; picked: number }[];
+}
+
+// Settings and setup
+
+export type SetupStep = 'live' | 'trust' | 'follow' | 'facts' | 'feed' | 'ending';
+export interface SetupState {
+  done: boolean;
+  step: SetupStep;
+  /** The steps of this case, in order. */
+  steps: SetupStep[];
+  /** What each step has so far. */
+  added: { live: number; trust: number; follow: number; facts: number };
+  ai: boolean;
+  agent: boolean;
+}
+
+export interface Prefs {
+  startupTab: 'feed' | 'stories' | 'explore' | 'library';
+  /** New stories join the Feed as they arrive. */
+  autoInsert: boolean;
+  minimap: boolean;
+  relatedSort: RelatedSort;
+}
+/** `host` only: the whole address is a secret. */
+export type NotifyView = Record<'ntfy' | 'webhook', { on: boolean; saved: boolean; host: string | null }>;
+/** Without `url` the saved address stays. */
+export interface NotifyChange {
+  ntfy?: { on: boolean; url?: string };
+  webhook?: { on: boolean; url?: string };
+}
+export type TableRow = Record<string, string | number | boolean | null>;
+export interface DataView {
+  bytes: number;
+  freeBytes: number | null;
+  rows: { key: string; count: number }[];
+}
 
 export interface PodServices {
   /**
@@ -535,16 +992,9 @@ export interface PodServices {
      * written. `roles` and `plans` say per option how it lands; `replaces` is the home fact a home
      * option would replace. The card is held by `cardId` for `addFact`; nothing is saved yet.
      */
-    factCard(typed: string): Promise<{
-      cardId: string;
-      options: string[];
-      roles: { landing: boolean; skillId: string | null; asTyped: boolean }[];
-      topSkillId: string | null;
-      plans: FactCardPlan[];
-      replaces: { statement: string; topicCount: number; attribute: string | null } | null;
-    }>;
-    /** Saves option `option` of a held card. A card no longer held is `unknown_card`. Topics start being made. */
-    addFact(cardId: string, option: number, mode: 'replace-or-add' | 'keep-both'): Promise<{ outcome: 'added' | 'kept-both' | 'replaced'; factId: string; statement: string }>;
+    factCard(typed: string): Promise<FactReading>;
+    /** Saves option `option` of a held card, with its days when given. A card no longer held is `unknown_card`. Topics start being made. */
+    addFact(cardId: string, option: number, mode: 'replace-or-add' | 'keep-both', days?: { startsAt?: string | null; endsAt?: string | null }): Promise<{ outcome: 'added' | 'kept-both' | 'replaced'; factId: string; statement: string }>;
     /** Deletes a fact `addFact` saved and puts back the home fact it replaced. */
     takeBackFact(factId: string): Promise<{ removed: true }>;
     /** Records the fact a fact page holds, deleting the one it held before. */
@@ -616,6 +1066,8 @@ export interface PodServices {
     providers(): readonly AiProvider[];
     /** Turns the reason written for each pick on or off. Fails with `no_ai_service` while there is none. */
     setReasons(on: boolean): Promise<{ set: true }>;
+    /** Removes the AI service and its key, at once and with no restart. Refused while the key comes from the environment. */
+    clear(): Promise<{ set: true }>;
   };
   /**
    * Contract version 2 and later. Where the news comes from: Mera News with the person's key, or
@@ -683,6 +1135,138 @@ export interface PodServices {
      * once, except bookmarked ones and those with no known date, also on a paired phone.
      */
     setKeepFor(id: string, keepFor: StoryKeepFor): Promise<{ keepFor: StoryKeepFor }>;
+    /** One story with its whole timeline, at most 2,000 articles. Marks nothing. */
+    page(id: string): Promise<StoryPage>;
+    /** Clears the story's new count, also in the Mera News app: only for a story the person opened. */
+    seen(id: string): Promise<{ ok: true }>;
+    /** Stories Mera suggests from the profile, for an empty Follow a story. */
+    ideas(): Promise<{ rows: StoryIdea[] }>;
+    /** Stories to follow from today's headlines. `settled` is false while they are still being found. */
+    trending(): Promise<{ rows: StoryIdea[]; settled: boolean }>;
+  };
+  /** Contract version 2 and later. Takes back a change that answered an `Undo`. An unknown, used or old token is `expired`. */
+  undo: { run(token: string): Promise<{ ok: true }> };
+  /**
+   * Contract version 2 and later. The Feed as the Mera News app orders it. The pod keeps the order of
+   * each open page as a session, so nothing moves under the reader; `open` also refreshes it.
+   */
+  feed: {
+    open(q: { session: string | null; sort: FeedSort; deepest: string | null; onScreen: string[]; limit: number; reset?: true }): Promise<FeedPage>;
+    /** Article ids that were on screen. */
+    seen(ids: string[]): Promise<{ ok: true }>;
+    /** Asks the news server: never call it on a timer. */
+    counts(): Promise<FeedCounts>;
+    refresh(): Promise<{ started: boolean }>;
+  };
+  /** Contract version 2 and later. One article, by its id. `related` asks the news server. */
+  article: {
+    get(id: string): Promise<ArticleReply>;
+    /** Articles of its publication opened in the last 30 days. */
+    visits(id: string): Promise<{ publication: string; count: number }>;
+    related(q: { id: string; sort: RelatedSort; after: string | null; from?: string }): Promise<RelatedPage>;
+    /** The person opened it: only for one they picked. */
+    opened(id: string, surface: ArticleSurface): Promise<{ ok: true }>;
+    /** The person went on to the publisher's own page. */
+    visited(id: string): Promise<{ ok: true }>;
+  };
+  /** Contract version 2 and later. "What's wrong with this story?", by article id. */
+  feedback: {
+    open(id: string): Promise<FeedbackView>;
+    answer(id: string, a: { leaf: string; path: string[]; value?: string }): Promise<{ said: Words }>;
+    /** Ends it. Null when nothing was answered. */
+    close(id: string): Promise<({ changed: number; mistakes: number } & Undo) | null>;
+  };
+  /** Contract version 2 and later. The facts as the Profile page shows them. */
+  facts: {
+    /** The home fact first, then the newest. */
+    cards(): Promise<{ facts: FactCard[] }>;
+    page(id: string, sort: 'priority' | 'newest'): Promise<FactPage>;
+    topicArticles(id: string, topicId: string): Promise<{ topic: string; articles: PickArticle[] }>;
+    edit(id: string, change: FactEdit): Promise<FactPage>;
+  };
+  /** Contract version 2 and later. The latest 100 changes to the profile. */
+  changes: {
+    list(): Promise<{ changes: ProfileChange[] }>;
+    undo(id: string): Promise<{ ok: true }>;
+  };
+  /** Contract version 2 and later. The person's places and publications, and their news. */
+  explore: {
+    tabs(): Promise<ExploreTabs>;
+    /** `setup`: the first country also becomes the person's own country. */
+    add(what: ExploreAdd, opts?: { setup?: true }): Promise<ExploreTabs & { side: Side; open: number }>;
+    remove(side: Side, id: string): Promise<ExploreTabs & Undo>;
+    order(side: Side, ids: string[]): Promise<ExploreTabs>;
+    list(q: { id: string; sort: 'headlines' | 'latest'; after: string | null }): Promise<ExploreList>;
+    findPlaces(text: string): Promise<FoundPlaces>;
+    /** An empty text gives the list to show before typing. */
+    findPublications(text: string): Promise<FoundPublications>;
+    search(text: string, after: string | null): Promise<Page<ArticleView>>;
+  };
+  /** Contract version 2 and later. */
+  publications: {
+    page(q: { publisherId: string } | { name: string; country: string | null }): Promise<PublicationPage>;
+    articles(q: { publisherId: string; sort: 'latest' | 'headlines'; after: string | null }): Promise<Page<ArticleView> & { sortable: boolean }>;
+    history(ref: PublicationRef): Promise<{ visits: Visit[] }>;
+    mine(): Promise<{ publications: PublicationRow[]; countries: CountryRow[] }>;
+    find(text: string): Promise<{ countries: CountryRow[]; publications: PublicationRow[] }>;
+    ofCountry(alpha3: string, after: string | null): Promise<Page<PublicationRow>>;
+    set(ref: PublicationRef, choice: PublicationChoice): Promise<{ choice: PublicationChoice } & Undo>;
+    /** The person can no longer undo this hide, so its stories go now. */
+    keep(undo: string): Promise<{ ok: true }>;
+    /** "Not yet" to "Did you subscribe". */
+    notYet(ref: PublicationRef): Promise<{ ok: true }>;
+    dropCountry(alpha3: string): Promise<Undo>;
+  };
+  /** Contract version 2 and later. Saved articles, by article id. */
+  library: {
+    saved(list: SavedList): Promise<SavedPage>;
+    setGroupBy(by: SavedGroupBy): Promise<{ ok: true }>;
+    /** Saves an article, or moves it to the other list. */
+    save(id: string, list: SavedList): Promise<{ saved: SavedList } & Undo>;
+    unsave(id: string): Promise<Undo>;
+    export(q: ExportRequest): Promise<ExportFile>;
+  };
+  /** Contract version 2 and later. */
+  activity: {
+    figures(): Promise<ActivityFigures>;
+    /** What was opened in the last 30 days, one entry per article. `day` is YYYY-MM-DD. */
+    opened(q: { day?: string; language?: string }): Promise<{ visits: Visit[] }>;
+  };
+  /** Contract version 2 and later. */
+  inbox: {
+    list(): Promise<{ offers: Offer[]; notes: Note[] }>;
+    read(): Promise<{ ok: true }>;
+    remove(id: string): Promise<{ ok: true }>;
+    /** `followed` names the story a yes followed. */
+    answer(offerId: string, yes: boolean): Promise<{ done: boolean; needsAi: boolean; followed: string | null }>;
+    /** Puts a fact that ended back. */
+    addBack(noteId: string): Promise<{ done: boolean }>;
+    plan(): Promise<TuneUp | null>;
+    /** `leaveOut`: change ids not to make. `answers`: the option picked per question id. */
+    applyPlan(o: { leaveOut: string[]; answers: Record<string, number> }): Promise<{ applied: boolean }>;
+    dropPlan(): Promise<{ ok: true }>;
+  };
+  /** Contract version 2 and later. Which tabs hold something new. `feedSince` is when the person left the Feed, in ms. */
+  nav: { dots(feedSince: number | null): Promise<{ feed: boolean; stories: boolean; library: boolean }> };
+  /** Contract version 2 and later. The questions of a first setup. `agent`: an AI app is connected, which the pod cannot know. */
+  setup: {
+    state(o: { agent: boolean }): Promise<SetupState>;
+    go(step: SetupStep, o: { agent: boolean }): Promise<SetupState>;
+    finish(o: { agent: boolean }): Promise<{ open: 'feed' | 'explore' }>;
+  };
+  /** Contract version 2 and later. */
+  settings: {
+    prefs(): Promise<Prefs>;
+    setPrefs(change: Partial<Prefs>): Promise<Prefs>;
+    notify(): Promise<NotifyView>;
+    /** Saved in pod.json; it applies at the next start. */
+    setNotify(change: NotifyChange): Promise<{ set: true }>;
+    data(): Promise<DataView>;
+    /** 50 rows of one table `data` named. */
+    table(key: string, after: string | null): Promise<Page<TableRow>>;
+    /** `windowNote` is the file's own sentence on the days it covers. */
+    exportHistory(windowNote: string): Promise<ExportFile>;
+    clear(what: 'profile' | 'history' | 'feed'): Promise<{ ok: true }>;
   };
   /** Contract version 2 and later. */
   commands: {

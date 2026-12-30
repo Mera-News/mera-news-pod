@@ -95,9 +95,19 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public next: string,
+    /** The pod's own code, such as `unknown_article`; absent when no answer came. */
+    public code?: string,
   ) {
     super(message);
   }
+}
+
+/** The body of an answer, or an ApiError that says why there is none. `null` is an answer: some routes have nothing to tell. */
+export async function replyOf(res: Response): Promise<unknown> {
+  const reply = (await res.json().catch(() => undefined)) as { error?: unknown; message?: unknown; next?: unknown } | null | undefined;
+  if (res.status === 400 && typeof reply?.message === 'string' && typeof reply.next === 'string') throw new ApiError(reply.message, reply.next, typeof reply.error === 'string' ? reply.error : undefined);
+  if (!res.ok || reply === undefined) throw new ApiError('Mera News could not answer.', 'Try again in a minute.');
+  return reply;
 }
 
 /** The session's token, for a request the helpers below cannot make (a streamed body). */
@@ -168,10 +178,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setConnection({ kind: 'ended' });
       throw new ApiError('This page needs a new link.', 'Open Mera News from its icon, or ask your assistant to open it.');
     }
-    const reply = (await res.json().catch(() => null)) as { message?: unknown; next?: unknown } | null;
-    if (res.status === 400 && typeof reply?.message === 'string' && typeof reply.next === 'string') throw new ApiError(reply.message, reply.next);
-    if (!res.ok || reply === null) throw new ApiError('Mera News could not answer.', 'Try again in a minute.');
-    return reply as never;
+    return (await replyOf(res)) as never;
   }, []);
   const api = useMemo(() => ({ get: ((path) => call(path)) as Get, post: ((path, body) => call(path, body)) as Post }), [call]);
 

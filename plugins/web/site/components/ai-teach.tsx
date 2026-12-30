@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Command, AiForm, ProviderLink, type Provider } from '@/components/settings';
+import { Command, AiForm, ProviderLink, type Provider } from '@/components/settings/ai-form';
 import { useApi, usePost, ApiError } from '@/components/session';
 import { Button } from '@/components/ui/button';
 import { CONNECTABLE } from '@/lib/agent-lines';

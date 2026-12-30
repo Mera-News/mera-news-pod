@@ -1,4 +1,4 @@
-// The You page's routes: the profile and its review, the digest schedule, and the AI service. Each
+// The profile, the digest schedule and the AI service. Each
 // reply carries named fields only, and nothing a person typed is ever logged or sent back beyond
 // what the page shows them.
 import fs from 'node:fs';
@@ -7,7 +7,6 @@ import path from 'node:path';
 import type { PodServices } from 'mera-news-pod/plugin-api';
 import { NewsError } from './news';
 
-const MAX_STATEMENT = 300;
 // Owner decision: Mera's own gateway models (Qwen3.8 27B, Qwen3.6 35B-A3B) need this much memory and disk.
 // shortcut: fixed floors, not a per-model check; revisit when the recommended local models change.
 export const LOCAL_MIN_MEMORY_GB = 32;
@@ -23,24 +22,8 @@ export function machineFit(memBytes: number, diskBytes: number | null) {
   return { memoryGb, freeDiskGb, canRunLocal: memoryOk && (diskBytes === null || diskBytes / GB >= LOCAL_MIN_DISK_GB) };
 }
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const ID = /^[\w.:-]{1,100}$/;
 
 const bad = (message: string) => new NewsError('bad_input', message, 'Check it and try again.');
-
-/** The pod's errors are written for an assistant; these are the ones the page can meet, in its own words. */
-const POD_COPY: Record<string, [string, string]> = {
-  topics_pending: ['Topics for this fact are still being made.', 'Wait until they appear here, then save.'],
-  unknown_fact: ['This fact is no longer saved.', 'Reload the page to see your profile as it is now.'],
-};
-async function inSiteWords<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (e) {
-    const copy = POD_COPY[(e as { code?: string }).code ?? ''];
-    if (copy) throw new NewsError((e as { code: string }).code, copy[0], copy[1]);
-    throw e;
-  }
-}
 
 /** The AI service fields as typed, trimmed; an empty optional field is left out. */
 function aiFields(body: Record<string, unknown>) {
@@ -92,19 +75,21 @@ function writeJson(file: string, d: unknown) {
 
 const LOCAL_ANSWER_MS = 3000;
 
+/** The assistant's session hint starts from the mcp plugin's hint.json, so an edit made here refreshes it. Counts only, the mcp plugin's shape. */
+export async function refreshHint(services: Pick<PodServices, 'reading'>, dataDir: string) {
+  const mcpDir = path.join(dataDir, '..', 'mcp');
+  if (!fs.existsSync(mcpDir)) return;
+  try {
+    const s = await services.reading.status();
+    writeJson(path.join(mcpDir, 'hint.json'), { facts: s.counts.facts, toReview: s.setup?.toReview.length ?? 0, findingTopics: s.setup?.findingTopics.length ?? 0, noTopics: s.setup?.noTopics.length ?? 0 });
+  } catch {
+    // The next status the assistant asks for writes it.
+  }
+}
+
 export function createYou(services: PodServices, dataDir: string) {
   const mcpDir = path.join(dataDir, '..', 'mcp');
   const digestFile = path.join(mcpDir, 'digest.json');
-  // The assistant's session hint starts from the mcp plugin's hint.json, so an edit made here refreshes it. Counts only, the mcp plugin's shape.
-  const refreshHint = async () => {
-    if (!fs.existsSync(mcpDir)) return;
-    try {
-      const s = await services.reading.status();
-      writeJson(path.join(mcpDir, 'hint.json'), { facts: s.counts.facts, toReview: s.setup?.toReview.length ?? 0, findingTopics: s.setup?.findingTopics.length ?? 0, noTopics: s.setup?.noTopics.length ?? 0 });
-    } catch {
-      // The next status the assistant asks for writes it.
-    }
-  };
   const digestView = (d: Digest) => ({ times: d.times, everyMinutes: d.everyMinutes ?? null, assistant: fs.existsSync(mcpDir) });
 
   /** Every saved fact, every page, with only what the page shows. */
@@ -184,30 +169,6 @@ export function createYou(services: PodServices, dataDir: string) {
   };
 
   const writes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
-    async '/api/facts/'(body) {
-      const statement = typeof body.statement === 'string' ? body.statement.replace(/\s+/g, ' ').trim() : '';
-      if (statement.length < 1 || statement.length > MAX_STATEMENT) throw bad(`A fact is 1 to ${MAX_STATEMENT} characters.`);
-      const r = await services.profile.addFacts([statement]);
-      await refreshHint();
-      const conflict = r.refused[0];
-      const result = conflict ? 'conflict' : r.added[0]?.retried ? 'retried' : r.added.length ? 'added' : 'already';
-      return { result, ...(conflict ? { conflictsWith: conflict.conflictsWith.statement } : {}), ...(r.localCoverageWeaker ? { localCoverageWeaker: true } : {}) };
-    },
-    async '/api/facts/remove/'(body) {
-      if (typeof body.id !== 'string' || !ID.test(body.id)) throw bad('This fact could not be found.');
-      const r = await services.profile.removeFacts([body.id]);
-      await refreshHint();
-      // Only whether it went: the reply never repeats the fact or its topics.
-      return { removed: r.removed.length === 1 };
-    },
-    async '/api/topics/'(body) {
-      const { factId, remove } = body;
-      if (typeof factId !== 'string' || !ID.test(factId)) throw bad('This fact could not be found.');
-      if (!Array.isArray(remove) || remove.length > 100 || !remove.every((id) => typeof id === 'string' && ID.test(id))) throw bad('These topics could not be found.');
-      const r = await inSiteWords(() => services.profile.editTopics({ remove: remove as string[], reviewed: [factId] }));
-      await refreshHint();
-      return { saved: true, notRemoved: r.results.filter((x) => !x.ok).length };
-    },
     async '/api/digest/'(body) {
       const { times, everyMinutes } = body;
       if (!Array.isArray(times) || times.length > 48 || !times.every((t) => typeof t === 'string' && TIME.test(t))) throw bad('Each time is a time of day, such as 08:00, with at most 48.');

@@ -33,8 +33,8 @@ export interface ServicesContext {
    * its models, at the address the person gave, which the guard does not allow until it is in use.
    */
   aiFetch: typeof fetch;
-  /** Reads the AI service from pod.json and secrets.json and switches to it at once, if it holds the key tested. */
-  applyAi(testedKey: string | undefined): void;
+  /** Reads the AI service from pod.json and secrets.json and switches to it at once, if it holds the key tested. 'none': pod.json has no AI service, so nothing is rated or written from now on. */
+  applyAi(tested: { key: string | undefined } | 'none'): void;
   /** True while MERA_POD_AI_API_KEY is set, which replaces the saved AI key. */
   aiKeyFromEnv: boolean;
 }
@@ -190,11 +190,12 @@ export async function boot(options: BootOptions = {}): Promise<Pod> {
     cleanups.push(() => guards.appState.stop());
     // Builds the new transport first, so a failure there changes nothing; then lets the log blank the
     // key and the fetch reach the address before any call can go there, and only then switches.
-    const applyAi = (testedKey: string | undefined) => {
+    // With none, the transport stays and refuses every call: without one the client would use Mera's gateway.
+    const applyAi: ServicesContext['applyAi'] = (tested) => {
       const next = loadConfig(cfg.paths.home, env).ai;
-      if (!next) throw new Error('pod.json has no AI service');
-      if (next.apiKey !== testedKey) throw new Error('the key the pod would use is not the key that was tested');
-      const target = aiTransport(createOpenAiTransport, next, !!harness);
+      if (tested === 'none' ? next : !next) throw new Error(tested === 'none' ? 'pod.json still has an AI service' : 'pod.json has no AI service');
+      if (tested !== 'none' && next?.apiKey !== tested.key) throw new Error('the key the pod would use is not the key that was tested');
+      const target = next && aiTransport(createOpenAiTransport, next, !!harness);
       const before = { ai: cfg.ai, target: llm.current() };
       guards.allowAi(next);
       llm.use(target);

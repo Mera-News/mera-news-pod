@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/motion/motion.css";
 
 /* dark: follows the same choice as the tokens below. */
 @custom-variant dark {

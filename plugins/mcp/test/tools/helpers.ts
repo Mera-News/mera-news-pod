@@ -59,7 +59,7 @@ export function fakeServices(over: { [K in keyof PodServices]?: Partial<PodServi
       readNow: async () => 'ran',
     },
     // The mcp plugin uses none of these; they are part of what a version 2 plugin is given.
-    aiService: { set: async () => ({ set: true }), models: async () => ({ models: [] }), providers: () => [], setReasons: async () => ({ set: true }) },
+    aiService: { set: async () => ({ set: true }), models: async () => ({ models: [] }), providers: () => [], setReasons: async () => ({ set: true }), clear: async () => ({ set: true }) },
     stories: {
       forProfile: async () => ({
         run: '00000000',
@@ -76,6 +76,10 @@ export function fakeServices(over: { [K in keyof PodServices]?: Partial<PodServi
       unfollow: async () => ({ removed: true }),
       removeArticle: async () => ({ removed: true }),
       setKeepFor: async (_id, keepFor) => ({ keepFor }),
+      page: async () => Promise.reject(new Error('not used')),
+      seen: async () => ({ ok: true }),
+      ideas: async () => ({ rows: [] }),
+      trending: async () => ({ rows: [], settled: true }),
     },
     model: { chatCompletions: async () => new Response('{}') },
     news: { graphql: async () => ({ data: null }) },
@@ -86,6 +90,20 @@ export function fakeServices(over: { [K in keyof PodServices]?: Partial<PodServi
     onboarding: {} as never,
     newsSource: {} as never,
     chat: {} as never,
+    undo: {} as never,
+    feed: {} as never,
+    article: {} as never,
+    feedback: {} as never,
+    facts: {} as never,
+    changes: {} as never,
+    explore: {} as never,
+    publications: {} as never,
+    library: {} as never,
+    activity: {} as never,
+    inbox: {} as never,
+    nav: {} as never,
+    setup: {} as never,
+    settings: {} as never,
   };
   for (const [k, v] of Object.entries(over)) Object.assign(base[k as keyof PodServices], v);
   return base;

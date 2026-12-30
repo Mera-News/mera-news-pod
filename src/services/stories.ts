@@ -122,7 +122,7 @@ const POD_LEFT_OUT: Record<string, string> = {
   already_read: 'You have already read it.',
 };
 
-export function createStories(deps: { news: PodServices['news']; profile: Pick<PodServices['profile'], 'get'>; file: string; onChange(): void }): { stories: PodServices['stories']; leftOut(): Set<string> } {
+export function createStories(deps: { news: PodServices['news']; profile: Pick<PodServices['profile'], 'get'>; file: string; onChange(): void }): { stories: PodServices['stories']; leftOut(): Set<string>; clearVerdicts(): Promise<void> } {
   let data = load(deps.file);
   let chain: Promise<unknown> = Promise.resolve();
   const serially = <T>(fn: () => T | Promise<T>): Promise<T> => {
@@ -571,5 +571,14 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
       });
     },
   };
-  return { stories, leftOut };
+  /** Forgets every verdict and its reason: they say things about the person. */
+  const clearVerdicts = () =>
+    serially(() => {
+      data = { stories: {}, shown: {} };
+      runs.clear();
+      held = undefined;
+      write();
+      deps.onChange();
+    });
+  return { stories, leftOut, clearVerdicts };
 }

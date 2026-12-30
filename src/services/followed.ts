@@ -2,6 +2,7 @@
 // tracked_stories rows and its own follow, unfollow and remove writers, so a paired phone sees the
 // same. The timeline fold (copies of one event shown once) is the app's display rule, lifted here.
 import type { FollowedArticle, FollowedStoryView, PodServices, StoryKeepFor } from '../plugin-api';
+import { notReady } from './area';
 import { client } from './client';
 import { PodError } from './ledger';
 import { MAX_TOPIC } from './profile';
@@ -206,6 +207,11 @@ export function createFollowed(deps: { hasAi(): boolean }): PodServices['followe
     return run;
   };
   return {
+    page: notReady,
+    seen: notReady,
+    ideas: notReady,
+    trending: notReady,
+
     async list() {
       const rows = (await database().get('tracked_stories').query().fetch()).filter((r) => r.status === 'active');
       return { stories: await Promise.all(tracked().sortTrackedStories(rows).map(view)) };

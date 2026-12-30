@@ -13,7 +13,7 @@ before(() => assert.ok(existsSync(path.join(SITE, 'index.html')), 'build the sit
 test('every page is served with a policy that allows exactly its own inline scripts', async () => {
   const r = await run();
   try {
-    for (const p of ['/', '/world/', '/world', '/you/']) {
+    for (const p of ['/', '/settings/', '/settings', '/start/']) {
       const res = await r.request({ path: p });
       assert.equal(res.status, 200, p);
       assert.equal(res.headers['content-type'], 'text/html; charset=utf-8');
@@ -28,7 +28,7 @@ test('every page is served with a policy that allows exactly its own inline scri
       assert.deepEqual(policy['default-src'], ["'none'"]);
       assert.deepEqual(policy['frame-ancestors'], ["'none'"]);
     }
-    assert.equal((await r.request({ path: '/world' })).body, (await r.request({ path: '/world/' })).body);
+    assert.equal((await r.request({ path: '/settings' })).body, (await r.request({ path: '/settings/' })).body);
     const head = await r.request({ path: '/', method: 'HEAD' });
     assert.equal(head.status, 200);
     assert.equal(head.body, '');
@@ -55,7 +55,7 @@ test('static files carry their type, and only the hashed build files are cached 
     assert.equal((await r.request({ path: txt })).headers['content-type'], 'text/plain; charset=utf-8');
     const missing = await r.request({ path: '/no-such-page/' });
     assert.equal(missing.status, 404);
-    assert.match(missing.body, /This page does not exist/);
+    assert.equal(missing.body, readFileSync(path.join(SITE, '404.html'), 'utf8'));
     assert.match(String(missing.headers['content-security-policy']), /script-src 'self' 'sha256-/);
   } finally {
     await r.stop();

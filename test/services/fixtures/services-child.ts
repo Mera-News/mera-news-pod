@@ -1,6 +1,6 @@
 // Runs the pod with its real services in its own process, and answers commands from the test over
 // the IPC channel. It ends when that channel closes, which also happens when the test process dies.
-import { boot, type Pod } from '../../../src/boot';
+import { boot, type Pod, type ServicesContext } from '../../../src/boot';
 import { installProcessHandlers } from '../../../src/process';
 import type { PodServices } from '../../../src/plugin-api';
 import { createServices } from '../../../src/services';
@@ -87,6 +87,7 @@ async function plantRows(rows: Row[]) {
 async function main() {
   let pod: Pod;
   let services!: PodServices;
+  let applyAi!: ServicesContext['applyAi'];
   // failNextApply makes the next control.apply throw once; queueStarts counts inferenceQueue.start calls.
   let failApply = false;
   let queueStarts = 0;
@@ -96,6 +97,7 @@ async function main() {
     pod = await boot({
       sink: (_level, line) => send({ log: line }),
       createServices: (context) => {
+        applyAi = context.applyAi;
         const realApply = context.control.apply;
         context.control.apply = () => {
           if (failApply) {
@@ -142,6 +144,26 @@ async function main() {
             return reply({ error: { message: e.message, code: e.code, next: e.next } });
           }
         }
+        // One function of the client, or of the pod's own services folder, with arguments that can cross the channel.
+        case 'client': return reply(await client<Record<string, (...a: unknown[]) => unknown>>(msg.arg.file)[msg.arg.fn](...(msg.arg.args ?? [])));
+        case 'internal': return reply(await (require(`../../../src/services/${msg.arg.file}`) as Record<string, (...a: unknown[]) => unknown>)[msg.arg.fn](...(msg.arg.args ?? [])));
+        case 'views': { // every stored row as a page shows it, and the given news server articles
+          const v = require('../../../src/services/article-view') as typeof import('../../../src/services/article-view');
+          const { loadSuggestions } = client<{ loadSuggestions(): Promise<Parameters<typeof v.pickOf>[0][]> }>('database/services/article-suggestion-reads');
+          const [c, facts] = [await v.viewContext(msg.arg.hasAi), await v.factStatements()];
+          return reply({
+            picks: Object.fromEntries((await loadSuggestions()).map((r) => [r.articleId, v.pickOf(r, c, facts)])),
+            news: (msg.arg.news ?? []).map((a: Parameters<typeof v.viewOfNews>[0]) => v.viewOfNews(a, c)),
+          });
+        }
+        case 'later': { // moves Date.now of the pod on by this many ms, so a test need not wait for a token or a list to age; timers and `new Date()` do not move
+          const now = Date.now;
+          Date.now = () => now() + msg.arg;
+          return reply(null);
+        }
+        case 'applyNoAi': // what removing the AI service does once pod.json has none
+          applyAi('none');
+          return reply(null);
         case 'plant': await plantRows(msg.arg); return reply(null);
         case 'patchRow': { // `table` defaults to article_suggestions; `raw` sets stored columns by their names
           const { default: database } = client<{ default: Db }>('database/index');

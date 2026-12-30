@@ -3,21 +3,19 @@
 import { boot, type Pod } from '../../../src/boot';
 import { installProcessHandlers } from '../../../src/process';
 import type { PodServices } from '../../../src/plugin-api';
+import { unavailableServices } from '../../../src/plugins';
 
 const send = (message: unknown, done?: () => void) => process.send?.(message, undefined, undefined, () => done?.());
 process.on('disconnect', () => process.exit(0));
 
 const client = <T>(file: string) => require(`mera-news-client/dist/lib/${file}`) as T;
 const noServices: PodServices = {
-  chat: {} as never,
-  onboarding: {} as never,
+  ...unavailableServices,
   profile: { get: async () => ({ facts: [], setup: { complete: true, findingTopics: [], toReview: [], noTopics: [] } }), addFacts: async () => ({ added: [], already: [], refused: [] }), removeFacts: async () => ({ removed: [], notFound: [] }), editTopics: async () => ({ results: [] }), addTopics: async () => ({ added: [], skipped: [] }) },
   suggestions: { get: async () => ({ state: 'ok', hint: '', nextReadAt: null, picks: [], cursor: '', more: false }) },
   reading: { status: async () => ({}) as never, set: async () => ({}) as never, readNow: async () => 'ran' },
-  aiService: { set: async () => ({ set: true }), models: async () => ({ models: [] }), providers: () => [], setReasons: async () => ({ set: true }) },
   newsSource: { get: async () => ({ kind: 'mera', url: '', keySaved: false }), set: async () => ({ set: true }) },
   stories: { forProfile: async () => ({}) as never, judge: async () => ({ saved: [], already: [], refused: [] }) },
-  followed: { list: async () => ({ stories: [] }), get: async () => ({}) as never, follow: async () => ({}) as never, unfollow: async () => ({ removed: true }), removeArticle: async () => ({ removed: true }), setKeepFor: async () => ({ keepFor: '2d' as const }) },
   commands: { run: async () => ({ results: [], snapshot: { schemaVersion: 0, registry: 0, tables: {} } }) },
   display: { snapshot: async () => ({ schemaVersion: 0, registry: 0, tables: {} }), versions: () => ({ schemaVersion: 0, registry: 0 }) },
   events: { on: () => () => {} },

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { AI_PROVIDERS, LARGE_MODEL, modelsPath, reasoningFor } from '../ai-providers';
 import type { PodPaths } from '../config';
 import type { PodServices } from '../plugin-api';
+import { notReady } from './area';
 import { client } from './client';
 import { PodError } from './ledger';
 
@@ -112,7 +113,7 @@ export interface AiServiceDeps {
   /** Not the pod's guarded fetch: only for the test and the model list, to the address given. */
   fetch: typeof fetch;
   /** Switches the running pod to the service saved in pod.json and secrets.json, which must hold the key tested. */
-  apply(testedKey: string | undefined): void;
+  apply(tested: { key: string | undefined } | 'none'): void;
   /** True while MERA_POD_AI_API_KEY is set: it replaces any saved key, so a key set here would not be the one used. */
   keyFromEnv: boolean;
   hasAi(): boolean;
@@ -235,7 +236,7 @@ export function createAiService(deps: AiServiceDeps) {
         // Kept by the store itself, so the choice holds even if the switch below fails.
         if (change.reasons !== undefined) protocol().setSkipNotes(!change.reasons);
         try {
-          deps.apply(key);
+          deps.apply({ key });
         } catch (error) {
           throw new PodError(
             'ai_not_applied',
@@ -278,6 +279,8 @@ export function createAiService(deps: AiServiceDeps) {
       protocol().setSkipNotes(!on);
       return { set: true as const };
     },
+
+    clear: notReady,
   };
   return service;
 }

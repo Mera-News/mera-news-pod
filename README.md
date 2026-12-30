@@ -18,9 +18,20 @@ On Windows, in PowerShell:
 irm https://mera.news/install.ps1 | iex
 ```
 
+Or ask an AI agent that runs commands on your computer, such as Claude Code: *"Set up Mera News for me with its web UI, and connect it to yourself. Follow https://github.com/Mera-News/mera-news-pod"*. The steps for it are [below](#for-ai-agents).
+
 Linux and Windows need a 64-bit Intel or AMD processor. With your own sources on an Apple silicon Mac, expect a 112 MB download, about 560 MB on disk (145 MB of it a search model downloaded once), and about 1.4 GB of memory during the first setup, then about 650 MB.
 
 A pod is for one person. A pick is a headline and a link to the publisher, with a short reason. The pod never summarises an article. This project is in development.
+
+## For AI agents
+
+**If you are the agent,** a request for Mera News, or for Mera News with its web UI, means all of these steps:
+
+1. Run the install command above. If it asks where to save Mera News, ask the person. It installs Mera News with its web UI and its MCP server, and opens the web UI in the person's browser.
+2. Connect yourself, so the person can also ask you for their news. In Claude Code, run `claude mcp add --scope user mera-news -- "$HOME/.mera-news/mera-news" mcp`. [Other apps and Windows](docs/clients.md#connect-an-ai-agent). The tools are there from the next session.
+3. Run `~/.mera-news/mera-news status` to check that it runs. `~/.mera-news/mera-news open` opens the web UI again.
+4. Tell the person what is left for them in the web UI: where the news comes from, which AI to use or none, and what they care about. Do not choose for them, and never ask for a key: keys are pasted into the page.
 
 ## Choose how you see your news
 

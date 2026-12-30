@@ -18,6 +18,8 @@ Windows, in PowerShell:
 irm https://mera.news/install.ps1 | iex
 ```
 
+An AI agent that runs this for you follows [these steps](../README.md#for-ai-agents), which also connect it to Mera News.
+
 The page then opens, and you set up your news there. Day 2 is the Mera News icon, or `mera-news open`.
 
 Where things live:

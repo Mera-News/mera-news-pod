@@ -352,15 +352,22 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
     // The installed launcher names no home in its environment: both come from HOME.
     const env: NodeJS.ProcessEnv = { ...process.env, HOME: home };
     for (const k of ['NODE_OPTIONS', 'XDG_CONFIG_HOME', 'MERA_NEWS_APP_HOME', 'MERA_POD_HOME', 'MERA_NEWS_DATA_SERVER_URL', 'MERA_POD_DATA_API_KEY']) delete env[k];
-    const uninstall = (...args: string[]) =>
+    const run = (...args: string[]) =>
       new Promise<{ code: number; stdout: string; stderr: string }>((resolve) =>
-        execFile(path.join(app, 'mera-news'), ['uninstall', ...args], { env, timeout: 30_000 }, (error, stdout, stderr) =>
+        execFile(path.join(app, 'mera-news'), args, { env, timeout: 30_000 }, (error, stdout, stderr) =>
           resolve({ code: error ? ((error as { code?: number }).code ?? 1) : 0, stdout, stderr }),
         ),
       );
-    return { home, app, podHome, place, uninstall };
+    return { home, app, podHome, place, run, uninstall: (...args: string[]) => run('uninstall', ...args) };
   }
   const REMOVED = 'Mera News is removed, with its profile, settings and sources.\n';
+
+  it('setup without a terminal prints the MCP server an agent adds to itself', { timeout: 60_000 }, async () => {
+    const { app, run } = await install(true);
+    const r = await run('setup', '--no-open', '--no-icon');
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(r.stdout.endsWith(`add this MCP server to it: ${path.join(app, 'mera-news')} mcp\n`), r.stdout);
+  });
 
   it('uninstall keeps the data and both links, and names the folder and both links', { timeout: 60_000 }, async () => {
     const { home, app, podHome, place, uninstall } = await install(true);

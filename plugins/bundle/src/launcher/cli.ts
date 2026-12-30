@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type * as Embed from 'mera-news-pod/embed';
 import { runBridge } from '../../../mcp/src/bin/bridge';
-import { appPaths, controlRequest, installed, readLauncherState, readRun } from '../../../web/src/app-home';
+import { agentCommand, appPaths, controlRequest, installed, readLauncherState, readRun } from '../../../web/src/app-home';
 import { createKeepRunning, systemDeps } from '../../../web/src/keep-running';
 import { siteLink } from '../../../web/src/link';
 import { isMcp } from '../config';
@@ -297,4 +297,9 @@ export async function runSetup(app: string, args: string[]): Promise<void> {
       await out(`${e.message}\n`); // installed fine; only the first open waits on the other app
     }
   } else await out('Mera News is installed. Open it with: mera-news open\n');
+  // Not in a terminal: an AI agent runs the installer, and reads here how to connect itself.
+  if (!process.stdout.isTTY) {
+    const { command, args: rest } = agentCommand(app);
+    await out(`To use Mera News from an AI agent too, add this MCP server to it: ${[command, ...rest].map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' ')}\n`);
+  }
 }

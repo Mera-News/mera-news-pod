@@ -76,7 +76,7 @@ test('an AI service set on a news-only pod is tested, saved and in use at once: 
     const probe = w.model.requests[0];
     assert.equal(probe.path, '/v1/chat/completions');
     assert.equal((probe.body as any).model, 'small-model');
-    assert.equal((probe.body as any).max_tokens, 16 + 1024, 'a local service gets headroom for a model that thinks');
+    assert.equal((probe.body as any).max_tokens, 96 + 1024, 'a local service gets headroom for a model that thinks');
 
     const status = await ok(pod, 'reading.status');
     assert.deepEqual(status.ai, { host: new URL(w.model.baseUrl).host, model: 'small-model', relevanceModel: 'small-model', reasons: true });
@@ -101,6 +101,26 @@ test('an AI service set on a news-only pod is tested, saved and in use at once: 
     assert.deepEqual((await ok(next, 'reading.status')).ai, status.ai);
     await next.ask('stop');
   } finally {
+    await w.close();
+  }
+});
+
+test('a model that answers the test with nothing is refused by name and nothing is saved', async () => {
+  const w = await world();
+  // A model that spends its whole limit on reasoning: a 200 with an empty answer.
+  const empty = await provider((r) => ({ status: 200, body: { choices: [{ finish_reason: 'length', message: { content: r.body?.model === 'thinker' ? '' : '[1, 0, 0.9]' } }] } }));
+  const f = files(w.home);
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const before = f.pod().ai;
+    const refused = await call(pod, 'aiService.set', { baseUrl: empty.baseUrl, model: 'm', relevanceModel: 'thinker' });
+    assert.equal(refused.error?.code, 'ai_test_failed');
+    assert.match(refused.error!.message, /"thinker".*empty answer/);
+    assert.deepEqual(f.pod().ai, before);
+    await pod.ask('stop');
+  } finally {
+    await empty.close();
     await w.close();
   }
 });
@@ -155,7 +175,7 @@ test('two models: articles are rated by the relevance model, topics are made by 
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
     await ok(pod, 'aiService.set', { baseUrl: w.model.baseUrl, model: 'chat-m', relevanceModel: 'rel-m' });
-    const tested = w.model.bodies.filter((b) => b.max_tokens === 16 + 1024).map((b) => b.model);
+    const tested = w.model.bodies.filter((b) => b.messages[0].content.startsWith('Rate how much each headline')).map((b) => b.model);
     assert.deepEqual(tested.sort(), ['chat-m', 'rel-m']);
     assert.equal(files(w.home).pod().ai.relevanceModel, 'rel-m');
     assert.equal((await ok(pod, 'reading.status')).ai.relevanceModel, 'rel-m');
@@ -197,7 +217,7 @@ test('a service that fails the test is refused with a plain reason, and nothing 
     await refuse({ baseUrl: ai.baseUrl, model: 'm', apiKey: KEY }, /refused the key/);
     ai.answer(() => ({ status: 404, body: { error: { message: 'no such thing' } } }));
     await refuse({ baseUrl: ai.baseUrl, model: 'big-model', apiKey: KEY }, /big-model/);
-    ai.answer((r) => (r.body.model === 'rel' ? { status: 400, body: { error: { message: 'The model `rel` does not exist' } } } : { status: 200, body: {} }));
+    ai.answer((r) => (r.body.model === 'rel' ? { status: 400, body: { error: { message: 'The model `rel` does not exist' } } } : { status: 200, body: { choices: [{ message: { content: '[1, 0, 1]' } }] } }));
     await refuse({ baseUrl: ai.baseUrl, model: 'chat', relevanceModel: 'rel', apiKey: KEY }, /"rel"/);
     ai.answer(() => ({ status: 500, body: { error: { message: `Overloaded for ${KEY} ${'x'.repeat(500)}` } } }));
     await refuse({ baseUrl: ai.baseUrl, model: 'm', apiKey: KEY }, /^The service answered: Overloaded for \[key\] x+/);

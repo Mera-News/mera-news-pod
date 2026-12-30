@@ -7,10 +7,11 @@ import type { OnboardingCard, OnboardingCounts, OnboardingGroup, PodServices } f
 import { client } from './client';
 import { PodError } from './ledger';
 import { GET_NEWS_PUBLISHERS, PUBLICATION_PROFILE, SEARCH_PUBLISHERS } from './onboarding-docs';
+import { BY_IDS, PERSONA } from './stories';
 
 type Slot = 'follow1' | 'follow2' | 'fact1' | 'fact2';
 type Fact = { id: string; statement: string; questionnaireAttribute?: string | null; topicsStatus?: string | null; topicsUpdatedAt?: string | null; createdAt: string };
-type Story = { id: string; llmHeadline: string | null; topicText: string | null; fallbackTitle: string; topicId: string | null; memberArticleIds: string[] | null; createdAt: Date };
+type Story = { id: string; llmHeadline: string | null; topicText: string | null; fallbackTitle: string; topicId: string | null; memberArticleIds: string[] | null; createdAt: Date; lastCheckedAt?: Date | null };
 type Location = { role: string; city: string | null; provenance: string; countryCode: string; createdAt: Date };
 type Article = {
   _id: string;
@@ -39,6 +40,9 @@ const SLOTS_KEY = 'onboarding_pick_slots';
 const HEADLINES_PER_GROUP = 5;
 const FILL_PAGE = 40;
 const SEARCH_PAGE = 20;
+const STORY_CARDS = 20;
+/** The news server refuses more ids than this in one request. */
+const STORY_IDS = 50;
 const MAX_CARDS_HELD = 50;
 const MAX_FOLLOW = 80;
 const MAX_FACT = 300;
@@ -218,10 +222,16 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       facts: facts
         .filter((f) => !isCountryStepFact(f, home?.code ?? null))
         .map((f) => ({ id: f.id, statement: f.statement, createdAt: Date.parse(f.createdAt), topicsReadyAt: readyAt(f) })),
-      stories: stories.map((s) => ({ id: s.id, label: s.llmHeadline || s.topicText || s.fallbackTitle, topicId: s.topicId, memberIds: s.memberArticleIds ?? [], createdAt: s.createdAt.getTime() })),
+      stories: stories.map((s) => ({ id: s.id, label: s.llmHeadline || s.topicText || s.fallbackTitle, topicId: s.topicId, memberIds: s.memberArticleIds ?? [], createdAt: s.createdAt.getTime(), checkedAt: s.lastCheckedAt?.getTime() ?? null })),
       now: Date.now(),
       syncedFrom: seen.syncedFrom,
     });
+  };
+
+  /** What a followed story is searched by, which its label can shorten. */
+  const searchWords = async (storyId: string, label: string) => {
+    const { getTrackedStoryById } = client<{ getTrackedStoryById(id: string): Promise<Story | null> }>('database/services/tracked-story-service');
+    return (await getTrackedStoryById(storyId).catch(() => null))?.topicText || label;
   };
 
   const starred = async (publisherId: string, name: string) => {
@@ -235,6 +245,39 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
   const query = async <T>(q: string, operationName: string, variables: object): Promise<T | null> => {
     const reply = await news.graphql({ query: q, operationName, variables });
     return Array.isArray(reply) || reply.errors?.length ? null : ((reply.data as T) ?? null);
+  };
+
+  // A story just followed, asked for by itself: its own read waits until the read under way has rated
+  // every article it found, which can take minutes. Kept per story; a failure is asked again next time.
+  const previews = new Map<string, Promise<Card[]>>();
+  const previewOf = (storyId: string, words: string): Promise<Card[]> => {
+    let cards = previews.get(storyId);
+    if (!cards) {
+      cards = searchStory(words);
+      previews.set(storyId, cards);
+      cards.catch(() => previews.delete(storyId));
+    }
+    return cards.catch(() => []);
+  };
+  const searchStory = async (words: string): Promise<Card[]> => {
+    type Found = { topicResults: { articleIds: string[]; matchMeta?: { articleId: string; stableClusterId?: string | null }[] | null }[] };
+    // The same strict match the read asks for a followed story.
+    const asked = await query<{ articleIdsForPersona: Found }>(PERSONA, 'GetArticleIdsForPersona', { query: { limitPerTopic: STORY_IDS, topics: [{ text: words, strictMatch: true }] } });
+    const topic = asked?.articleIdsForPersona.topicResults[0];
+    if (!topic) throw new Error('no answer');
+    if (!topic.articleIds.length) return [];
+    const got = await query<{ articlesForTopicsByIds: { articles: (Article & { language_code?: string | null; publication_name?: string | null })[] } }>(BY_IDS, 'GetArticlesForTopicsByIds', { articleIds: topic.articleIds });
+    if (!got) throw new Error('no answer');
+    const storyOf = new Map((topic.matchMeta ?? []).map((m) => [m.articleId, m.stableClusterId]));
+    const shown = new Set<string>();
+    return got.articlesForTopicsByIds.articles
+      .sort((a, b) => (Date.parse(b.pubDate ?? '') || 0) - (Date.parse(a.pubDate ?? '') || 0))
+      .filter((a) => {
+        const key = storyOf.get(a._id) ?? a._id;
+        return !shown.has(key) && shown.add(key);
+      })
+      .slice(0, STORY_CARDS)
+      .map((a) => ({ kind: 'headline', key: `headline:${a._id}`, article: { ...a, original_language_code: a.language_code, publicationSource: { publication_name: a.publication_name } } }));
   };
 
   // Rows once shown stay for their country and language; the model is asked once per key.
@@ -316,7 +359,14 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
     },
 
     async news() {
-      return { groups: (await groups()).map((g) => ({ ...g, cards: g.cards.map(cardOf) })) };
+      const all = await Promise.all(
+        (await groups()).map(async (g): Promise<Group> => {
+          if (g.kind !== 'follow' || g.status !== 'loading' || g.cards.length || !g.storyId || !g.subject) return g;
+          const cards = await previewOf(g.storyId, await searchWords(g.storyId, g.subject));
+          return cards.length ? { ...g, status: 'ready', cards } : g;
+        }),
+      );
+      return { groups: all.map((g) => ({ ...g, cards: g.cards.map(cardOf) })) };
     },
 
     async hotTopics() {

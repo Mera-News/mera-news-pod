@@ -35,8 +35,8 @@ const SHOWN_MS = 72 * 3600_000;
 const VERDICT_MS = 7 * 24 * 3600_000;
 const LEVELS: readonly PickLevel[] = ['emergency', 'high', 'medium', 'low'];
 
-const PERSONA = 'query GetArticleIdsForPersona($query: PersonaQueryInput!) { articleIdsForPersona(query: $query) { topicResults { topicText articleIds matchMeta { articleId stableClusterId } hasNextPage nextCursor } } }';
-const BY_IDS = 'query GetArticlesForTopicsByIds($articleIds: [ID!]!) { articlesForTopicsByIds(articleIds: $articleIds) { articles { _id title title_en article_url image_url pubDate language_code publication_name } } }';
+export const PERSONA = 'query GetArticleIdsForPersona($query: PersonaQueryInput!) { articleIdsForPersona(query: $query) { topicResults { topicText articleIds matchMeta { articleId stableClusterId } hasNextPage nextCursor } } }';
+export const BY_IDS = 'query GetArticlesForTopicsByIds($articleIds: [ID!]!) { articlesForTopicsByIds(articleIds: $articleIds) { articles { _id title title_en article_url image_url pubDate language_code publication_name } } }';
 
 interface Story {
   key: string;

@@ -86,6 +86,21 @@ function messageOf(text: string): string {
   return text;
 }
 
+// As short a limit as the pod's shortest calls have.
+const TEST_TOKENS = 96;
+const TEST_QUESTION =
+  'Rate how much each headline matters to a person who follows chess, from 0 to 1. Reply only with a JSON array of 3 numbers.\n1. World chess final starts Monday\n2. New tax rules for farms\n3. Junior chess club opens';
+
+/** The text of a completion, or '' when there is none. */
+function answerOf(text: string): string {
+  try {
+    const content = (JSON.parse(text) as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content;
+    return typeof content === 'string' ? content.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 type Protocol = { useMeraProtocolStore: { getState(): { skipNotes: boolean; setSkipNotes(on: boolean): void } } };
 const protocol = () => client<Protocol>('stores/mera-protocol-store').useMeraProtocolStore.getState();
 
@@ -164,12 +179,14 @@ export function createAiService(deps: AiServiceDeps) {
     return new PodError(code, `The service answered: ${scrub(message, key) || `status ${status}`}`, 'Check the address, the key and the model, then try again.');
   };
 
-  /** One short completion. The endpoint's reasoning-off rule is applied; no sampling field is sent, which every endpoint takes. */
+  /** One small rating, asked as the pod's own calls are, whose answer must hold text: a model that spends its whole limit on
+   *  reasoning answers 200 with nothing. No sampling field is sent, which every endpoint takes. */
   const test = async (url: URL, model: string, key: string | undefined) => {
     const reasoning = reasoningFor(url.origin, model);
-    const body = { model, messages: [{ role: 'user', content: 'Reply with the word ok.' }], max_tokens: 16 + (reasoning?.headroomTokens ?? 0), ...reasoning?.off };
+    const body = { model, messages: [{ role: 'user', content: TEST_QUESTION }], max_tokens: TEST_TOKENS + (reasoning.headroomTokens ?? 0), ...reasoning.off };
     const { status, text } = await send(url, '/chat/completions', { method: 'POST', body: JSON.stringify(body) }, key, 'ai_test_failed');
     if (status < 200 || status > 299) throw failure('ai_test_failed', status, text, key, model);
+    if (!answerOf(text)) throw new PodError('ai_test_failed', `"${model}" took the test question but sent back an empty answer, so it could not pick your news.`, 'Pick another model, such as one of the suggested ones, then try again.');
   };
 
   const retryFailedTopics = async () => {

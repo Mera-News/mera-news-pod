@@ -134,3 +134,30 @@ test('hot topics ask the model once per country and language, even when asked tw
     await closeProxy();
   }
 });
+
+test('a story followed while a read is under way shows its news at once, one card a story', async () => {
+  // More than the news server gives in one request.
+  const many = Array.from({ length: 70 }, (_, i) => ({ _id: `m${i}`, title: `Report ${i} on the line`, story_key: 'many' }));
+  const w = await world({
+    articles: [
+      { _id: 'a', title: 'Tram line opens in Utrecht', story_key: 'opens' },
+      { _id: 'b', title: 'Utrecht opens its new tram line', story_key: 'opens' },
+      { _id: 'c', title: 'Drivers strike on the Utrecht tram' },
+      ...many,
+    ],
+    topics: { 'utrecht tram line': ['a', 'b', 'c', ...many.map((m) => m._id)] },
+  });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await pod.ask('holdReads', true); // as while an earlier read is still rating its articles
+    await until(() => pod.ask('readsRunning'), (r) => r === false, 'the first read to end');
+    await ok(pod, 'onboarding.follow', 'follow1', { label: 'The new tram', search: 'Utrecht tram line' });
+    const group = (await ok(pod, 'onboarding.news')).groups.find((g: any) => g.kind === 'follow');
+    assert.equal(group.status, 'ready');
+    assert.equal(group.cards.length, 3);
+    assert.ok(group.cards.every((c: any) => c.title && c.publisher && c.link));
+  } finally {
+    await w.close();
+  }
+});

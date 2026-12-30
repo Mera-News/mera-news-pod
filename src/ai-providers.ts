@@ -67,20 +67,21 @@ export function endpointQuirks(origin: string): string[] {
   return origin === ANTHROPIC || origin === OPENAI ? ['no-sampling'] : [];
 }
 
+/** The OpenAI models whose reasoning can be turned off; the others answer the switch with a 400. */
+const GPT_SWITCH = /^gpt-(6-(luna|sol)|6\.1-terra(?!-pro))/;
+
 /**
- * This endpoint's models reason before every answer and the reasoning shares the answer's token
- * limit, so a short call comes back empty. The way to turn it off differs by model; a model with
- * none gets headroom instead.
+ * Many models reason before every answer and the reasoning shares the answer's token limit, so a
+ * short call comes back empty. The way to turn it off differs by model; a model with none, or one
+ * these rules do not know, gets headroom instead: it raises a limit and costs nothing when unused.
  */
-export function reasoningFor(origin: string, model: string): Reasoning | undefined {
+export function reasoningFor(origin: string, model: string): Reasoning {
   // A local reasoning model thinks inside max_tokens, and the connection test checks only the status.
   if (LOOPBACK_ORIGIN.test(origin)) return { headroomTokens: 1024 };
   // Haiku reasons by default here too, and OpenRouter has its own switch. Sonnet and Opus refuse the switch with a 400.
   if (origin === OPENROUTER && /^anthropic\/claude-haiku-/.test(model)) return { off: { reasoning: { enabled: false } } };
-  // Luna reasons by default and takes this switch. The Astra models refuse it.
-  if (origin === OPENAI && /^gpt-6-luna/.test(model)) return { off: { reasoning_effort: 'none' } };
-  if (origin !== ANTHROPIC) return undefined;
-  if (/^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
-  if (/^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };
+  if (GPT_SWITCH.test(origin === OPENAI ? model : origin === OPENROUTER ? model.replace(/^openai\//, '') : '')) return { off: { reasoning_effort: 'none' } };
+  if (origin === ANTHROPIC && /^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
+  if (origin === ANTHROPIC && /^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };
   return { headroomTokens: 2048 };
 }

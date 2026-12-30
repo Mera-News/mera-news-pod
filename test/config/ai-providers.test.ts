@@ -4,12 +4,13 @@ import { AI_PROVIDERS, LARGE_MODEL, endpointQuirks, modelsPath, reasoningFor } f
 
 const A = 'https://api.anthropic.com';
 
-test('each known model gets the reasoning switch it accepts, an unknown one gets headroom, other endpoints nothing', () => {
+test('each known model gets the reasoning switch it accepts, an unknown one gets headroom', () => {
   assert.deepEqual(reasoningFor(A, 'claude-haiku-5-5'), { off: { thinking: { type: 'disabled' } } });
   assert.deepEqual(reasoningFor(A, 'claude-sonnet-5-5'), { off: { thinking: { type: 'between_tools' } } });
   assert.deepEqual(reasoningFor(A, 'claude-opus-5-5'), { headroomTokens: 2048 });
   assert.deepEqual(reasoningFor('https://api.openai.com', 'gpt-6-luna'), { off: { reasoning_effort: 'none' } });
-  assert.equal(reasoningFor('https://api.openai.com', 'gpt-6.2-astra'), undefined, 'this one refuses that switch');
+  assert.deepEqual(reasoningFor('https://api.openai.com', 'gpt-6.2-astra'), { headroomTokens: 2048 }, 'this one refuses that switch');
+  assert.deepEqual(reasoningFor('https://api.groq.com', 'some-thinking-model'), { headroomTokens: 2048 });
   assert.deepEqual(endpointQuirks('https://api.openai.com'), ['no-sampling']);
   assert.deepEqual(endpointQuirks(A), ['no-sampling']);
   assert.deepEqual(endpointQuirks('http://127.0.0.1:11434'), []);
@@ -17,10 +18,12 @@ test('each known model gets the reasoning switch it accepts, an unknown one gets
   assert.equal(modelsPath('http://127.0.0.1:11434'), '/models');
 });
 
-test('a suggested model that reasons by default through OpenRouter has it turned off, and one that refuses that is left alone', () => {
+test('a suggested model that reasons by default through OpenRouter has it turned off, and one that refuses that gets headroom', () => {
   const O = 'https://openrouter.ai';
   assert.deepEqual(reasoningFor(O, AI_PROVIDERS.find((p) => p.id === 'openrouter')!.relevanceModel!), { off: { reasoning: { enabled: false } } });
-  assert.equal(reasoningFor(O, 'anthropic/claude-sonnet-5.5'), undefined);
+  assert.deepEqual(reasoningFor(O, 'anthropic/claude-sonnet-5.5'), { headroomTokens: 2048 });
+  for (const m of ['openai/gpt-6-luna', 'openai/gpt-6.1-terra', 'openai/gpt-6-sol']) assert.deepEqual(reasoningFor(O, m), { off: { reasoning_effort: 'none' } }, m);
+  for (const m of ['openai/gpt-6.1-sol', 'openai/gpt-6.1-terra-pro', 'qwen/qwen3.8-27b']) assert.deepEqual(reasoningFor(O, m), { headroomTokens: 2048 }, m);
 });
 
 test('every known service has an https address and both suggested models or neither; only Other has no address; local ones are http on 127.0.0.1', () => {

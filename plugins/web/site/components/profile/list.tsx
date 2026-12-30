@@ -73,7 +73,7 @@ export function ProfileList({ facts, picked, shown, view, onAdd, onOpen, onView,
         title={t('feed.forYouTitle')}
         end={<ForYouSwitch value="profile" />}
       />
-      <div className="flex w-full max-w-[720px] flex-col gap-3 px-5">
+      <div className="flex w-full max-w-[720px] flex-col gap-3 px-5 pt-2">
         <SetupArea name="profile.add">
           <Button icon="add" className="w-full" onClick={onAdd}>
             {t('facts.addFact')}
@@ -109,7 +109,7 @@ export function ProfileList({ facts, picked, shown, view, onAdd, onOpen, onView,
                 {t('interests.learnAbout')}
               </Button>
             )}
-            {ai && <ExampleLine onClick={() => openChat({ page: 'profile' })} />}
+            {ai && !setup.on && <ExampleLine onClick={() => openChat({ page: 'profile' })} />}
           </div>
         )}
         {!setup.on && <ProfileConfig view={view} onView={onView} />}

@@ -162,7 +162,7 @@ export default function ExplorePage() {
     <AddField side={side} open onClose={close} onAdded={added} autoFocus={field?.open === true || !asking} className="w-full" {...props} />
   );
   const addButton = (
-    <SetupArea name="explore.add">
+    <SetupArea name="explore.add" light={!adding}>
       <IconButton
         icon={side === 'places' ? 'add-place' : 'add-publication'}
         label={t(side === 'places' ? 'explore.addPlace' : 'explore.addPublication')}
@@ -262,7 +262,7 @@ export default function ExplorePage() {
               <div className="flex min-h-11 items-center gap-2">
                 {adding ? (
                   // The matches lie under the chips.
-                  <SetupArea name="explore.add" className="w-full">
+                  <SetupArea name="explore.add" className="w-full" light={false}>
                     {addField({ panelClassName: 'mt-14' })}
                   </SetupArea>
                 ) : (
@@ -327,7 +327,7 @@ export default function ExplorePage() {
         }
       />
       <SetupArea name="other">
-        <button type="button" onClick={search} className="mx-4 mb-2 flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-start text-body text-ink-3 hover:border-ink-3">
+        <button type="button" onClick={search} className="mx-4 mb-2 flex min-h-10 w-[calc(100%-2rem)] shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-start text-body text-ink-3 hover:border-ink-3">
           <Icon name="search" size={18} />
           <span className="min-w-0 truncate">{t('world.search.placeholder')}</span>
         </button>
@@ -344,7 +344,7 @@ export default function ExplorePage() {
     </>
   );
   const second = asked ? (
-    <SetupArea name="explore.add">
+    <SetupArea name="explore.add" light={false}>
       <div className="p-4">{addField({ inline: true })}</div>
     </SetupArea>
   ) : (

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { StatusReply } from '@/lib/api';
+import { inOrder } from '@/lib/in-order';
 import { onChange } from '@/lib/live';
 
 /** What `/api/status/` answers. */
@@ -20,6 +21,9 @@ export type Connection =
 
 // In localStorage, so every tab of this browser shares it. The pod keeps a session across restarts until 30 days unused, 20 newer sessions, or Sign out.
 const KEY = 'mera-news-session';
+
+/** Changes the status must show at once on every page: who picks the news, and where the first run stands. They write files, which no change event follows. */
+const MOVES_STATUS = ['/api/ai/', '/api/ai/remove/', '/api/agent/connect/', '/api/first-run/', '/api/setup/finish/'];
 
 const stored = {
   get: () => {
@@ -113,15 +117,23 @@ export const usePost = () => useContext(ApiContext).post;
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<Connection>({ kind: 'connecting' });
+  const [order] = useState(() => {
+    const o = inOrder();
+    o.open('status');
+    return o;
+  });
 
   /** `keep`: a ready page stays through an answer that never came; the live connection says so itself. */
   const refresh = useCallback(async (keep = false) => {
+    const n = order.ask('status')!;
     const { session, next } = await connect(stored.get());
+    // A slower, older answer must not take the page back.
+    if (!order.take(n)) return;
     stored.set(next.kind === 'ended' ? null : session);
     const lost = next.kind === 'offline' || next.kind === 'unavailable';
     // The same answer keeps its identity, so a change in the pod redraws only what it changed.
     setConnection((old) => ((keep && lost && old.kind === 'ready') || JSON.stringify(old) === JSON.stringify(next) ? old : next));
-  }, []);
+  }, [order]);
 
   // The status follows the pod: setup moving on in another browser moves this one too.
   const ready = connection.kind === 'ready';
@@ -170,8 +182,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setConnection({ kind: 'ended' });
       throw new ApiError('This page needs a new link.', 'Open Mera News from its icon, or ask your assistant to open it.');
     }
-    return (await replyOf(res)) as never;
-  }, []);
+    const reply = await replyOf(res);
+    if (body && MOVES_STATUS.includes(path)) await refresh(true);
+    return reply as never;
+  }, [refresh]);
   const api = useMemo(() => ({ get: ((path) => call(path)) as Get, post: ((path, body) => call(path, body)) as Post }), [call]);
 
   return (

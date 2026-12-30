@@ -86,6 +86,7 @@ export function TabDot({ dot }: { dot: 'mark' | 'warning' | null }) {
 export function Rail(): ReactNode {
   const tabs = useTabs();
   const wide = useLayout().rail === 'wide';
+  const { blocked } = useSetup();
   const list = useRef<HTMLDivElement>(null);
   const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
   const current = tabs.find((tab) => tab.current)?.id;
@@ -95,7 +96,7 @@ export function Rail(): ReactNode {
   }, [current, wide]);
   return (
     <nav aria-label={t('web.shell.tabs')} className={cn('flex shrink-0 flex-col gap-4 overflow-y-auto border-e border-line px-2 py-4', wide ? 'w-52' : 'w-21')}>
-      <Link href="/" aria-label="Mera News" className={cn('flex size-11 items-center justify-center rounded-full', wide ? 'ms-1' : 'self-center')}>
+      <Link href="/" aria-label="Mera News" onClick={(e) => blocked('tab') && e.preventDefault()} className={cn('flex size-11 items-center justify-center rounded-full', wide ? 'ms-1' : 'self-center')}>
         <MeraMark size={32} state="still" />
       </Link>
       <div ref={list} className="relative flex flex-col gap-1">

@@ -1,1 +1,55 @@
-{}
+{
+  "web": {
+    "start": {
+      "welcome": {
+        "terms": "By choosing Agree, you accept the Terms of use and Privacy policy."
+      },
+      "rules": {
+        "rule": "One rule: your data lives on your computer, and no news server keeps it.",
+        "staysTitle": "Stays on your computer",
+        "stays": "What you tell Mera, your places, saved articles and reading history.",
+        "leavesTitle": "Leaves your computer",
+        "leaves": "Topics like “Amsterdam housing market”, to fetch your news. Words you search for are sent too.",
+        "leavesOwn": "Mera News asks each publication's site for its news.",
+        "aiTitle": "When an AI picks your news",
+        "ai": "What it needs goes to the AI you chose. An AI on this computer keeps it here."
+      },
+      "ai": {
+        "news": "Mera News",
+        "yours": "Your AI is {{model}} on {{host}}.",
+        "found": "Found on this computer",
+        "agentLine": "Picks your news when you ask it.",
+        "localLine": "Picks your news by itself, on this computer.",
+        "connect": "Connect",
+        "connectNamed": "Connect {{name}}",
+        "connecting": "Connecting",
+        "testing": "Testing",
+        "other": "Use another AI",
+        "without": "Continue without an AI",
+        "question": "Do you already use an AI?",
+        "yes": "Yes",
+        "no": "No",
+        "testSave": "Test and save",
+        "runHere": "Run an AI on this computer",
+        "provider": "Use an AI provider you trust",
+        "providerNote": "What you care about and the headlines go to this provider. Read its terms before you choose.",
+        "terms": "Terms",
+        "pricing": "Pricing",
+        "notRunning": "{{name}} is not running. Open it, then come back.",
+        "get": "Get {{name}}",
+        "running": "{{name}} is running.",
+        "use": "Use it",
+        "noModel": "No model is downloaded yet.",
+        "howModel": "How to get one",
+        "memory": "This computer has {{memory}} GB of memory. An AI provider will work better.",
+        "memoryDisk": "This computer has {{memory}} GB of memory and {{disk}} GB free. An AI provider will work better.",
+        "useFailed": "Mera News could not use {{name}}.",
+        "connectFailed": "Mera News could not connect {{name}}."
+      },
+      "login": {
+        "question": "Start Mera News when your computer starts?",
+        "yes": "Yes"
+      }
+    }
+  }
+}

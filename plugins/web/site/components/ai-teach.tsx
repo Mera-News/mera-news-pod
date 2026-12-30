@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Command, AiForm, ProviderLink, type Provider } from '@/components/settings/ai-form';
 import { useApi, usePost, ApiError } from '@/components/session';
 import { Button } from '@/components/ui/button';
+import { LineSkeleton } from '@/components/ui/skeleton';
 import { CONNECTABLE } from '@/lib/agent-lines';
+import { t } from '@/lib/i18n';
 
 interface Detect {
   machine: { memoryGb: number; freeDiskGb: number | null; canRunLocal: boolean };
@@ -13,41 +15,58 @@ interface Detect {
 
 const NOTHING: Detect = { machine: { memoryGb: 0, freeDiskGb: null, canRunLocal: true }, local: [] };
 const notLocal = (p: Provider) => !p.local;
+const k = 'web.start.ai';
+const CARD = 'rounded-group bg-surface p-4';
+const PICK = `${CARD} cursor-pointer text-start text-title hover:bg-raised`;
 
 /** Teaches the person what an AI service is for and how to get one, in plain words. `onConnected`: an AI agent was connected, and it picks. */
 export function AiTeach({ onDone, onSkip, onConnected }: { onDone: () => void; onSkip: () => void; onConnected: () => void }) {
   const [step, setStep] = useState<'found' | 'ask' | 'yes' | 'no' | 'local' | 'provider'>('found');
-  const none = useCallback(() => setStep('ask'), []);
+  // Left by the reader, not because nothing was found: then there is a list to go back to.
+  const [left, setLeft] = useState(false);
+  const ask = useCallback((byReader: boolean) => {
+    setLeft(byReader);
+    setStep('ask');
+  }, []);
   return (
     <div className="flex max-w-[60ch] flex-col gap-4">
-      <p>Mera News reads the headlines and picks the ones that matter to you.</p>
-      {step === 'found' && <Found onDone={onDone} onSkip={onSkip} onConnected={onConnected} onOther={none} />}
+      {step === 'found' && <Found onDone={onDone} onSkip={onSkip} onConnected={onConnected} onOther={ask} />}
       {step === 'ask' && (
         <>
-          <p className="font-medium">Do you already use an AI?</p>
+          <p className="text-title">{t(`${k}.question`)}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => setStep('yes')}>Yes</Button>
+            <Button onClick={() => setStep('yes')}>{t(`${k}.yes`)}</Button>
             <Button variant="outline" onClick={() => setStep('no')}>
-              No
+              {t(`${k}.no`)}
             </Button>
-            <Button variant="ghost" onClick={onSkip}>
-              Skip
+            <Button variant="text" onClick={onSkip}>
+              {t(`${k}.without`)}
             </Button>
+            {left && (
+              <Button variant="text" onClick={() => setStep('found')}>
+                {t('common.back')}
+              </Button>
+            )}
           </div>
         </>
       )}
-      {step === 'yes' && <AiForm ai={null} focus submitLabel="Test and save" onDone={onDone} onCancel={() => setStep('ask')} />}
+      {step === 'yes' && <AiForm ai={null} focus submitLabel={t(`${k}.testSave`)} onDone={onDone} onCancel={() => setStep('ask')} />}
       {step === 'no' && (
         <div className="flex flex-col gap-3">
-          <button type="button" onClick={() => setStep('local')} className="rounded-[14px] border bg-card p-4 text-left hover:border-primary/60">
-            <span className="font-medium">Run an AI on this computer</span>
+          <button type="button" onClick={() => setStep('local')} className={PICK}>
+            {t(`${k}.runHere`)}
           </button>
-          <button type="button" onClick={() => setStep('provider')} className="rounded-[14px] border bg-card p-4 text-left hover:border-primary/60">
-            <span className="font-medium">Use an AI provider you trust</span>
+          <button type="button" onClick={() => setStep('provider')} className={PICK}>
+            {t(`${k}.provider`)}
           </button>
-          <Button variant="ghost" className="self-start" onClick={onSkip}>
-            Skip
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="text" onClick={onSkip}>
+              {t(`${k}.without`)}
+            </Button>
+            <Button variant="text" onClick={() => setStep('ask')}>
+              {t('common.back')}
+            </Button>
+          </div>
         </div>
       )}
       {step === 'local' && <LocalCard onDone={onDone} onBack={() => setStep('no')} />}
@@ -105,7 +124,7 @@ function useLocal(onDone: () => void) {
       await post('/api/ai/', { baseUrl: p.baseUrl, model, ...(p.relevanceModel && models.includes(p.relevanceModel) ? { relevanceModel: p.relevanceModel } : {}) });
       onDone();
     } catch (e) {
-      setError(e instanceof ApiError ? `${e.message} ${e.next}` : `Mera News could not use ${name}.`);
+      setError(e instanceof ApiError ? `${e.message} ${e.next}` : t(`${k}.useFailed`, { name }));
     } finally {
       setBusy(false);
     }
@@ -115,7 +134,7 @@ function useLocal(onDone: () => void) {
 }
 
 /** What is already on this computer, each connected with one click. With nothing found it goes on to the question. */
-function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; onSkip: () => void; onConnected: () => void; onOther: () => void }) {
+function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; onSkip: () => void; onConnected: () => void; onOther: (byReader: boolean) => void }) {
   const get = useApi();
   const post = usePost();
   const { detect, providers, error, busy, use } = useLocal(onDone);
@@ -129,9 +148,9 @@ function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; o
   // Not while one is tested: a local AI that stops answering then still has its error to show.
   const empty = !!apps && !!detect && !busy && !error && apps.length + locals.length === 0;
   useEffect(() => {
-    if (empty) onOther();
+    if (empty) onOther(false);
   }, [empty, onOther]);
-  if (!apps || !detect || empty) return <div aria-busy aria-hidden className="h-6 w-1/3 animate-pulse rounded bg-muted" />;
+  if (!apps || !detect || empty) return <LineSkeleton />;
 
   const connect = async (id: string) => {
     setFailed(null);
@@ -140,46 +159,46 @@ function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; o
       await post('/api/agent/connect/', { id });
       onConnected();
     } catch (e) {
-      setFailed(e instanceof ApiError ? `${e.message} ${e.next}` : `Mera News could not connect ${CONNECTABLE[id]}.`);
+      setFailed(e instanceof ApiError ? `${e.message} ${e.next}` : t(`${k}.connectFailed`, { name: CONNECTABLE[id] }));
       setConnecting(null);
     }
   };
   const off = busy || connecting !== null;
-  const card = 'flex items-center justify-between gap-4 rounded-[14px] border bg-card p-4';
+  const card = `${CARD} flex flex-wrap items-center justify-between gap-4`;
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-medium">Found on this computer</p>
+      <p className="text-title">{t(`${k}.found`)}</p>
       <ul className="flex flex-col gap-3">
         {apps.map((id) => (
           <li key={id} className={card}>
-            <div>
-              <p className="font-medium">{CONNECTABLE[id]}</p>
-              <p className="text-[13px] text-muted-foreground">Picks your news when you ask it.</p>
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="text-title">{CONNECTABLE[id]}</p>
+              <p className="text-small text-ink-2">{t(`${k}.agentLine`)}</p>
             </div>
-            <Button disabled={off} aria-label={`Connect ${CONNECTABLE[id]}`} onClick={() => void connect(id)}>
-              {connecting === id ? 'Connecting' : 'Connect'}
+            <Button disabled={off} aria-label={t(`${k}.connectNamed`, { name: CONNECTABLE[id] })} onClick={() => void connect(id)}>
+              {t(connecting === id ? `${k}.connecting` : `${k}.connect`)}
             </Button>
           </li>
         ))}
         {locals.map((l) => (
           <li key={l.id} className={card}>
-            <div>
-              <p className="font-medium">{l.name}</p>
-              <p className="text-[13px] text-muted-foreground">Picks your news by itself, on this computer.</p>
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="text-title">{l.name}</p>
+              <p className="text-small text-ink-2">{t(`${k}.localLine`)}</p>
             </div>
-            <Button disabled={off || providers.length === 0} aria-label={`Connect ${l.name}`} onClick={() => void use(l.id, l.name, l.models)}>
-              {busy ? 'Testing' : 'Connect'}
+            <Button disabled={off || providers.length === 0} aria-label={t(`${k}.connectNamed`, { name: l.name })} onClick={() => void use(l.id, l.name, l.models)}>
+              {t(busy ? `${k}.testing` : `${k}.connect`)}
             </Button>
           </li>
         ))}
       </ul>
-      {(failed ?? error) && <p role="alert" className="text-[13px] text-destructive">{failed ?? error}</p>}
+      {(failed ?? error) && <p role="alert" className="text-small text-negative">{failed ?? error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" disabled={off} onClick={onOther}>
-          Use another AI
+        <Button variant="outline" disabled={off} onClick={() => onOther(true)}>
+          {t(`${k}.other`)}
         </Button>
-        <Button variant="ghost" disabled={off} onClick={onSkip}>
-          Continue without an AI
+        <Button variant="text" disabled={off} onClick={onSkip}>
+          {t(`${k}.without`)}
         </Button>
       </div>
     </div>
@@ -192,37 +211,37 @@ function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void 
   const running = detect?.local.filter((l) => l.running) ?? [];
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-medium">Run an AI on this computer</p>
+      <p className="text-title">{t(`${k}.runHere`)}</p>
       {detect &&
         locals.map((p) => {
           const l = detect.local.find((x) => x.id === p.id);
           if (!l) return null;
           return (
-            <div key={p.id} className="flex flex-col gap-2 rounded-[14px] border bg-card p-4">
+            <div key={p.id} className={`${CARD} flex flex-col gap-2`}>
               {!l.running ? (
                 <p>
-                  {p.name} is not running. Open it, then come back.
+                  {t(`${k}.notRunning`, { name: p.name })}
                   {p.setupUrl && (
                     <>
                       {' '}
-                      <ProviderLink href={p.setupUrl}>Get {p.name}</ProviderLink>
+                      <ProviderLink href={p.setupUrl}>{t(`${k}.get`, { name: p.name })}</ProviderLink>
                     </>
                   )}
                 </p>
               ) : l.models.length > 0 ? (
                 <>
-                  <p>{p.name} is running.</p>
+                  <p>{t(`${k}.running`, { name: p.name })}</p>
                   <Button className="self-start" disabled={busy} onClick={() => void use(p.id, p.name, l.models)}>
-                    {busy ? 'Testing' : 'Use it'}
+                    {t(busy ? `${k}.testing` : `${k}.use`)}
                   </Button>
                 </>
               ) : (
                 <p>
-                  No model is downloaded yet.
+                  {t(`${k}.noModel`)}
                   {p.setupUrl && (
                     <>
                       {' '}
-                      <ProviderLink href={p.setupUrl}>How to get one</ProviderLink>
+                      <ProviderLink href={p.setupUrl}>{t(`${k}.howModel`)}</ProviderLink>
                     </>
                   )}
                 </p>
@@ -232,13 +251,11 @@ function LocalCard({ onDone, onBack }: { onDone: () => void; onBack: () => void 
           );
         })}
       {detect && running.length === 0 && !detect.machine.canRunLocal && (
-        <p>
-          This computer has {detect.machine.memoryGb} GB of memory{detect.machine.freeDiskGb === null ? '' : ` and ${detect.machine.freeDiskGb} GB free`}. An AI provider will work better.
-        </p>
+        <p>{t(detect.machine.freeDiskGb === null ? `${k}.memory` : `${k}.memoryDisk`, { memory: detect.machine.memoryGb, disk: detect.machine.freeDiskGb ?? undefined })}</p>
       )}
-      {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
-      <Button variant="ghost" className="self-start" disabled={busy} onClick={onBack}>
-        Back
+      {error && <p role="alert" className="text-small text-negative">{error}</p>}
+      <Button variant="text" className="self-start" disabled={busy} onClick={onBack}>
+        {t('common.back')}
       </Button>
     </div>
   );
@@ -255,20 +272,20 @@ function ProviderStep({ onDone, onBack }: { onDone: () => void; onBack: () => vo
   }, [get]);
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-medium">Use an AI provider you trust</p>
-      <p>What you care about and the headlines go to this provider. Read its terms before you choose.</p>
+      <p className="text-title">{t(`${k}.provider`)}</p>
+      <p>{t(`${k}.providerNote`)}</p>
       <ul className="flex flex-col gap-1.5">
         {providers
           .filter((p) => p.termsUrl || p.pricingUrl)
           .map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-x-3">
-              <span className="font-medium">{p.name}</span>
-              {p.termsUrl && <ProviderLink href={p.termsUrl}>Terms</ProviderLink>}
-              {p.pricingUrl && <ProviderLink href={p.pricingUrl}>Pricing</ProviderLink>}
+              <span className="font-semibold">{p.name}</span>
+              {p.termsUrl && <ProviderLink href={p.termsUrl}>{t(`${k}.terms`)}</ProviderLink>}
+              {p.pricingUrl && <ProviderLink href={p.pricingUrl}>{t(`${k}.pricing`)}</ProviderLink>}
             </li>
           ))}
       </ul>
-      <AiForm ai={null} focus={false} only={notLocal} submitLabel="Test and save" onDone={onDone} onCancel={onBack} />
+      <AiForm ai={null} focus={false} only={notLocal} submitLabel={t(`${k}.testSave`)} onDone={onDone} onCancel={onBack} />
     </div>
   );
 }

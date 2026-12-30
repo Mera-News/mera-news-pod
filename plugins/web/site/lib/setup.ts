@@ -28,10 +28,12 @@ export function areaLevel(area: Area, { step, added }: Pick<SetupState, 'step' |
 }
 
 interface Now {
+  /** Setup runs, but the pod has not said where it is yet: everything is shut until then. */
+  waiting: boolean;
   state: SetupState | null;
   dialogs: number;
 }
-const OFF: Now = { state: null, dialogs: 0 };
+const OFF: Now = { waiting: false, state: null, dialogs: 0 };
 let now = OFF;
 const listeners = new Set<() => void>();
 const set = (next: Now) => {
@@ -49,8 +51,8 @@ const useNow = () =>
     () => OFF,
   );
 
-/** The setup host only: the pod's newest answer, or null when setup is over. A finished one turns it off too. */
-export const showSetup = (state: SetupState | null) => set({ ...now, state: state?.done ? null : state });
+/** The setup host only: the pod's newest answer, 'waiting' before the first one, or null when setup is over. A finished one turns it off too. */
+export const showSetup = (state: SetupState | 'waiting' | null) => set({ ...now, waiting: state === 'waiting', state: state === 'waiting' || state?.done ? null : state });
 
 /** SetupArea only: a step or a dialog opened. Returns what to call when it closes. */
 export function dialogOpened(): () => void {
@@ -60,8 +62,8 @@ export function dialogOpened(): () => void {
 
 /** What an area may do now; null outside setup. */
 export function useArea(area: Area): AreaLevel | null {
-  const { state, dialogs } = useNow();
-  return state && areaLevel(area, state, dialogs > 0);
+  const { waiting, state, dialogs } = useNow();
+  return state ? areaLevel(area, state, dialogs > 0) : waiting ? 'off' : null;
 }
 
 export interface Setup {
@@ -73,12 +75,12 @@ export interface Setup {
 }
 
 function blocked(what: 'article' | 'story' | 'tab' | 'publication') {
-  if (!now.state) return false;
+  if (!now.state && !now.waiting) return false;
   toast({ tone: 'info', title: t(`onboarding.v2.locked.${what}`) });
   return true;
 }
 
 export function useSetup(): Setup {
-  const { state } = useNow();
-  return { on: state !== null, step: state?.step ?? null, state, blocked };
+  const { waiting, state } = useNow();
+  return { on: waiting || state !== null, step: state?.step ?? null, state, blocked };
 }

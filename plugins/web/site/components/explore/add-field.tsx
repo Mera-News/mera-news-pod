@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { HexRing, Spinner } from '@/components/motion/hex-ring';
+import { SetupLight } from '@/components/motion/setup';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { useWrite, type ExploreTabs, type Side, type Writes } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { useSetup } from '@/lib/setup';
+import { useArea, useSetup } from '@/lib/setup';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { bolded, namedIn, placeRows, publicationRows, stepped, stillFits, type MatchRow } from './logic';
@@ -48,6 +49,7 @@ interface Found {
 function Field({ side, onClose, onAdded, inline, autoFocus = true, className, panelClassName }: AddFieldProps) {
   const post = useWrite();
   const setup = useSetup();
+  const lit = useArea('explore.add') === 'next';
   const list = useId();
   const [typed, setTyped] = useState('');
   const [found, setFound] = useState<Found | null>(null);
@@ -140,7 +142,7 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
   return (
     <div className={cn('relative min-w-0 flex-1', className)}>
       <div className="flex items-center gap-2">
-        <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-ink-3 ps-3.5 pe-1 focus-within:border-ink">
+        <SetupLight tone="next" on={lit} className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-ink-3 ps-3.5 pe-1 focus-within:border-ink">
           <Icon name={places ? 'place' : 'newspaper'} size={20} className="shrink-0 text-ink-3" />
           <input
             autoFocus={autoFocus}
@@ -164,7 +166,7 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
             className="min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-3"
           />
           {typed && <IconButton icon="cancel" size={16} label={t('trackedStories.filter.clear')} onClick={() => (setTyped(''), setActive(-1))} />}
-        </div>
+        </SetupLight>
         <IconButton icon="check" label={t('common.done')} filled={!!text} onClick={onClose} />
       </div>
       {shown && (

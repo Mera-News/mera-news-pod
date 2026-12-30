@@ -361,7 +361,7 @@ export async function runSetup(app: string, args: string[]): Promise<void> {
   if (agent || fresh) fs.mkdirSync(web, { recursive: true, mode: 0o700 });
   if (agent) fs.writeFileSync(path.join(web, AGENT_MARK), '', { mode: 0o600 });
   // Without a saved step, the first fact an agent saves would count as a finished setup before a news source is chosen.
-  if (fresh) fs.writeFileSync(path.join(web, 'first-run.json'), '{"step":"source"}', { mode: 0o600 });
+  if (fresh) fs.writeFileSync(path.join(web, 'first-run.json'), '{"step":"welcome"}', { mode: 0o600 });
   if (!args.includes('--no-open')) {
     try {
       await open(app);

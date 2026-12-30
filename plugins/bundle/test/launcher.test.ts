@@ -415,7 +415,7 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
     const web = path.join(podHome, 'data', 'plugins', 'web');
     assert.ok(fs.existsSync(path.join(web, 'agent-picks')));
     // The first page is saved before an agent can save a fact, and an update never goes back to it.
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(web, 'first-run.json'), 'utf8')), { step: 'source' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(web, 'first-run.json'), 'utf8')), { step: 'welcome' });
     fs.writeFileSync(path.join(podHome, 'pod.json'), '{}');
     fs.rmSync(path.join(web, 'first-run.json'));
     fs.rmSync(path.join(web, 'agent-picks'));

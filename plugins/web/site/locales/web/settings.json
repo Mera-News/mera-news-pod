@@ -1,1 +1,228 @@
-{}
+{
+  "display": {
+    "sectionStartup": "When Mera News opens"
+  },
+  "manageData": {
+    "meterTitle": "Data on this computer",
+    "meterLine": "Mera News uses {{used}}. {{free}} free on this computer.",
+    "meterUsedOnly": "Mera News uses {{used}}.",
+    "clearHistoryHint": "On this computer",
+    "clearFeedCacheBody": "This deletes every downloaded article, score and note on this computer, then fetches and scores your news again. Your facts and topics stay.",
+    "exportHistoryWindowNote_one": "This export only covers the last {{count}} day of reading. Older entries are deleted from this computer automatically and were never sent to Mera's servers.",
+    "exportHistoryWindowNote_other": "This export only covers the last {{count}} days of reading. Older entries are deleted from this computer automatically and were never sent to Mera's servers."
+  },
+  "observability": {
+    "title": "What's on this computer",
+    "noteTitle": "Your data, on this computer"
+  },
+  "web": {
+    "settings": {
+      "groups": {
+        "newsAi": "News and AI",
+        "privacy": "Privacy",
+        "computer": "This computer"
+      },
+      "news": "News server",
+      "ai": {
+        "title": "AI service",
+        "service": "Service",
+        "choose": "Choose a service",
+        "address": "Address",
+        "at": "At {{url}}",
+        "key": "Key",
+        "savedKey": "Saved key",
+        "keepKey": "Leave it empty to keep the saved key.",
+        "typeAgain": "Type the key again to save.",
+        "findKey": "Where do I find my key?",
+        "get": "Get {{name}}",
+        "terms": "Terms",
+        "pricing": "Pricing",
+        "chatModel": "Chat model",
+        "relevanceModel": "Relevance model",
+        "notListed": "Not in the list from {{name}}. It is tested when you save.",
+        "thisService": "this service",
+        "refresh": "Refresh models",
+        "gettingModels": "Getting the models",
+        "models_one": "{{count}} model to choose from, or type any name.",
+        "models_other": "{{count}} models to choose from, or type any name.",
+        "typeOrList": "Type a model name, or get the list.",
+        "typeKeyFirst": "Type a model name. Add the key to get the list.",
+        "save": "Save AI service",
+        "testing": "Testing",
+        "copyCommand": "Copy the command",
+        "failed": "Mera News could not answer.",
+        "failedNext": "Try again in a minute.",
+        "goesTo": "What you write to Mera goes to {{host}}.",
+        "stays": "What you write to Mera stays on this computer.",
+        "using": "{{model}} on {{host}}",
+        "change": "Change",
+        "steps": "Set up an AI step by step",
+        "connected": "Connected. Start a new session in your AI app and ask it for your news.",
+        "saved": "Saved and working.",
+        "remove": "Remove AI service",
+        "removeAsk": "Remove the AI service?",
+        "removeBody": "Mera News stops picking your news by itself, and its saved key is deleted.",
+        "removeConfirm": "Remove"
+      },
+      "status": {
+        "title": "Mera News",
+        "agent": "Your AI app picks your news",
+        "noAi": "Mera needs an AI service to pick your news",
+        "paused": "Reading is paused",
+        "reading": "Mera is reading the news",
+        "lastNext": "Last read {{last}}. Next {{next}}.",
+        "last": "Last read {{last}}.",
+        "next": "Next read {{next}}.",
+        "notYet": "Not read yet",
+        "offline": "Mera News is not running",
+        "pause": "Pause",
+        "resume": "Resume",
+        "read": "Read now",
+        "addAi": "Add an AI service",
+        "fix": "Fix"
+      },
+      "display": {
+        "liteHint": "Calmer backgrounds and fewer effects.",
+        "system": "System",
+        "discLight": "Light",
+        "discDark": "Dark"
+      },
+      "notify": {
+        "ntfy": "Phone, through ntfy",
+        "webhook": "Webhook",
+        "ntfyAddress": "Topic address",
+        "webhookAddress": "Address",
+        "savedAt": "Saved address at {{host}}",
+        "change": "Change address",
+        "manual": "Saved. Restart your pod for this to take effect."
+      },
+      "apps": {
+        "title": "AI apps",
+        "connected": "An AI app is connected",
+        "connectOne": "Connect an AI app",
+        "connect": "Connect {{name}}",
+        "linked": "{{name}} is connected. Start a new session in it.",
+        "download": "Download the Mera News extension",
+        "downloadHint": "Download this extension and open it with Claude Desktop.",
+        "other": "Other",
+        "otherHint": "For an app that takes a server address and a header.",
+        "cursorHint": "Put this in {{file}}.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "token": "Token",
+        "showToken": "Show token",
+        "install": "Install Mera News with its one command to connect other AI apps.",
+        "build": "Build your own page"
+      },
+      "digest": {
+        "title": "Your digest",
+        "none": "Add the Mera News plugin to your AI app to get a digest.",
+        "times": "Times of day",
+        "noTimes": "No times yet",
+        "addLabel": "A time to add",
+        "add": "Add time",
+        "remove": "Remove {{time}}",
+        "every": "Every so many minutes",
+        "off": "Off",
+        "badEvery": "Use a whole number from 1 to 10080, or leave it empty.",
+        "save": "Save schedule",
+        "saved": "Saved"
+      },
+      "reading": {
+        "title": "Reading",
+        "every": "Every",
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "day": "1 day",
+        "pause": "Pause reading"
+      },
+      "data": {
+        "database": "Articles and profile",
+        "keepsHere": "Your profile and reading history are on this computer. Mera Labs keeps no copy.",
+        "profileBody": "Clears the facts you've added and the topics made from them. Places saved with your facts go too. Places you added by hand stay. Your news is cleared too, since it is built from these topics.",
+        "historyBody": "Clears the list of articles you've opened. Publications you've been reading and their history start empty, and stories you've read can show up in your Feed again.",
+        "busy": "Clearing"
+      },
+      "tables": {
+        "article_suggestions": "Article suggestions",
+        "article_suggestion_facts": "Suggestion reasons",
+        "article_feedback": "Your feedback",
+        "declined_topics": "Declined topics",
+        "fact_checks": "Fact checks",
+        "facts": "Things Mera knows about you",
+        "locations": "Places",
+        "notifications": "Inbox",
+        "persona_change_log": "Changes to your profile",
+        "persona_summary_strings": "Profile summaries",
+        "persona_suppressions": "Shown less",
+        "publication_preferences": "Publication choices",
+        "publication_visits": "Publications you've read",
+        "saved_article_suggestions": "Saved articles",
+        "story_impressions": "Stories shown",
+        "tracked_stories": "Followed stories",
+        "user_publication_subscriptions": "Subscriptions",
+        "copy": "Copy the figures",
+        "readTask": "Reading the news",
+        "running": "Running",
+        "idle": "Idle",
+        "pausedTask": "Paused",
+        "value": "{{name}}: {{value}}"
+      },
+      "startup": {
+        "title": "Start when my computer starts",
+        "keep": "Keep Mera News running",
+        "noSystemd": "This computer has no systemd user session, so Mera News cannot start by itself when you log in.",
+        "otherName": "A login item you set up yourself already uses the name Mera News needs, so Mera News leaves it as it is.",
+        "otherAgent": "A login item you set up yourself already starts a Mera News pod on this Mac, so Mera News leaves it as it is.",
+        "notMac": "Mera News can keep running on its own on macOS only. On this computer it runs while your AI app is open.",
+        "ownPod": "This pod runs for as long as you keep it running.",
+        "guide": "Keep it running",
+        "needsNode": "This needs Node.js {{min}} or newer, and none was found on this Mac. Mera News does not install it for you.",
+        "oldNode": "This needs Node.js {{min}} or newer, and this Mac has Node.js {{old}}. Mera News does not install it for you.",
+        "brew": "To install it with Homebrew, run this in Terminal.",
+        "installer": "Get the macOS installer from nodejs.org",
+        "again": "Check again",
+        "broken": "Not running. The Node.js it used was removed from this Mac.",
+        "startWith": "Start it with Node.js {{version}}",
+        "log": "Log",
+        "copiesKey": "Your news key is saved in secrets.json in the Mera News folder, readable by you only."
+      },
+      "update": {
+        "title": "Update",
+        "version": "Version {{version}}",
+        "unknown": "Version unknown",
+        "ready": "A new version is ready",
+        "action": "Update"
+      },
+      "remove": {
+        "title": "Remove Mera News",
+        "keep": "Keep my data",
+        "keepHint": "Your profile and news stay on this computer, so you can install Mera News again.",
+        "delete": "Delete my data too",
+        "action": "Remove",
+        "deleteStep": "Delete my data and remove",
+        "deleteAction": "Delete and remove",
+        "done": "Mera News was removed. You can close this tab."
+      },
+      "help": {
+        "copied": "Address copied",
+        "reddit": "r/meranews"
+      },
+      "signOut": {
+        "row": "Sign out every tab",
+        "ask": "Sign out every tab?",
+        "icon": "To open Mera News again, use its icon.",
+        "assistant": "To open Mera News again, ask your assistant.",
+        "confirm": "Sign out"
+      },
+      "footer": {
+        "source": "Source code",
+        "legal": "Mera Labs B.V."
+      },
+      "screen": "Settings page",
+      "detail": "Details"
+    }
+  }
+}

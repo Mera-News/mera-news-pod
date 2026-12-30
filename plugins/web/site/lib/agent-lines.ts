@@ -1,4 +1,6 @@
 // The only site file that names AI apps: one setup line per app, built from the command the pod reports.
+import { t } from './i18n';
+
 export type Shell = 'posix' | 'powershell';
 export interface AgentLine {
   id: string;
@@ -26,13 +28,13 @@ export function agentLines(
   platform: string,
   urls: { mcpb: string; mcpUrl: string | null },
 ): AgentLine[] {
-  const desktop: AgentLine = { id: 'desktop', name: 'Claude Desktop', kind: 'download', text: urls.mcpb, hint: 'Download this extension and open it with Claude Desktop.' };
+  const desktop: AgentLine = { id: 'desktop', name: 'Claude Desktop', kind: 'download', text: urls.mcpb, hint: t('web.settings.apps.downloadHint') };
   const other: AgentLine = {
     id: 'other',
-    name: 'Other',
+    name: t('web.settings.apps.other'),
     kind: 'command',
     text: `${urls.mcpUrl ?? 'http://127.0.0.1:<port>/mcp'}\nAuthorization: Bearer <token>`,
-    hint: 'For an app that takes a server address and a header.',
+    hint: t('web.settings.apps.otherHint'),
   };
   if (!cmd) return [desktop, other];
   const { command, args } = cmd;
@@ -47,7 +49,7 @@ export function agentLines(
       name: 'Cursor',
       kind: 'json',
       text: JSON.stringify({ mcpServers: { 'mera-news': { command, args } } }, null, 2),
-      hint: platform === 'win32' ? 'Put this in %USERPROFILE%\\.cursor\\mcp.json.' : 'Put this in ~/.cursor/mcp.json.',
+      hint: t('web.settings.apps.cursorHint', { file: platform === 'win32' ? '%USERPROFILE%\\.cursor\\mcp.json' : '~/.cursor/mcp.json' }),
     },
     other,
   ];

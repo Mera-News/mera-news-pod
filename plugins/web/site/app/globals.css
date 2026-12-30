@@ -154,6 +154,11 @@
 }
 
 @layer components {
+  /* Settings > Display > Blur images. Clipped to the picture's own box, as the app's cards draw it. */
+  [data-blur="on"] .article-image {
+    filter: blur(24px);
+    clip-path: inset(0 round var(--radius-card));
+  }
   .text-chip {
     text-transform: uppercase;
   }

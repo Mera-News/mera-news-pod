@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { agentLines } from '../site/lib/agent-lines';
+import { agentLines, CONNECTABLE } from '../site/lib/agent-lines';
 
 const urls = { mcpb: 'https://example.test/x.mcpb', mcpUrl: 'http://127.0.0.1:1/mcp' };
 const line = (cmd: { command: string; args: string[] }, platform: string, id: string) => agentLines(cmd, platform, urls).find((l) => l.id === id)!;
@@ -53,4 +53,10 @@ test('without a command only the lines that need none remain, and none carries a
   const ls = agentLines(null, 'linux', urls);
   assert.deepEqual(ls.map((l) => l.id), ['desktop', 'other']);
   assert.ok(ls.every((l) => !/Bearer [^<]/.test(l.text)));
+});
+
+test('every app Mera News can connect by itself also has its line to paste', () => {
+  const lines = agentLines({ command: '/a/mera-news', args: ['mcp'] }, 'linux', urls);
+  for (const id of Object.keys(CONNECTABLE)) assert.equal(lines.find((l) => l.id === id)?.kind, 'command', id);
+  assert.ok(lines.every((l) => l.name && (l.kind !== 'download' || l.hint)));
 });

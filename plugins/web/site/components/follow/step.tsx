@@ -187,7 +187,7 @@ function Still({ title, publisher, at, image }: { title: string; publisher: stri
           {title}
         </p>
       </div>
-      {secureUrl(image ?? null) && <img src={image!} alt="" referrerPolicy="no-referrer" className="size-20 shrink-0 rounded-group object-cover" />}
+      {secureUrl(image ?? null) && <img src={image!} alt="" referrerPolicy="no-referrer" className="article-image size-20 shrink-0 rounded-group object-cover" />}
     </div>
   );
 }

@@ -81,7 +81,7 @@ export function Shot({ src, className }: { src: string | null; className: string
       decoding="async"
       referrerPolicy="no-referrer"
       // Out of the flow until then, but laid out, so a lazy picture is still fetched.
-      className={mine ? className : 'absolute size-px opacity-0'}
+      className={mine ? cn('article-image', className) : 'absolute size-px opacity-0'}
       onLoad={(e) => {
         const done = () => setShown({ src, ok: true });
         void e.currentTarget.decode().then(done, done);

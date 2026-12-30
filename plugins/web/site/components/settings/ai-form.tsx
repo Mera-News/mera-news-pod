@@ -1,26 +1,29 @@
 'use client';
 
-import { Switch } from '@base-ui/react/switch';
-import { Check, ChevronDown, Copy, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, useApi, usePost, type Status } from '@/components/session';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { plural } from '@/lib/news';
+import { LineSkeleton } from '@/components/ui/skeleton';
+import { t } from '@/lib/i18n';
+import { localHost } from './logic';
 
-export const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError('Mera News could not answer.', 'Try again in a minute.'));
+export const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError(t('web.settings.ai.failed'), t('web.settings.ai.failedNext')));
 
-export function Problem({ error }: { error: ApiError | null }) {
+/** What went wrong and what to do, as the pod said it. */
+export function Problem({ error }: { error: { message: string; next: string } | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-[13px]">
-      <span className="font-medium">{error.message}</span> <span className="text-muted-foreground">{error.next}</span>
+    <p role="alert" className="text-small break-words">
+      <span className="font-semibold text-negative">{error.message}</span> <span className="text-ink-2">{error.next}</span>
     </p>
   );
 }
 
-export const Label = ({ htmlFor, children }: { htmlFor: string; children: ReactNode }) => (
-  <label htmlFor={htmlFor} className="text-[12px] text-muted-foreground">
+const Label = ({ htmlFor, children }: { htmlFor: string; children: ReactNode }) => (
+  <label htmlFor={htmlFor} className="text-small text-ink-2">
     {children}
   </label>
 );
@@ -49,7 +52,7 @@ const hostOf = (u: string) => {
 };
 
 const Hint = ({ id, children }: { id: string; children: ReactNode }) => (
-  <p id={id} className="text-[12px] text-pretty text-muted-foreground max-md:text-[14px]">
+  <p id={id} className="text-small text-pretty text-ink-2">
     {children}
   </p>
 );
@@ -67,20 +70,16 @@ export function Command({ text }: { text: string }) {
     }
   };
   return (
-    <div className="flex min-w-0 items-center gap-1 rounded-[10px] border bg-muted/60 py-1 pr-1 pl-3">
-      <code className="min-w-0 flex-1 py-1 text-[12.5px] break-all select-all">{text}</code>
-      <Button type="button" size="sm" variant="ghost" onClick={() => void copy()} aria-label={copied ? 'Copied' : 'Copy the command'}>
-        {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-      </Button>
+    <div className="flex min-w-0 items-center gap-1 rounded-chip border border-line bg-surface py-1 ps-3 pe-1">
+      <code className="min-w-0 flex-1 py-1 text-small break-all select-all">{text}</code>
+      <IconButton icon={copied ? 'check' : 'content-copy'} label={copied ? t('web.settings.apps.copied') : t('web.settings.ai.copyCommand')} onClick={() => void copy()} />
     </div>
   );
 }
 
-const FIELD = 'h-9 max-md:h-11';
-
 export function ProviderLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
       {children}
     </a>
   );
@@ -92,7 +91,7 @@ export function AiForm({
   onDone,
   onCancel,
   only,
-  submitLabel = 'Save AI service',
+  submitLabel = t('web.settings.ai.save'),
 }: {
   ai: Status['ai'];
   focus?: boolean;
@@ -110,15 +109,14 @@ export function AiForm({
   const [chat, setChat] = useState('');
   const [relevance, setRelevance] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [reasons, setReasons] = useState(ai?.reasons ?? true);
   const [models, setModels] = useState<string[] | null>(null);
   const [listing, setListing] = useState(false);
   const [listError, setListError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState<'Testing' | 'Saving' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const select = useRef<HTMLSelectElement>(null);
   const asked = useRef(0);
-  /** The service as it was when the form opened, to tell a change of reasons alone. */
+  /** The service as it was when the form opened, to tell whether anything changed. */
   const start = useRef({ baseUrl: '', chat: '', relevance: '' });
 
   const provider = providers?.find((p) => p.id === providerId);
@@ -197,20 +195,17 @@ export function AiForm({
 
   const canList = !!hostOf(baseUrl) && (!!apiKey.trim() || isCurrent || !!provider?.local);
   const same = !!ai && baseUrl === start.current.baseUrl && chat.trim() === start.current.chat && relevance.trim() === start.current.relevance && !apiKey.trim();
-  const reasonsOnly = same && reasons !== ai.reasons;
-  const unchanged = same && reasons === ai.reasons;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(reasonsOnly ? 'Saving' : 'Testing');
+    setBusy(true);
     setError(null);
     try {
-      if (reasonsOnly) await post('/api/ai/reasons/', { on: reasons });
-      else await post('/api/ai/', { baseUrl, model: chat, ...(relevance.trim() ? { relevanceModel: relevance } : {}), ...(apiKey.trim() ? { apiKey } : {}), reasons });
+      await post('/api/ai/', { baseUrl, model: chat, ...(relevance.trim() ? { relevanceModel: relevance } : {}), ...(apiKey.trim() ? { apiKey } : {}) });
       onDone();
     } catch (err) {
       setError(asError(err));
-      setBusy(null);
+      setBusy(false);
     } finally {
       // The key leaves the page as soon as it is sent, whatever the answer.
       setApiKey('');
@@ -219,13 +214,13 @@ export function AiForm({
   };
 
   if (!providers) {
-    if (!error) return <div aria-hidden className="h-9 w-56 animate-pulse rounded-full bg-muted" />;
+    if (!error) return <LineSkeleton />;
     return (
       <div className="flex flex-col items-start gap-2">
         <Problem error={error} />
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+            {t('common.cancel')}
           </Button>
         )}
       </div>
@@ -233,7 +228,7 @@ export function AiForm({
   }
 
   const notListed = (m: string) => !!models && !!m.trim() && !models.includes(m.trim());
-  const modelField = (id: string, label: string, hint: string, value: string, set: (v: string) => void) => (
+  const modelField = (id: string, label: string, value: string, set: (v: string) => void) => (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
@@ -244,23 +239,18 @@ export function AiForm({
         value={value}
         spellCheck={false}
         autoCapitalize="off"
-        aria-describedby={`${id}-hint${notListed(value) ? ` ${id}-note` : ''}`}
+        aria-describedby={notListed(value) ? `${id}-note` : undefined}
         onChange={(e) => set(e.target.value)}
-        className={FIELD}
       />
-      <Hint id={`${id}-hint`}>{hint}</Hint>
-      {notListed(value) && (
-        <Hint id={`${id}-note`}>
-          Not in the list from {provider?.baseUrl ? provider.name : 'this service'}. Mera News tests it when you save.
-        </Hint>
-      )}
+      {notListed(value) && <Hint id={`${id}-note`}>{t('web.settings.ai.notListed', { name: provider?.baseUrl ? provider.name : t('web.settings.ai.thisService') })}</Hint>}
     </div>
   );
+  const host = hostOf(baseUrl);
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4" autoComplete="off">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="ai-provider">Service</Label>
+        <Label htmlFor="ai-provider">{t('web.settings.ai.service')}</Label>
         <div className="relative">
           <select
             id="ai-provider"
@@ -268,10 +258,10 @@ export function AiForm({
             required
             value={providerId}
             onChange={(e) => choose(e.target.value)}
-            className="h-9 w-full cursor-pointer appearance-none rounded-full border bg-card pr-9 pl-3.5 text-[13px] text-foreground transition-colors outline-none hover:border-primary/60 focus-visible:border-primary max-md:h-11 max-md:pl-4 max-md:text-[16px]"
+            className="h-11 w-full cursor-pointer appearance-none rounded-full border border-line bg-surface ps-4 pe-10 text-body text-ink outline-none hover:border-ink-3 focus-visible:border-ink-3 max-md:text-[16px]"
           >
             <option value="" disabled>
-              Choose a service
+              {t('web.settings.ai.choose')}
             </option>
             {providers.map((p) => (
               <option key={p.id} value={p.id}>
@@ -279,99 +269,81 @@ export function AiForm({
               </option>
             ))}
           </select>
-          <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Icon name="expand-more" size={16} className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-ink-2" />
         </div>
       </div>
 
       {provider && (
         <>
           {(provider.keyUrl || provider.setupUrl || provider.termsUrl || provider.pricingUrl) && (
-            <p className="-mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] max-md:text-[14px]">
-              {provider.keyUrl && <ProviderLink href={provider.keyUrl}>Where do I find my key?</ProviderLink>}
-              {provider.setupUrl && <ProviderLink href={provider.setupUrl}>Get {provider.name}</ProviderLink>}
-              {provider.termsUrl && <ProviderLink href={provider.termsUrl}>Terms</ProviderLink>}
-              {provider.pricingUrl && <ProviderLink href={provider.pricingUrl}>Pricing</ProviderLink>}
+            <p className="-mt-2 flex flex-wrap gap-x-3 gap-y-1 text-small">
+              {provider.keyUrl && <ProviderLink href={provider.keyUrl}>{t('web.settings.ai.findKey')}</ProviderLink>}
+              {provider.setupUrl && <ProviderLink href={provider.setupUrl}>{t('web.settings.ai.get', { name: provider.name })}</ProviderLink>}
+              {provider.termsUrl && <ProviderLink href={provider.termsUrl}>{t('web.settings.ai.terms')}</ProviderLink>}
+              {provider.pricingUrl && <ProviderLink href={provider.pricingUrl}>{t('web.settings.ai.pricing')}</ProviderLink>}
             </p>
           )}
           {provider.baseUrl ? (
-            <p className="-mt-2 text-[12px] break-all text-muted-foreground max-md:text-[14px]">At {provider.baseUrl}</p>
+            <p className="-mt-2 text-small break-all text-ink-2">{t('web.settings.ai.at', { url: provider.baseUrl })}</p>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ai-url">Address</Label>
+              <Label htmlFor="ai-url">{t('web.settings.ai.address')}</Label>
               <Input
                 id="ai-url"
                 type="url"
-                required={!reasonsOnly}
+                required
                 value={baseUrl}
                 placeholder="https://api.example.com/v1"
                 spellCheck={false}
-                aria-describedby="ai-url-hint"
                 onChange={(e) => (setBaseUrl(e.target.value), setModels(null))}
-                className={FIELD}
               />
-              <Hint id="ai-url-hint">Any service with a chat completions API.</Hint>
             </div>
           )}
           {/* A model on this computer needs no key. */}
-          {!provider.local && <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ai-key">Key</Label>
-            <Input
-              id="ai-key"
-              type="password"
-              value={apiKey}
-              autoComplete="new-password"
-              spellCheck={false}
-              aria-describedby="ai-key-hint"
-              placeholder={isCurrent ? 'Saved key' : undefined}
-              onChange={(e) => setApiKey(e.target.value)}
-              onBlur={() => provider.listsModels && apiKey.trim() && hostOf(baseUrl) && listedWith.current !== `${baseUrl}\n${apiKey.trim()}` && void listModels(baseUrl, apiKey)}
-              className={FIELD}
-            />
-            <Hint id="ai-key-hint">Kept on this computer.{isCurrent ? ' Leave it empty to keep the saved key.' : error ? ' Type the key again to save.' : ''}</Hint>
-          </div>}
-          {modelField('ai-chat', 'Chat model', 'For chat, your profile and topics.', chat, setChat)}
-          {modelField('ai-relevance', 'Relevance model', 'Decides which stories are for you. A smaller, faster model works well.', relevance, setRelevance)}
+          {!provider.local && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="ai-key">{t('web.settings.ai.key')}</Label>
+              <Input
+                id="ai-key"
+                type="password"
+                value={apiKey}
+                autoComplete="new-password"
+                spellCheck={false}
+                aria-describedby={isCurrent || error ? 'ai-key-hint' : undefined}
+                placeholder={isCurrent ? t('web.settings.ai.savedKey') : undefined}
+                onChange={(e) => setApiKey(e.target.value)}
+                onBlur={() => provider.listsModels && apiKey.trim() && hostOf(baseUrl) && listedWith.current !== `${baseUrl}\n${apiKey.trim()}` && void listModels(baseUrl, apiKey)}
+              />
+              {(isCurrent || error) && <Hint id="ai-key-hint">{t(isCurrent ? 'web.settings.ai.keepKey' : 'web.settings.ai.typeAgain')}</Hint>}
+            </div>
+          )}
+          {modelField('ai-chat', t('web.settings.ai.chatModel'), chat, setChat)}
+          {modelField('ai-relevance', t('web.settings.ai.relevanceModel'), relevance, setRelevance)}
           <datalist id="ai-models">{models?.map((m) => <option key={m} value={m} />)}</datalist>
-          <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground max-md:text-[14px]">
+          <div className="-mt-1 flex flex-wrap items-center justify-between gap-2 text-small text-ink-2">
             <span aria-live="polite">
-              {listing ? 'Getting the models' : models ? `${plural(models.length, 'model')} to choose from, or type any name.` : canList ? 'Type a model name, or get the list.' : 'Type a model name. Add the key to get the list.'}
+              {listing
+                ? t('web.settings.ai.gettingModels')
+                : models
+                  ? t('web.settings.ai.models', { count: models.length })
+                  : t(canList ? 'web.settings.ai.typeOrList' : 'web.settings.ai.typeKeyFirst')}
             </span>
-            <Button type="button" variant="ghost" size="sm" disabled={!canList || listing} onClick={() => void listModels(baseUrl, apiKey)} className="-ml-3 max-md:-ml-4">
-              <RefreshCw aria-hidden />
-              Refresh models
+            <Button type="button" variant="text" size="sm" icon="refresh" disabled={!canList || listing} onClick={() => void listModels(baseUrl, apiKey)}>
+              {t('web.settings.ai.refresh')}
             </Button>
           </div>
-          {listError && (
-            <p className="-mt-2 text-[12px] text-pretty text-muted-foreground max-md:text-[14px]">
-              {listError.message} {listError.next}
-            </p>
-          )}
-          <label className="flex cursor-pointer items-start gap-3">
-            <Switch.Root
-              checked={reasons}
-              onCheckedChange={setReasons}
-              aria-labelledby="ai-reasons-label"
-              aria-describedby="ai-reasons-hint"
-              className="relative mt-px inline-flex h-6 w-10 shrink-0 items-center rounded-full bg-foreground/20 p-0.5 transition-colors data-checked:bg-primary max-md:h-[31px] max-md:w-[51px]"
-            >
-              <Switch.Thumb className="size-5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform duration-200 ease-out data-checked:translate-x-4 max-md:size-[27px] max-md:data-checked:translate-x-5" />
-            </Switch.Root>
-            <span className="flex flex-col gap-0.5">
-              <span id="ai-reasons-label">Write a reason for each story</span>
-              <Hint id="ai-reasons-hint">Off is faster, and suits sifting many stories.</Hint>
-            </span>
-          </label>
-          <p className="text-[13px] text-pretty text-muted-foreground">Mera News sends your facts and the headlines it reads to this service to make topics and picks.</p>
+          {listError && <Problem error={listError} />}
+          {host && <p className="text-small text-ink-2">{localHost(host) ? t('web.settings.ai.stays') : t('web.settings.ai.goesTo', { host })}</p>}
         </>
       )}
       <Problem error={error} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={!!busy || unchanged || (!reasonsOnly && (!provider || !hostOf(baseUrl) || !chat.trim()))}>
-          {busy ?? submitLabel}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" busy={busy} disabled={same || !provider || !hostOf(baseUrl) || !chat.trim()}>
+          {busy ? t('web.settings.ai.testing') : submitLabel}
         </Button>
         {onCancel && (
-          <Button type="button" variant="ghost" disabled={!!busy} onClick={onCancel}>
-            Cancel
+          <Button type="button" variant="text" disabled={busy} onClick={onCancel}>
+            {t('common.cancel')}
           </Button>
         )}
       </div>

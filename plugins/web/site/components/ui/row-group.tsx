@@ -91,7 +91,7 @@ export function SwitchRow({ title, caption, on, onChange, disabled, className }:
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} className={cn(ROW, PRESSABLE, className)}>
       <Line title={title} caption={caption}>
-        <span aria-hidden className={cn('relative h-7 w-[46px] shrink-0 rounded-full', on ? 'bg-ink' : 'bg-line')}>
+        <span aria-hidden className={cn('relative h-[28px] w-[46px] shrink-0 rounded-full', on ? 'bg-ink' : 'bg-line')}>
           <SwitchKnob on={on} />
         </span>
       </Line>

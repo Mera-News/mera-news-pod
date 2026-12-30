@@ -7,11 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import type * as Embed from 'mera-news-pod/embed';
 import { runBridge } from '../../../mcp/src/bin/bridge';
-import { AGENT_MARK, agentCommand, appPaths, controlRequest, installed, readLauncherState, readRun } from '../../../web/src/app-home';
+import { AGENT_MARK, agentCommand, appPaths, cliIn, controlRequest, installed, newsServerNeed, readLauncherState, readRun, type NewsServerView } from '../../../web/src/app-home';
 import { createKeepRunning, systemDeps } from '../../../web/src/keep-running';
 import { siteLink } from '../../../web/src/link';
 import { isMcp } from '../config';
+import { getNewsServer, newsServerView, oldStore, programDir, removing, toNewsError } from './news-server';
 import { removeIcon, setup } from './setup';
+import { currentVersion } from './update';
 
 const START_WAIT_MS = 60_000;
 const STOP_WAIT_MS = 60_000;
@@ -27,6 +29,7 @@ export interface LauncherStatus {
   store: string | null;
   update: ReturnType<typeof readLauncherState>['update'];
   ownSources: boolean;
+  newsServer: NewsServerView;
 }
 
 /** Writes and waits: a pipe on macOS is asynchronous, and the command exits right after. */
@@ -78,6 +81,12 @@ export function sourceKind(url: string | null): SourceKind | null {
     // Not a web address: someone else's.
   }
   return 'other';
+}
+
+/** True while pod.json takes news from the news server the launcher runs. */
+export function ownSourcesChosen(app: string): boolean {
+  const port = readLauncherState(app).storePort;
+  return port !== null && dataServerUrl(podHomeDir()) === `http://127.0.0.1:${port}`;
 }
 
 async function launcherStatus(app: string): Promise<LauncherStatus | null> {
@@ -150,15 +159,35 @@ export async function status(app: string, json: boolean): Promise<void> {
     store: null,
     update: readLauncherState(app).update,
     ownSources: readLauncherState(app).ownSources,
+    newsServer: newsServerView(app, ownSourcesChosen(app)),
   };
   if (json) return out(`${JSON.stringify(s)}\n`);
   const lines = [s.running ? `Mera News ${s.version} is ${s.pod === 'ready' ? 'running' : 'starting'}.` : 'Mera News is not running. Start it with: mera-news open'];
+  const server = s.newsServer;
+  const missing = server.inUse && server.state !== 'downloaded';
+  const own = !missing
+    ? '.'
+    : server.state === 'unsupported'
+      ? ', but the news server they need does not run on this computer, so there is no new news. Choose another source on the website.'
+      : '. The news server they need is missing, so there is no new news yet. Your sources and news are kept.';
   if (s.source === 'mera') lines.push('News comes from Mera News.');
   else if (s.source === 'own') {
-    lines.push('News comes from your own sources.');
-    if (s.store === 'failed') lines.push(`Your own sources are not running. Look at ${path.join(appPaths(app).logs, 'store.log')}.`);
+    lines.push(`News comes from your own sources${own}`);
+    if (s.store === 'failed' && !missing) lines.push(`Your own sources are not running. Look at ${path.join(appPaths(app).logs, 'store.log')}.`);
   } else if (s.source === 'other') lines.push(`News comes from ${dataServerUrl(podHomeDir())}.`);
-  if (s.update?.latest) lines.push(`Mera News ${s.update.latest} is ready to install. Run: mera-news update`);
+  const mb = (bytes: number) => Math.round(bytes / 1e6);
+  const said = {
+    unsupported: server.inUse ? null : 'The news server does not run on this computer.',
+    not_downloaded: 'The news server is not downloaded.',
+    downloading: `The news server is downloading: ${mb(server.doneBytes)} of ${mb(server.bytes ?? 0)} MB.`,
+    unpacking: 'The news server is being installed.',
+    downloaded: server.inUse ? null : 'The news server is downloaded. News does not come from it.',
+  }[server.state];
+  if (said) lines.push(said);
+  if (server.error) lines.push(`${server.error.message} ${server.error.next}`);
+  if (server.update && server.update.doneBytes !== null) {
+    lines.push(`Mera News ${server.update.version} is being installed. Its news server is downloading: ${mb(server.update.doneBytes)} of ${mb(server.update.bytes)} MB.`);
+  } else if (s.update?.latest) lines.push(`Mera News ${s.update.latest} is ready to install. Run: mera-news update`);
   return out(`${lines.join('\n')}\n`);
 }
 
@@ -250,6 +279,8 @@ export async function removeInstall(app: string, deleteData: boolean): Promise<v
   if (inUse) {
     for (const v of fs.readdirSync(p.versions)) if (path.join(p.versions, v) !== inUse) fs.rmSync(path.join(p.versions, v), { recursive: true, force: true });
   } else fs.rmSync(p.versions, { recursive: true, force: true });
+  // The news server is a program, so it goes with or without the data.
+  for (const d of [p.newsServer, removing(p.newsServer), removing(p.storeHome)]) fs.rmSync(d, { recursive: true, force: true });
   if (deleteData) {
     // The real folder first, then its link: removing only the link would leave the data behind.
     if (chosen) fs.rmSync(realHome, { recursive: true, force: true });
@@ -286,10 +317,43 @@ export async function uninstall(app: string, deleteData: boolean): Promise<void>
   await removeInstall(app, deleteData);
 }
 
+/**
+ * Before the running version is stopped: news that comes from the news server needs the one of the
+ * new version, so a failed download leaves the old version running.
+ */
+async function newsServerFirst(app: string, versionDir: string): Promise<void> {
+  const need = newsServerNeed(versionDir);
+  if (!need || !currentVersion(app) || !ownSourcesChosen(app) || fs.existsSync(cliIn(programDir(app, need.id))) || oldStore(app, need.id)) return;
+  await out('Downloading the news server, which your own sources need.\n');
+  // A launcher that needs the same one fetches it itself: two processes would delete each other's files.
+  if (newsServerNeed(appPaths(app).current)?.id === need.id) {
+    let s: NewsServerView | null = null;
+    try {
+      s = (await controlRequest(app, 'POST', '/news-server/download')) as NewsServerView;
+      while (s.state === 'downloading' || s.state === 'unpacking') {
+        await sleep(500);
+        s = (await controlRequest(app, 'GET', '/news-server')) as NewsServerView;
+      }
+    } catch {
+      // No launcher runs, or it is busy with an update: fetched here.
+    }
+    if (s?.state === 'downloaded') return;
+    if (s?.error) throw new Error(`${s.error.message} ${s.error.next}`);
+  }
+  try {
+    await getNewsServer({ appHome: app, version: path.basename(versionDir), need, platform: process.platform, fetchImpl: fetch });
+  } catch (e) {
+    const { message, next } = toNewsError(e, app, need);
+    throw new Error(`${message} ${next}`);
+  }
+}
+
 /** The installer's last step: this version, already unpacked under versions/, becomes the current one. */
 export async function runSetup(app: string, args: string[]): Promise<void> {
   const fresh = !fs.existsSync(path.join(podHomeDir(), 'pod.json'));
-  await setup({ appHome: app, versionDir: path.dirname(__dirname), platform: process.platform, home: os.homedir(), icon: !args.includes('--no-icon'), desktopIcon: args.includes('--desktop-icon') });
+  const versionDir = path.dirname(__dirname);
+  await newsServerFirst(app, versionDir);
+  await setup({ appHome: app, versionDir, platform: process.platform, home: os.homedir(), icon: !args.includes('--no-icon'), desktopIcon: args.includes('--desktop-icon') });
   // Not in a terminal: an AI agent runs the installer. The first-run pages then leave out the steps the agent takes over.
   // install.ps1 says it itself: PowerShell can put a pipe between a person's window and this program.
   const agent = !process.stdout.isTTY && !args.includes('--terminal');

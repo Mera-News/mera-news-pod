@@ -9,7 +9,7 @@ Your profile stays on the machine that runs the pod. Nothing phones home: the po
 5. **Plugins.** A plugin is code that runs inside the pod with its full access, so only install plugins you trust.
 6. **The website.** It runs inside the pod on `127.0.0.1` and loads nothing from other sites except publishers' images. A tab signs in with a one-time link, and stays signed in across restarts until the session expires or you sign out on You.
 7. **A tunnel.** If you reach the pod from outside your network, whoever runs the tunnel can read the traffic it carries, including the token.
-8. **Update checks.** Mera News checks GitHub once a day for a new version, which shows GitHub your computer's address; nothing else is sent.
-9. **Your own sources.** With My own sources, this computer fetches each feed from its publisher, who sees your computer's address and that Mera News asked. The search model is downloaded once from Hugging Face. Your topics and searches stay on this computer.
+8. **Update checks and downloads.** Mera News checks GitHub once a day for a new version, which shows GitHub your computer's address; nothing else is sent. The news server for your own sources is downloaded from GitHub too, and only when you ask for it, or by itself for an install whose news already comes from it. Once it is on your computer, an update that needs a newer one downloads that as well.
+9. **Your own sources.** With My own sources, this computer fetches each feed from its publisher, who sees your computer's address and that Mera News asked. The news server comes from GitHub, see item 8, and its search model is downloaded once from Hugging Face. Your topics and searches stay on this computer.
 
 See [clients](clients.md) for the capability address, which works as a password.

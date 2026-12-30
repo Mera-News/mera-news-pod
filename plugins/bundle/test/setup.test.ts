@@ -6,6 +6,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { removeIcon, setup } from '../src/launcher/setup';
+import { newsServerAsset } from '../src/launcher/update';
+import { pack, startReleases } from './fixtures/releases';
 
 const run = promisify(execFile);
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-setup-')));
@@ -207,4 +209,63 @@ test('the macOS app with its launcher gone exits 0, and shows an alert only when
     fs.readFileSync(log, 'utf8'),
     '-e\ndisplay alert "Mera News cannot find its folder" message "Put the Mera News folder back where it was, or run the install command again."\n',
   );
+});
+
+// Needs the built bundle: `setup` is what the install command runs from the new version's folder.
+const dist = path.resolve(__dirname, '../dist');
+test('setup over an install that uses its own sources gets the new server first, and a failure leaves the old version running', { skip: !posix, timeout: 90_000 }, async () => {
+  assert.ok(fs.existsSync(path.join(dist, 'server.cjs')), 'run npm run build first');
+  const { home, app, versionDir } = homes();
+  const podHome = path.join(home, 'pod');
+  await setup({ appHome: app, versionDir, platform: process.platform, home, icon: false });
+  const { storePort } = JSON.parse(fs.readFileSync(path.join(app, 'launcher.json'), 'utf8'));
+  fs.mkdirSync(podHome);
+  fs.writeFileSync(path.join(podHome, 'pod.json'), JSON.stringify({ dataServer: { url: `http://127.0.0.1:${storePort}` } }));
+
+  const next = path.join(app, 'versions', '2.0.0');
+  fs.mkdirSync(path.join(next, 'server'), { recursive: true });
+  fs.copyFileSync(path.join(dist, 'server.cjs'), path.join(next, 'server', 'server.cjs'));
+  const id = 'aaaaaaaaaaaa';
+  fs.writeFileSync(path.join(next, 'news-server.json'), JSON.stringify({ id, bytes: 1000, unpackedBytes: 1000, modelBytes: 1 }));
+
+  const asset = path.join(home, 'asset');
+  fs.mkdirSync(path.join(asset, 'local', 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(asset, 'local', 'dist', 'cli.mjs'), '');
+  fs.writeFileSync(path.join(asset, 'VERSION'), `${id}\n`);
+  const releases = await startReleases();
+  releases.add('2.0.0', newsServerAsset(id, process.platform), pack(asset));
+
+  // The running Mera News, which exits when asked to stop.
+  const running = spawn(
+    process.execPath,
+    [
+      '-e',
+      `const s = require('node:http').createServer((req, res) => { res.end('{"stopping":true}'); setTimeout(() => process.exit(0), 100); });
+      s.listen(0, '127.0.0.1', () => console.log(s.address().port));`,
+    ],
+    { stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const port = await new Promise<number>((resolve) => running.stdout!.once('data', (d) => resolve(Number(String(d).trim()))));
+  fs.writeFileSync(path.join(app, 'run.json'), JSON.stringify({ pid: running.pid, version: '1.2.3', controlPort: port, token: 'tok', storePid: null }));
+
+  const env = { ...process.env, HOME: home, MERA_NEWS_APP_HOME: app, MERA_POD_HOME: podHome, MERA_NEWS_RELEASES_URL: releases.base };
+  const install = () => run(process.execPath, [path.join(next, 'server', 'server.cjs'), 'setup', '--no-open', '--no-icon', '--terminal'], { env });
+  try {
+    releases.fault(newsServerAsset(id, process.platform), 'refused');
+    await assert.rejects(install(), (e: { code: number; stderr: string }) => {
+      assert.match(e.stderr, /The news server could not be downloaded from GitHub\. Try again in an hour\./);
+      return e.code === 1;
+    });
+    assert.equal(fs.realpathSync(path.join(app, 'current')), versionDir);
+    assert.equal(running.exitCode, null, 'the old version was not stopped');
+
+    releases.fault(newsServerAsset(id, process.platform), null);
+    const { stdout } = await install();
+    assert.match(stdout, /Downloading the news server, which your own sources need\./);
+    assert.equal(fs.realpathSync(path.join(app, 'current')), next);
+    assert.ok(fs.existsSync(path.join(app, 'news-server', id, 'local', 'dist', 'cli.mjs')));
+  } finally {
+    running.kill();
+    await releases.close();
+  }
 });

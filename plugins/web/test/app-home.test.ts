@@ -4,7 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { agentCommand, appHome, appPaths, askLauncher, controlRequest, installed, pointCurrent, readLauncherState, readRun, supervised } from '../src/app-home';
+import { agentCommand, appHome, appPaths, askLauncher, controlRequest, installed, newsServerCli, newsServerNeed, pointCurrent, readLauncherState, readRun, supervised } from '../src/app-home';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'app-home-'));
 
@@ -22,6 +22,7 @@ test('appPaths names the files per platform', () => {
   assert.equal(p.runFile, '/a/run.json');
   assert.equal(p.pendingUpdate, '/a/pending-update');
   assert.equal(p.lock, '/a/launcher.lock.db');
+  assert.equal(p.newsServer, '/a/news-server');
   const w = appPaths('C:\\a b', 'win32');
   assert.equal(w.launcher, 'C:\\a b\\mera-news.cmd');
   assert.equal(w.hidden, 'C:\\a b\\mera-news.vbs');
@@ -42,14 +43,43 @@ test('readLauncherState copes with missing, broken and valid files', () => {
   fs.writeFileSync(path.join(d, 'update.json'), 'null');
   assert.deepEqual(readLauncherState(d), { storePort: null, ownSources: false, update: null });
   fs.writeFileSync(path.join(d, 'launcher.json'), JSON.stringify({ storePort: 4455 }));
-  fs.writeFileSync(path.join(d, 'update.json'), JSON.stringify({ current: '1.0.0', latest: '1.1.0', failed: null, checkedAt: 'x' }));
-  fs.mkdirSync(path.join(d, 'current', 'store', 'local', 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(d, 'current', 'store', 'local', 'dist', 'cli.mjs'), '');
-  assert.deepEqual(readLauncherState(d), {
-    storePort: 4455,
-    ownSources: true,
-    update: { current: '1.0.0', latest: '1.1.0', failed: null, checkedAt: 'x' },
-  });
+  const u = { current: '1.0.0', latest: '1.1.0', failed: null, checkedAt: 'x' };
+  fs.writeFileSync(path.join(d, 'update.json'), JSON.stringify(u));
+  // A version's news server alone is not the program: it has to be in the news-server folder.
+  needs(d, { id: 'abc123', bytes: 10, unpackedBytes: 20, modelBytes: 30 });
+  assert.deepEqual(readLauncherState(d), { storePort: 4455, ownSources: false, update: { ...u, newsServer: null } });
+  const cli = path.join(d, 'news-server', 'abc123', 'local', 'dist', 'cli.mjs');
+  fs.mkdirSync(path.dirname(cli), { recursive: true });
+  fs.writeFileSync(cli, '');
+  assert.equal(newsServerCli(d), cli);
+  assert.deepEqual(readLauncherState(d), { storePort: 4455, ownSources: true, update: { ...u, newsServer: null } });
+  fs.writeFileSync(path.join(d, 'update.json'), JSON.stringify({ ...u, newsServer: { id: 'def456', bytes: 76 } }));
+  assert.deepEqual(readLauncherState(d).update?.newsServer, { id: 'def456', bytes: 76 });
+  for (const bad of [{ id: '../x', bytes: 1 }, { id: 'a', bytes: 0 }, { id: 'a' }, 'a', 7]) {
+    fs.writeFileSync(path.join(d, 'update.json'), JSON.stringify({ ...u, newsServer: bad }));
+    assert.equal(readLauncherState(d).update?.newsServer, null, JSON.stringify(bad));
+  }
+});
+
+/** Writes current/news-server.json, as an installed version carries it. */
+function needs(app: string, need: unknown) {
+  fs.mkdirSync(path.join(app, 'current'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'current', 'news-server.json'), typeof need === 'string' ? need : JSON.stringify(need));
+}
+
+test('newsServerNeed refuses a broken file and an id that is not a plain name', () => {
+  const d = tmp();
+  const dir = path.join(d, 'current');
+  const good = { id: '2cfd05eb763c', bytes: 76391699, unpackedBytes: 290414108, modelBytes: 135392016 };
+  assert.equal(newsServerNeed(dir), null);
+  assert.equal(newsServerCli(d), null);
+  needs(d, good);
+  assert.deepEqual(newsServerNeed(dir), good);
+  assert.equal(newsServerCli(d), null);
+  for (const bad of ['{nope', 'null', { ...good, id: '../up' }, { ...good, id: 'A' }, { ...good, id: '' }, { ...good, id: 'a'.repeat(41) }, { ...good, id: 7 }, { ...good, bytes: 0 }, { ...good, unpackedBytes: 1.5 }, { ...good, modelBytes: '1' }]) {
+    needs(d, bad);
+    assert.equal(newsServerNeed(dir), null, JSON.stringify(bad));
+  }
 });
 
 test('askLauncher is false unsupervised and sends the exact message when supervised', () => {
@@ -136,4 +166,37 @@ test('controlRequest sends the bearer token and no Origin', async () => {
   } finally {
     server.close();
   }
+});
+
+/** A launcher's control server: run.json in a temporary app folder, and what it was asked. */
+async function launcher(t: { after: (fn: () => void) => void }, answer: (url: string) => { status?: number; body: string }) {
+  const server = http.createServer((req, res) => {
+    const a = answer(req.url ?? '');
+    res.writeHead(a.status ?? 200, { 'content-type': 'application/json' }).end(a.body);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => void server.close());
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'run.json'), JSON.stringify({ pid: process.pid, version: '1', controlPort: (server.address() as { port: number }).port, token: 'secret', storePid: null }));
+  return d;
+}
+
+test('controlRequest works after the global fetch is replaced', async (t) => {
+  const d = await launcher(t, () => ({ body: '{"ok":1}' }));
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error('blocked');
+  };
+  t.after(() => void (globalThis.fetch = real));
+  // The pod installs its guard before it loads a plugin, so the module is loaded again under it.
+  delete require.cache[require.resolve('../src/app-home')];
+  const loaded = require('../src/app-home') as typeof import('../src/app-home');
+  assert.deepEqual(await loaded.controlRequest(d, 'GET', '/status'), { ok: 1 });
+});
+
+test('a refusal from the launcher keeps its code, message and next step', async (t) => {
+  const refusal = { code: 'news_server_in_use', message: 'Your news comes from this news server.', next: 'Choose another source for your news first.' };
+  const d = await launcher(t, (url) => (url === '/a' ? { status: 409, body: JSON.stringify(refusal) } : { status: 500, body: 'oops' }));
+  await assert.rejects(controlRequest(d, 'POST', '/a'), (e: Error & { code?: string; next?: string }) => e.code === refusal.code && e.message === refusal.message && e.next === refusal.next);
+  await assert.rejects(controlRequest(d, 'POST', '/b'), (e: Error & { code?: string }) => e.message === 'The launcher answered 500.' && e.code === undefined);
 });

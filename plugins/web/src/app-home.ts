@@ -2,11 +2,9 @@
 // the bundle makes to the launcher (IPC to the supervisor, its control server, the current link).
 // Files are read by path only; a read error gives null or a default, never a throw.
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-
-// The real fetch, captured before the pod's guard can replace it.
-const realFetch = globalThis.fetch;
 
 export type LauncherMessage = { meraNews: 'restart' } | { meraNews: 'update' } | { meraNews: 'uninstall'; deleteData: boolean };
 
@@ -24,12 +22,44 @@ export interface AppPaths {
   storeHome: string;
   lock: string;
   logs: string;
+  /** Holds one folder per news server, named by its id. */
+  newsServer: string;
+}
+
+/** versions/<v>/news-server.json: the news server this version of Mera News runs. */
+export interface NewsServerNeed {
+  id: string;
+  bytes: number;
+  unpackedBytes: number;
+  modelBytes: number;
+}
+
+export interface NewsServerView {
+  state: 'unsupported' | 'not_downloaded' | 'downloading' | 'unpacking' | 'downloaded';
+  /** Why the last try ended. Cleared when the next one starts, and by cancel. */
+  error: { code: string; message: string; next: string } | null;
+  /** Of `bytes`, while downloading; else 0. */
+  doneBytes: number;
+  /** The download, its size on disk and the search model fetched later. null when unsupported. */
+  bytes: number | null;
+  diskBytes: number | null;
+  modelBytes: number | null;
+  /** The folder the program goes in, and the folder of the news, sources and search model. */
+  program: string;
+  data: string;
+  /** What `data` holds now, the search model included; 0 when there is none. */
+  dataBytes: number;
+  /** News comes from it, so it cannot be removed. */
+  inUse: boolean;
+  running: 'off' | 'starting' | 'ready' | 'failed' | 'waiting';
+  /** The offered Mera News version that brings another news server; doneBytes while it is being fetched. */
+  update: { version: string; bytes: number; doneBytes: number | null } | null;
 }
 
 export interface LauncherState {
   storePort: number | null;
   ownSources: boolean;
-  update: { current: string; latest: string | null; failed: string | null; checkedAt: string | number | null } | null;
+  update: { current: string; latest: string | null; failed: string | null; checkedAt: string | number | null; newsServer: { id: string; bytes: number } | null } | null;
 }
 
 export interface RunFile {
@@ -63,6 +93,7 @@ export function appPaths(app: string, platform: NodeJS.Platform = process.platfo
     storeHome: j('store'),
     lock: j('launcher.lock.db'),
     logs: j('logs'),
+    newsServer: j('news-server'),
   };
 }
 
@@ -90,20 +121,48 @@ function readJson(file: string): Record<string, unknown> | null {
   }
 }
 
+// An id becomes a folder name, so nothing else passes.
+const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-z-]{1,40}$/.test(v);
+const isSize = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+
+/** null when the file is missing or broken: this version has no news server for this computer. */
+export function newsServerNeed(versionDir: string): NewsServerNeed | null {
+  const n = readJson(path.join(versionDir, 'news-server.json'));
+  if (!n || !isId(n.id) || !isSize(n.bytes) || !isSize(n.unpackedBytes) || !isSize(n.modelBytes)) return null;
+  return { id: n.id, bytes: n.bytes, unpackedBytes: n.unpackedBytes, modelBytes: n.modelBytes };
+}
+
+/** The program inside a news server folder. */
+export const cliIn = (dir: string) => path.join(dir, 'local', 'dist', 'cli.mjs');
+
+/** Message and next step for `news_server_unsupported`. */
+export const NEWS_SERVER_UNSUPPORTED = ['The news server does not run on this computer.', "Use Mera News's news server, or a news server on another computer."] as const;
+
+/** The program the current version needs, or null when it is not on this computer. */
+export function newsServerCli(app: string, platform: NodeJS.Platform = process.platform): string | null {
+  const paths = appPaths(app, platform);
+  const need = newsServerNeed(paths.current);
+  if (!need) return null;
+  const cli = cliIn(path.join(paths.newsServer, need.id));
+  return fs.existsSync(cli) ? cli : null;
+}
+
 export function readLauncherState(app: string, platform: NodeJS.Platform = process.platform): LauncherState {
   const paths = appPaths(app, platform);
   const port = readJson(paths.launcherFile)?.storePort;
   const u = readJson(paths.updateFile);
   const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  const ns = u?.newsServer as { id?: unknown; bytes?: unknown } | null | undefined;
   return {
     storePort: typeof port === 'number' && Number.isInteger(port) && port > 0 ? port : null,
-    ownSources: fs.existsSync(path.join(paths.current, 'store', 'local', 'dist', 'cli.mjs')),
+    ownSources: newsServerCli(app, platform) !== null,
     update: u
       ? {
           current: str(u.current) ?? '',
           latest: str(u.latest),
           failed: str(u.failed),
           checkedAt: typeof u.checkedAt === 'string' || typeof u.checkedAt === 'number' ? u.checkedAt : null,
+          newsServer: isId(ns?.id) && isSize(ns.bytes) ? { id: ns.id, bytes: ns.bytes } : null,
         }
       : null,
   };
@@ -149,12 +208,30 @@ export function readRun(app: string): RunFile | null {
 export async function controlRequest(app: string, method: 'GET' | 'POST', route: string): Promise<unknown> {
   const run = readRun(app);
   if (!run) throw new Error('Mera News is not running.');
-  const res = await realFetch(`http://127.0.0.1:${run.controlPort}${route}`, {
-    method,
-    headers: { authorization: `Bearer ${run.token}` },
-    redirect: 'error',
-    signal: AbortSignal.timeout(5000),
+  return new Promise((resolve, reject) => {
+    // Not fetch: in the pod every fetch is the pod's guard, which refuses the launcher's port.
+    const req = http.request(
+      { host: '127.0.0.1', port: run.controlPort, path: route, method, agent: false, headers: { authorization: `Bearer ${run.token}` }, signal: AbortSignal.timeout(5000) },
+      (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => (text += c));
+        res.on('error', reject);
+        res.on('end', () => {
+          let body: { code?: unknown; message?: unknown; next?: unknown } | null = null;
+          try {
+            body = JSON.parse(text);
+          } catch {
+            // no body to read
+          }
+          if (res.statusCode === 200 && body) return resolve(body);
+          const { code, message, next } = body ?? {};
+          const refused = typeof code === 'string' && typeof message === 'string' && typeof next === 'string';
+          reject(refused ? Object.assign(new Error(message), { code, next }) : new Error(`The launcher answered ${res.statusCode}.`));
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end();
   });
-  if (!res.ok) throw new Error(`The launcher answered ${res.status}.`);
-  return res.json();
 }

@@ -1,8 +1,8 @@
-// Where the news comes from: Mera News with a key, or the store on this computer. The key arrives in a
+// Where the news comes from: Mera News with a key, or the news server on this computer. The key arrives in a
 // POST body, goes to the pod and is never returned or logged. A change applies when the pod restarts,
 // which the launcher does when the website is run by it.
 import type { PodServices } from 'mera-news-pod/plugin-api';
-import { appHome, askLauncher, readLauncherState, supervised } from './app-home';
+import { NEWS_SERVER_UNSUPPORTED, appHome, appPaths, askLauncher, newsServerNeed, readLauncherState, supervised } from './app-home';
 import { NewsError } from './news';
 
 type Services = Pick<PodServices, 'newsSource'>;
@@ -19,7 +19,12 @@ export function createNewsSource(services: Services) {
         await services.newsSource.set({ kind: 'mera', apiKey: key });
       } else if (body.kind === 'own') {
         const { ownSources, storePort } = readLauncherState(appHome());
-        if (!supervised() || !ownSources || !storePort) throw new NewsError('no_launcher', 'Your own sources need Mera News installed with its one command.', 'Use Mera News as the source for now.');
+        if (!supervised() || !storePort) throw new NewsError('no_launcher', 'Your own sources need Mera News installed with its one command.', 'Use Mera News as the source for now.');
+        // Choosing never starts the download: that is its own button.
+        if (!ownSources) {
+          if (newsServerNeed(appPaths(appHome()).current)) throw new NewsError('news_server_missing', 'The news server is not on this computer.', 'Download it first, then choose your own sources.');
+          throw new NewsError('news_server_unsupported', ...NEWS_SERVER_UNSUPPORTED);
+        }
         await services.newsSource.set({ kind: 'own', url: `http://127.0.0.1:${storePort}` });
       } else {
         throw new NewsError('bad_input', 'Pick Mera News or your own sources.', 'Check it and try again.');

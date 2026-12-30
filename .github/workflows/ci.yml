@@ -12,8 +12,10 @@ on:
 env:
   # The data server commit whose schema the fake data server in the tests serves.
   DATA_SERVER_REV: 9586cecf973e28a480878e270119aef600b0b9bd
-  # The data server commit whose one-computer store (local/) the local-store job runs and the
-  # install archives carry.
+  # The data server commit whose one-computer store (local/) the local-store job runs and the news
+  # server assets carry. Its first 12 characters name the news server: another commit is downloaded
+  # again. It must not change in a release that still carries store/ inside the install archive,
+  # because the launcher reuses that copy for 2cfd05eb763c.
   LOCAL_STORE_REV: 2cfd05eb763cf4e23b65efbe58235cdf70c1f82b
 
 jobs:
@@ -161,6 +163,8 @@ jobs:
           name: bundle-dist
           path: plugins/bundle/dist
           if-no-files-found: error
+      # A test installs today's release with the updater of 0.4.25, which it reads from the tag.
+      - run: git fetch -q --depth 1 origin tag v0.4.25
       - run: npm test
         working-directory: plugins
 
@@ -197,6 +201,7 @@ jobs:
         with:
           name: bundle-dist
           path: plugins/bundle/dist
+      - run: git fetch -q --depth 1 origin tag v0.4.25
       - name: Bundle and keep-running tests
         working-directory: plugins
         run: |
@@ -208,9 +213,9 @@ jobs:
           done
           exit $status
 
-  # One install archive per computer (plugins/bundle/scripts/archive.mjs), each built on its own
-  # platform because the news store's native modules come from npm there, then installed and run
-  # by its smoke test. Runs for main, v* tags and by hand (by hand even when a test failed).
+  # One install archive per computer (plugins/bundle/scripts/archive.mjs) and, except on Intel Macs,
+  # one news server asset, each built on its own platform because the news server's native modules
+  # come from npm there, then installed and run by its smoke test. Runs for main, v* tags and by hand (by hand even when a test failed).
   archive:
     needs: [test, plugins]
     if: >-
@@ -268,7 +273,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: archive-${{ matrix.platform }}
-          path: plugins/bundle/dist/mera-news-*-${{ matrix.platform }}.*
+          path: |
+            plugins/bundle/dist/mera-news-*-${{ matrix.platform }}.*
+            plugins/bundle/dist/news-server-*-${{ matrix.platform }}.*
           if-no-files-found: error
           compression-level: 0
 
@@ -298,8 +305,8 @@ jobs:
           --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;Zlib;(MIT AND Zlib);CC0-1.0;BlueOak-1.0.0"
       # Each plugin's own runtime dependencies, installed alone: the checker's --production finds
       # none of them in a workspace. The pod is a development dependency there and is checked above.
-      # The news store the install archives carry (with libvips, LGPL-3.0, through sharp) is checked
-      # by the store's own check-licenses.mjs.
+      # The news server the release carries (with libvips, LGPL-3.0, through sharp) is checked by the
+      # store's own check-licenses.mjs.
       - name: The plugins' production dependency licenses
         working-directory: plugins
         run: >
@@ -307,7 +314,8 @@ jobs:
           --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;Zlib;(MIT AND Zlib);CC0-1.0;BlueOak-1.0.0"
 
   # A tag such as v0.1.0 publishes a release: the desktop extension (.mcpb), the four install
-  # archives, install.sh and install.ps1 with the version stamped in, and SHA256SUMS over them all.
+  # archives, the three news server assets, install.sh and install.ps1 with the version stamped in,
+  # and SHA256SUMS over them all.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, windows, local-store, plugins, plugins-windows, archive, licenses]
@@ -332,12 +340,13 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           [ "$(node -p "require('./plugins/bundle/manifest.json').version")" = "$v" ] || { echo "The tag $GITHUB_REF_NAME does not match plugins/bundle/manifest.json."; exit 1; }
           [ "$(ls release/mera-news-$v-* | wc -l)" -eq 4 ] || { echo 'An install archive is missing.'; exit 1; }
+          [ "$(ls release/news-server-* | wc -l)" -eq 3 ] || { echo 'A news server asset is missing.'; exit 1; }
           cp bundle-dist/mera-news.mcpb release/
           for f in install.sh install.ps1; do
             sed "s/__MERA_NEWS_VERSION__/$v/" "plugins/bundle/install/$f" > "release/$f"
             grep -q "'$v'" "release/$f"
           done
-          cd release && sha256sum mera-news.mcpb mera-news-$v-* install.sh install.ps1 > SHA256SUMS && cat SHA256SUMS
+          cd release && sha256sum mera-news.mcpb mera-news-$v-* news-server-* install.sh install.ps1 > SHA256SUMS && cat SHA256SUMS
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

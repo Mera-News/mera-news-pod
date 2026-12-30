@@ -39,11 +39,6 @@ export function boolOf(v: unknown, what: string): boolean {
   return v;
 }
 
-/** A route whose code is not written yet. */
-export const notReady = async (): Promise<never> => {
-  throw new NewsError('not_ready', 'This is not ready yet.', 'Update Mera News.');
-};
-
 const noCountry = () => bad('This country could not be found.');
 
 /** A two-letter country code, in capitals. */

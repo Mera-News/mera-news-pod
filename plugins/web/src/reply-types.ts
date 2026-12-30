@@ -127,7 +127,8 @@ export interface KeepRunningReply {
   app?: true;
   broken?: boolean;
   node?: { path: string; version: string } | null;
-  oldNode?: { path: string; version: string } | null;
+  /** The version found, too old to use. */
+  oldNode?: string | null;
   minNode?: string;
   install?: string | null;
   download?: string;

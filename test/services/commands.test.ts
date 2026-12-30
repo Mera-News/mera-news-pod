@@ -186,7 +186,8 @@ test('a topic delete honours the undo window: an undo inside it restores the sam
     assert.deepEqual(undone.results[0], { ok: true });
     await new Promise((r) => setTimeout(r, 4500));
     const after = await run(pod, []);
-    assert.deepEqual(rows(after, 'topics').map((t) => [t.id, t.pending_delete_at]), [[kept, null]]);
+    // A fact with few topics may be given more in the background: only the two planted ones are judged.
+    assert.deepEqual(rows(after, 'topics').filter((t) => [kept, dropped].includes(t.id)).map((t) => [t.id, t.pending_delete_at]), [[kept, null]]);
     await pod.ask('stop');
   } finally {
     await w.close();

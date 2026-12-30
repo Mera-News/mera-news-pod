@@ -29,10 +29,10 @@ async function chatResponder(body: ChatRequestBody): Promise<string> {
   // "I follow X, replacing <fact id> as <key>, ...": the model offers one fact per named fact it replaces.
   const swaps = [...said.matchAll(/replacing (\S+) as (\w+)/g)];
   if (system.includes('## Skill index')) {
-    if (fact) return toolCall('load_skill', { id: 'facts/interest' });
-    if (/where does my chat go/i.test(said)) return toolCall('load_skill', { id: 'conversation/about-mera' });
-    if (/talk at length/i.test(said)) return `Sure, one moment.\n${toolCall('load_skill', { id: 'conversation/question' })}`;
-    return toolCall('load_skill', { id: 'conversation/question' });
+    if (fact) return toolCall('load_skill', { parts: ['tells_about_them'], id: 'facts/interest' });
+    if (/where does my chat go/i.test(said)) return toolCall('load_skill', { parts: ['asks_about_mera'], id: 'conversation/about-mera' });
+    if (/talk at length/i.test(said)) return `Sure, one moment.\n${toolCall('load_skill', { parts: ['asks_question'], id: 'conversation/question' })}`;
+    return toolCall('load_skill', { parts: ['asks_question'], id: 'conversation/question' });
   }
   if (fact && !rest.includes('saveExtractedFacts:')) {
     const entries = swaps.length
@@ -46,7 +46,7 @@ async function chatResponder(body: ChatRequestBody): Promise<string> {
   return defaultResponder(body);
 }
 
-const HARNESS_LINES = /^(<state>|<known_facts>|<recent>|<tool_response>|<surface>|They were answering|Their previous message|Earlier in this chat|[a-zA-Z_]+: [{[])/;
+const HARNESS_LINES = /^(<state>|<known_facts>|<recent>|<tool_response>|<surface>|Today: |They were answering|Their previous message|Earlier in this chat|[a-zA-Z_]+: [{[])/;
 const NO_KEYS = (views: any[]) => JSON.stringify(views).match(/"(chat|trackedStories)\.[a-zA-Z]+"/g) ?? [];
 
 test('chat: a fact turn shows in several views, offers a fact card that does not block, saves on act, and resumes after a restart', async () => {

@@ -117,7 +117,7 @@ async function withWorldHeadlines(home: string, upstream: string, titles: string
 test('hot topics ask the model once per country and language, even when asked twice at once', async () => {
   const hints = (body: { messages: { role: string; content: string }[] }) => body.messages.some((m) => m.content.includes('Write every hint in'));
   const w = await world({
-    model: { responder: (body) => (hints(body) ? JSON.stringify({ hints: ['Housing plan', 'Port strike'] }) : 'ok') },
+    model: { responder: (body) => (hints(body) ? JSON.stringify({ hints: [{ text: 'Housing plan', headline: 1 }, { text: 'Port strike', headline: 2 }] }) : 'ok') },
   });
   const closeProxy = await withWorldHeadlines(w.home, w.data.origin, ['Dutch cabinet agrees on housing plan', 'Rotterdam port strike ends']);
   try {

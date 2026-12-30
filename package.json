@@ -45,7 +45,7 @@
     "better-sqlite3": "file:./sqlite-driver",
     "graphql": "^16.11.0",
     "i18next": "^26.5.12",
-    "mera-news-client": "git+https://github.com/Mera-News/mera-news-client.git#d0aa736f5a18aafb679e9a568498527271118b7e",
+    "mera-news-client": "git+https://github.com/Mera-News/mera-news-client.git#86a35e625869291e3a70418a13acb26a532995f0",
     "react": "19.3.0",
     "rxjs": "^7.8.2",
     "zustand": "^5.0.16"

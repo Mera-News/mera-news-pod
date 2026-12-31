@@ -70,3 +70,11 @@ test('no effect returns a scroll: newer browsers answer it with a promise, and R
     for (const name of fs.readdirSync(path.join(site, dir), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)))
       assert.doesNotMatch(fs.readFileSync(path.join(site, dir, name), 'utf8'), /Effect\(\(\) => (?!void\b)[^{\n]*\.scroll(To|By|IntoView)\(/, name);
 });
+
+test('a pane keeps its room under a bar of its own wherever the Mera button stands', () => {
+  const source = (file: string) => fs.readFileSync(path.join(__dirname, '..', 'site', 'components', file), 'utf8');
+  assert.match(source('chat/button.tsx'), /data-mera/);
+  // The room is given up for a bar only on a page with no Mera button, or the button covers the bar's own.
+  const classes = source('shell/panes.tsx').match(/[^\s"']*has-data-bar:pb-[^\s"']+/g)!;
+  assert.deepEqual(classes.map((c) => c.split('has-data-bar')[0]), ['[main:not(:has([data-mera]))_&]:', '[main:not(:has([data-mera]))_&]:max-md:']);
+});

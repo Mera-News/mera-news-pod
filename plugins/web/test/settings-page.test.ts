@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { updateRow } from '../site/components/settings/computer';
-import { intervalChoices, localHost, placeOf, reportUrl, statusCard, tableName } from '../site/components/settings/logic';
+import { canListModels, intervalChoices, localHost, placeOf, reportUrl, statusCard, tableName } from '../site/components/settings/logic';
 import type { StatusReply } from '../src/reply-types';
 import { STATUS } from './helpers';
 
@@ -94,4 +94,18 @@ test('what the Update row says, and when the page starts to wait for the new ver
   assert.equal(updateRow(running, offline, false).gone, true);
   assert.equal(updateRow(state, offline, true).gone, true);
   assert.equal(updateRow(state, offline, false).gone, false);
+});
+
+test('the models of a service on this computer are listed with no key, also under Other', () => {
+  assert.equal(canListModels('127.0.0.1:11434', '', false, false), true);
+  assert.equal(canListModels('localhost:1234', '', false, false), true);
+  assert.equal(canListModels('ai.example', '', false, false), false);
+  assert.equal(canListModels('ai.example', 'key', false, false), true);
+  assert.equal(canListModels('ai.example', '', true, false), true);
+  assert.equal(canListModels('', 'key', false, true), false);
+});
+
+test('places that are not loaded have no screen that could load them, so no Fix', () => {
+  const problems: StatusReply['problems'] = [{ code: 'places_not_loaded', who: 'person', fix: 'No places.' }];
+  assert.deepEqual(statusCard(status({ problems }), false)!.problems, [{ code: 'places_not_loaded', text: 'No places.', page: null }]);
 });

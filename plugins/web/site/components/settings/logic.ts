@@ -14,7 +14,7 @@ export interface StatusCardView {
 }
 
 /** The screen that fixes a problem the person can fix. */
-const FIXED_ON: Record<string, string> = { data_key_refused: 'server', read_failing: 'server', places_not_loaded: 'server', ai_key_refused: 'ai' };
+const FIXED_ON: Record<string, string> = { data_key_refused: 'server', read_failing: 'server', ai_key_refused: 'ai' };
 
 function readingLine(s: StatusReply): Pick<StatusCardView, 'line' | 'actions' | 'page'> {
   const k = 'web.settings.status';
@@ -76,6 +76,10 @@ export function intervalChoices(stored: number): { value: number; label: string 
 
 /** An AI service on this computer: what is written to Mera goes nowhere else. */
 export const localHost = (host: string): boolean => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host);
+
+/** Whether the service at `host` can be asked for its models: one on this computer needs no key. */
+export const canListModels = (host: string, key: string, isCurrent: boolean, localProvider: boolean): boolean =>
+  !!host && (!!key.trim() || isCurrent || localProvider || localHost(host));
 
 const ISSUES = 'https://github.com/Mera-News/mera-news-pod/issues/new';
 

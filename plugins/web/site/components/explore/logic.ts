@@ -71,6 +71,15 @@ export function namedIn(rows: MatchRow[], typed: string): MatchRow | null {
   return hits.length === 1 ? hits[0]! : null;
 }
 
+/** Return with no row chosen: a name typed in full is taken and an empty field closes. Typed words are never thrown away. */
+export const onReturn = (rows: MatchRow[], typed: string): MatchRow | 'close' | null => namedIn(rows, typed) ?? (!rows.length && !typed.trim() ? 'close' : null);
+
+/** The add field's own words: its label, and what it says when the typed words find nothing (`own`: the news server on this computer). */
+export const fieldWords = (places: boolean, own: boolean, typed: string) => ({
+  label: !places ? 'explore.findPublication' : own ? 'web.explore.countryField' : 'explore.setup.field',
+  none: !typed.trim() ? null : !places ? 'subscriptions.searchNoResults' : own ? 'web.explore.countriesOnly' : 'onboarding.v2.country.townNoMatch',
+});
+
 /** A name as [before, typed part, after]. */
 export function bolded(name: string, typed: string): [string, string, string] {
   const word = plain(typed.trim());

@@ -26,6 +26,7 @@ test('numbers, languages, countries and flags, and an unknown code stays as it c
   assert.equal(languageName('nl'), 'Dutch');
   assert.equal(languageName('not a code'), 'not a code');
   assert.equal(countryName('NLD'), 'Netherlands');
+  assert.equal(countryName('GLOBAL'), 'Worldwide');
   assert.equal(countryName('ZZZ'), 'ZZZ');
   assert.equal(flag('NLD'), '🇳🇱');
   assert.equal(flag('ZZZ'), '');

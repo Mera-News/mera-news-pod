@@ -33,5 +33,5 @@
       "learnActivity": "Learn about Activity"
     }
   },
-  "hygiene": { "effectFollowInstead": "Followed stories are free, and no AI picks their articles." }
+  "hygiene": { "effectFollowInstead": "Followed stories are free, and new articles are added only while an AI service is set." }
 }

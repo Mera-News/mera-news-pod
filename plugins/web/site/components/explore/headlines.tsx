@@ -5,7 +5,7 @@ import { ArticleRow } from '@/components/article/card';
 import { EmptyScene } from '@/components/glyphs/empty-scene';
 import { WorkBar } from '@/components/motion/work-bar';
 import { FirstFetchLine, MissingPublications } from '@/components/news-server/sign';
-import { useFirstRead } from '@/components/source-progress';
+import { useFirstRead, useOwnSources } from '@/components/source-progress';
 import { Button } from '@/components/ui/button';
 import { Empty } from '@/components/ui/empty';
 import { More } from '@/components/ui/more';
@@ -156,13 +156,15 @@ function Failed({ tab, sort, detail, onRetry }: { tab: ExploreTab; sort: Sort; d
 }
 
 function Nothing({ tab, sort, sortable, hours }: { tab: ExploreTab; sort: Sort; sortable: boolean; hours: number | null }) {
+  // A town kept from another news server: this one says why it shows nothing.
+  const countriesOnly = useOwnSources() && (tab.kind === 'town' || tab.kind === 'region');
   if (tab.kind === 'publication') return <Empty icon="newspaper" title={t(sort === 'headlines' && sortable ? 'publicationPage.noTopHeadlines' : 'publicationPage.noLatest')} />;
   if (hours !== null && sort === 'headlines' && (tab.kind === 'world' || tab.kind === 'country'))
     return <Empty icon="newspaper" title={tab.kind === 'world' ? t('world.emptyWindowWorld', { hours }) : t('world.emptyWindow', { country: inSentence(tab.label), hours })} />;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       <EmptyScene kind="quiet" />
-      <p className="text-title">{t('explore.placeEmpty')}</p>
+      <p className="text-title">{t(countriesOnly ? 'web.explore.countriesOnly' : 'explore.placeEmpty')}</p>
     </div>
   );
 }

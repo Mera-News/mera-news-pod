@@ -66,7 +66,8 @@ export function useFeed(): Feed {
           ...(reset && { reset: true }),
         });
         const before = kept.page?.rows ?? [];
-        kept.session = next.session;
+        // An answer with no profile has no session ('' is refused when sent back).
+        kept.session = next.session || null;
         kept.page = next;
         if (next.reset) {
           kept.deepest = null;

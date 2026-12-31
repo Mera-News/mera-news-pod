@@ -1,7 +1,9 @@
 {
   "web": {
     "explore": {
-      "sort": "Sort"
+      "sort": "Sort",
+      "countryField": "Country",
+      "countriesOnly": "Your news server finds countries, not cities or towns."
     }
   }
 }

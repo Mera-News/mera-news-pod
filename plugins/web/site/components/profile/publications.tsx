@@ -13,7 +13,7 @@ import { More } from '@/components/ui/more';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { useRead, useWrite, type CountryRow, type Page, type PublicationChoice, type PublicationRow } from '@/lib/api';
 import { useAddress } from '@/lib/address';
-import { countryName } from '@/lib/format';
+import { countryName, inSentence } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -283,11 +283,11 @@ function Row({ p, changed }: { p: PublicationRow; changed(choice?: PublicationCh
         // Preferred with its country: the star only says so.
         <Toggle
           icon="star"
-          label={t('publicationPage.includedWithA11y', { country: p.fromCountry })}
+          label={t('publicationPage.includedWithA11y', { country: inSentence(p.fromCountry) })}
           on
           muted
           disabled={false}
-          onClick={() => toast({ title: t('publicationPage.includedWithHelp', { country: p.fromCountry! }) })}
+          onClick={() => toast({ title: t('publicationPage.includedWithHelp', { country: inSentence(p.fromCountry!) }) })}
         />
       ) : (
         <Toggle

@@ -1,5 +1,5 @@
 {
-  "web.profile.noTopics": "No topics yet",
+  "web.profile.noTopics": "No topics yet. Add one, or set an AI service.",
   "web.facts.liveExample": "Amsterdam",
   "facts.page.showLessPlaceholder": "Type a topic to see less of",
   "web.facts.agentNext": "Now start a new session in your AI app and say “Set up my Mera News profile”. Your news shows here after that.",

@@ -13,3 +13,7 @@ export const backOf = (screen: Screen, who: { ai: unknown; agent: boolean }): Sc
   screen === 'ai' ? 'source' : screen === 'login' ? (who.agent && !who.ai ? 'source' : 'ai') : null;
 
 export const asksLogin = (asked: boolean, keep: Pick<KeepRunningReply, 'available' | 'on'> | null): boolean => !asked && keep?.available === 'yes' && !keep.on;
+
+/** The line under the count. The news server on this computer holds the chosen publications, not the world's. */
+export const publishedKey = (own: boolean, count: number | null | undefined) =>
+  own ? (count ? 'web.start.ai.fromYours' : 'web.start.ai.fromYoursNoCount') : count ? 'onboarding.v2.trial.published' : 'onboarding.v2.trial.publishedNoCount';

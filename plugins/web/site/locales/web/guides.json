@@ -18,7 +18,7 @@
           "sort-them": { "body": "Choose a card, then where it belongs." },
           "importance": { "body": "Open For you, then Profile, and choose a fact. Under Config, Show me sets how much of its news you see. The menu at the top edits or removes it. Try High and up before you remove it." },
           "your-profile": { "body": "Everything Mera uses to find what affects you. Choose each one." },
-          "profile-or-story": { "reveal": { "profile": { "text": "This affects you, so it goes in your profile. Mera reads the news against it and works out the impact on your trip." }, "follow": { "text": "It doesn't affect you, so just follow it. Following is free and unlimited, and no AI picks its articles." } } }
+          "profile-or-story": { "reveal": { "profile": { "text": "This affects you, so it goes in your profile. Mera reads the news against it and works out the impact on your trip." }, "follow": { "text": "It doesn't affect you, so just follow it. Following is free, and new articles are added while an AI service is set." } } }
         }
       },
       "feed": {
@@ -37,7 +37,7 @@
       "privacy": { "subtitle": "What leaves this computer, and what never does." },
       "following": {
         "slides": {
-          "what-it-is": { "body": "A team, an artist, an election, a storm. Follow it once and new articles gather in one place. Following is free and unlimited, and no AI picks its articles." },
+          "what-it-is": { "body": "A team, an artist, an election, a storm. Follow it once and new articles gather in one place while an AI service is set. Following is free and unlimited, and no AI picks its articles." },
           "two-ways-in": {
             "steps": {
               "0": "On an article, open the ••• menu and choose Follow this story.",

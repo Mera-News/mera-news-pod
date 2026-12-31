@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/icon';
 import { Menu, MenuItem } from '@/components/ui/menu';
 import { Sheet } from '@/components/ui/sheet';
 import type { PublicationChoice, PublicationPage, Writes } from '@/lib/api';
+import { inSentence } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -96,7 +97,7 @@ export function Preference({ page, reload, children }: { page: PublicationPage; 
             <MenuItem key={c} icon={CHOICES[c].icon} label={t(CHOICES[c].label)} hint={CHOICES[c].hint && t(CHOICES[c].hint!)} checked={c === page.choice} onClick={() => void choose(c)} className={CHOICES[c].ink} />
           ))}
         </Menu>
-        {page.fromCountry && <p className="text-caption text-ink-3">{t('publicationPage.includedWith', { country: page.fromCountry })}</p>}
+        {page.fromCountry && <p className="text-caption text-ink-3">{t('publicationPage.includedWith', { country: inSentence(page.fromCountry) })}</p>}
       </div>
       {children}
       {page.subscribeUrl && page.choice !== 'subscribed' && (
@@ -111,7 +112,7 @@ export function Preference({ page, reload, children }: { page: PublicationPage; 
         </div>
       )}
       <Sheet open={help} onClose={() => setHelp(false)} size="small" title={t('publicationPage.preferred')}>
-        <p className="text-body text-ink-2">{t('publicationPage.includedWithHelp', { country: page.fromCountry ?? '' })}</p>
+        <p className="text-body text-ink-2">{t('publicationPage.includedWithHelp', { country: inSentence(page.fromCountry ?? '') })}</p>
       </Sheet>
       {/* Closing it saves nothing. */}
       <Sheet

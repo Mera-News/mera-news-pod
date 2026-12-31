@@ -84,9 +84,9 @@ function Column({ level, hidden, divided, ...pane }: { level: Level; hidden: boo
           ref={scroller}
           data-pane-scroller
           onScroll={(e) => setFar(e.currentTarget.scrollTop > e.currentTarget.clientHeight * 1.5)}
-          // Room under the last line: the Mera button and the bottom bar cover nothing. A screen with its own bar at
-          // the bottom edge has no Mera button, so only the phone's tab bar stays under it.
-          className="flex h-full flex-col overflow-y-auto overscroll-contain pb-24 max-md:pb-34 has-data-bar:pb-0 max-md:has-data-bar:pb-[calc(3.5rem+env(safe-area-inset-bottom))]"
+          // Room under the last line: the Mera button and the bottom bar cover nothing, a screen's own bar at the lower
+          // edge too. With no Mera button on the page such a bar goes to the edge, over the phone's tab bar only.
+          className="flex h-full flex-col overflow-y-auto overscroll-contain pb-24 max-md:pb-34 [main:not(:has([data-mera]))_&]:has-data-bar:pb-0 [main:not(:has([data-mera]))_&]:max-md:has-data-bar:pb-[calc(3.5rem+env(safe-area-inset-bottom))]"
         >
           <Context value={{ ...pane, scroller }}>{level.node}</Context>
         </div>
@@ -96,7 +96,7 @@ function Column({ level, hidden, divided, ...pane }: { level: Level; hidden: boo
           type="button"
           aria-label={t('web.shell.top')}
           onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="absolute end-7 bottom-25 z-20 flex size-[50px] cursor-pointer items-center justify-center rounded-full border border-line bg-surface shadow-[0_4px_4px_rgb(0_0_0/0.3)]"
+          className="absolute end-7 bottom-25 z-20 max-md:bottom-[calc(9rem+env(safe-area-inset-bottom))] flex size-[50px] cursor-pointer items-center justify-center rounded-full border border-line bg-surface shadow-[0_4px_4px_rgb(0_0_0/0.3)]"
         >
           <Icon name="keyboard-arrow-up" size={24} />
         </button>

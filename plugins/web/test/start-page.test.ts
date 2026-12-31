@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asksLogin, backOf, NEXT, screenFor, SCREENS } from '../site/components/start/steps';
+import { asksLogin, backOf, NEXT, publishedKey, screenFor, SCREENS } from '../site/components/start/steps';
 import { stillField, TILE_HALF } from '../site/components/start/still';
+import { t } from '../site/lib/i18n';
 
 test('each saved step has its screen, and setup has none', () => {
   assert.deepEqual(
@@ -42,4 +43,12 @@ test("the welcome picture's field leaves the tile empty and is the same every ti
     assert.ok(s.size > 0 && s.size < 20 && s.alpha > 0 && s.alpha <= 0.8);
   }
   assert.deepEqual(stillField(), field);
+});
+
+test('with its own news server the count is of the chosen publications, never of the world', () => {
+  assert.equal(t(publishedKey(false, 633), { count: 633 }), 'articles published worldwide today');
+  assert.equal(t(publishedKey(true, 633), { count: 633 }), 'articles from your publications');
+  assert.equal(t(publishedKey(true, 1), { count: 1 }), 'article from your publications');
+  assert.equal(t(publishedKey(true, 0)), 'Articles from your publications');
+  assert.equal(t(publishedKey(false, undefined)), 'Articles published worldwide today');
 });

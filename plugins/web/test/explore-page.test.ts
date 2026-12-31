@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { FoundPlaces, FoundPublications } from 'mera-news-pod/plugin-api';
-import { bolded, joined, moved, namedIn, placeRows, positionAfter, publicationRows, stepped, stillFits, tabAt } from '../site/components/explore/logic';
+import { bolded, fieldWords, joined, moved, namedIn, onReturn, placeRows, positionAfter, publicationRows, stepped, stillFits, tabAt } from '../site/components/explore/logic';
+import { t } from '../site/lib/i18n';
 import { hostOf, monogramHueOf, monogramOf, scoreInk } from '../site/components/publication/format';
 
 const places: FoundPlaces = {
@@ -82,4 +83,21 @@ test('a publication keeps one letter and colour, and only its host is shown', ()
   assert.equal(hostOf('https://www.example.com/news/?x=1'), 'example.com');
   assert.equal(hostOf(null), null);
   assert.deepEqual([95, 80, 60, 10].map(scoreInk), ['var(--positive)', 'var(--ink-2)', 'var(--warning)', 'var(--ink-3)']);
+});
+
+test('Return takes a name typed in full and closes only an empty field, never throwing typed words away', () => {
+  const rows = placeRows(places);
+  assert.equal(onReturn(rows, ' denmark '), rows[0]);
+  assert.equal(onReturn([], ''), 'close');
+  assert.equal(onReturn([], 'London'), null);
+  assert.equal(onReturn(rows, 'den'), null);
+});
+
+test('with its own news server the place field asks for a country and says why a town finds nothing', () => {
+  assert.deepEqual(fieldWords(true, false, 'London'), { label: 'explore.setup.field', none: 'onboarding.v2.country.townNoMatch' });
+  assert.deepEqual(fieldWords(true, true, 'London'), { label: 'web.explore.countryField', none: 'web.explore.countriesOnly' });
+  assert.equal(fieldWords(false, true, 'Gazette').none, 'subscriptions.searchNoResults');
+  // Nothing typed yet: an empty list of publications says nothing about one the reader has not named.
+  assert.equal(fieldWords(false, false, '').none, null);
+  assert.equal(t(fieldWords(true, true, 'x').none!), 'Your news server finds countries, not cities or towns.');
 });

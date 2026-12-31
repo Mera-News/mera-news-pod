@@ -2,12 +2,14 @@
 
 // "Save even more time": what an AI service adds, beside what this computer has already.
 import { AiTeach } from '@/components/ai-teach';
+import { useOwnSources } from '@/components/source-progress';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { LineSkeleton } from '@/components/ui/skeleton';
 import { useRead, type Reads, type StatusReply } from '@/lib/api';
 import { number } from '@/lib/format';
 import { t } from '@/lib/i18n';
+import { publishedKey } from './steps';
 import { Title } from './title';
 
 const ROWS = [
@@ -18,6 +20,7 @@ const ROWS = [
 export function AiScreen({ ai, onNext }: { ai: StatusReply['ai']; onNext: () => void }) {
   const counts = useRead<Reads['/api/feed/counts/']>('/api/feed/counts/');
   const published = counts.data?.published;
+  const own = useOwnSources();
   return (
     <div className="mx-auto grid w-full max-w-[960px] content-start gap-8 px-5 py-6 min-[1024px]:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-3">
@@ -27,10 +30,10 @@ export function AiScreen({ ai, onNext }: { ai: StatusReply['ai']; onNext: () => 
         ) : published ? (
           <p>
             <span className="block text-figure">{number(published)}</span>
-            <span className="text-body text-ink-2">{t('onboarding.v2.trial.published', { count: published })}</span>
+            <span className="text-body text-ink-2">{t(publishedKey(own, published), { count: published })}</span>
           </p>
         ) : (
-          <p className="text-body text-ink-2">{t('onboarding.v2.trial.publishedNoCount')}</p>
+          <p className="text-body text-ink-2">{t(publishedKey(own, published))}</p>
         )}
         <p className="text-headline">{t('onboarding.v2.trial.never')}</p>
         <ul className="mt-2 flex flex-col gap-4">

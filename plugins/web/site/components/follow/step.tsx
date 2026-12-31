@@ -3,6 +3,7 @@
 // "I want to follow ___": the app's Follow a story sheet, its article sheet (`article`) and its trending
 // sheet (`preset`). Only Done keeps a story this step followed: any other way out unfollows it.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAiCase } from '@/components/feed/ai-case';
 import { FollowMark } from '@/components/glyphs/action-marks';
 import { StateGlyph } from '@/components/glyphs/state-glyph';
 import { KeepChoice } from '@/components/stories/keep-choice';
@@ -35,6 +36,8 @@ const cut = (s: string, from?: string) => s.slice(0, from ? 500 : MAX_FOLLOW).tr
 export function FollowStep({ host, article, preset, onClose, onFollowed }: FollowStepProps): ReactNode {
   const post = useWrite();
   const setup = useSetup().on;
+  // Only an AI service makes a followed story grow.
+  const grows = useAiCase() === 'ai';
   const [free, setFree] = useState(!article);
   const [typed, setTyped] = useState('');
   const [chosen, setChosen] = useState<StoryIdea | null>(preset ?? null);
@@ -58,12 +61,14 @@ export function FollowStep({ host, article, preset, onClose, onFollowed }: Follo
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const follow = async (idea: StoryIdea, from?: string) => {
+  // `own`: the reader's words or the publisher's headline, so no title of Mera's is sent.
+  const follow = async (idea: StoryIdea & { fromMera?: boolean }, from?: string) => {
+    const own = idea.fromMera === false;
     setChosen(idea);
     setResult(null);
     setFetched(false);
     try {
-      const r = await post<Writes['/api/followed/follow/'][1]>('/api/followed/follow/', { text: cut(idea.search, from), label: cut(idea.label, from), ...(from && { fromArticleId: from }) });
+      const r = await post<Writes['/api/followed/follow/'][1]>('/api/followed/follow/', { text: cut(idea.search, from), ...(!own && { label: cut(idea.label, from) }), ...(from && { fromArticleId: from }) });
       // Closed while it saved: the late follow is undone.
       if (!alive.current) return void (r.state === 'followed' && unfollow(r.id));
       // Setup has no following page: a saved pick closes the step.
@@ -104,7 +109,7 @@ export function FollowStep({ host, article, preset, onClose, onFollowed }: Follo
     body = (
       <>
         {result.state === 'already' ? (
-          <Already id={result.id} fallback={chosen.label} onOpen={onFollowed} />
+          <Already id={result.id} fallback={chosen.label} grows={grows} onOpen={onFollowed} />
         ) : (
           <>
             <div className="flex items-start gap-2">
@@ -113,7 +118,7 @@ export function FollowStep({ host, article, preset, onClose, onFollowed }: Follo
                 {t('sheets.following', { story: chosen.label })}
               </h3>
             </div>
-            <News storyId={result.id} onSettled={() => setFetched(true)} />
+            <News storyId={result.id} grows={grows} onSettled={() => setFetched(true)} />
           </>
         )}
         {ready && (
@@ -142,11 +147,12 @@ export function FollowStep({ host, article, preset, onClose, onFollowed }: Follo
         }}
       />
     );
-  else body = <Typed typed={typed} lit={setup} onType={setTyped} onPick={(idea) => void follow(idea)} />;
+  else body = <Typed typed={typed} lit={setup} grows={grows} onType={setTyped} onPick={(idea) => void follow(idea)} />;
 
   return (
     <div ref={root} className="flex w-full max-w-[720px] flex-col gap-4.5">
       {body}
+      {!grows && <p className="text-body text-ink-2">{t('web.stories.needsAi')}</p>}
     </div>
   );
 }
@@ -163,7 +169,7 @@ function Fetching() {
 }
 
 /** A story already followed: its name opens it. */
-function Already({ id, fallback, onOpen }: { id: string; fallback: string; onOpen(id: string): void }) {
+function Already({ id, fallback, grows, onOpen }: { id: string; fallback: string; grows: boolean; onOpen(id: string): void }) {
   const list = useRead<Reads['/api/followed/']>('/api/followed/');
   const name = list.data?.stories.find((s) => s.id === id)?.title ?? fallback;
   return (
@@ -177,7 +183,7 @@ function Already({ id, fallback, onOpen }: { id: string; fallback: string; onOpe
           ),
         })}
       </h3>
-      <p className="text-title font-normal text-ink-2">{t('sheets.alreadyFollowingLine')}</p>
+      {grows && <p className="text-title font-normal text-ink-2">{t('sheets.alreadyFollowingLine')}</p>}
     </div>
   );
 }
@@ -198,7 +204,7 @@ function Still({ title, publisher, at, image }: { title: string; publisher: stri
 }
 
 /** The new story's first headlines. */
-function News({ storyId, onSettled }: { storyId: string; onSettled(): void }) {
+function News({ storyId, grows, onSettled }: { storyId: string; grows: boolean; onSettled(): void }) {
   // Asked once: it searches the news server.
   const { data, error } = useRead<{ groups: OnboardingGroup[] }>('/api/onboarding/news/');
   const settled = !!(data || error);
@@ -207,18 +213,18 @@ function News({ storyId, onSettled }: { storyId: string; onSettled(): void }) {
   }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!settled) return <Fetching />;
   const cards = data?.groups.find((g) => g.kind === 'follow' && g.storyId === storyId)?.cards ?? [];
-  if (!cards.length) return <p className="py-6 text-body text-ink-2">{t('onboarding.v2.news.watchingStory')}</p>;
+  if (!cards.length) return grows ? <p className="py-6 text-body text-ink-2">{t('onboarding.v2.news.watchingStory')}</p> : null;
   return (
     <div className="flex flex-col gap-2">
       {cards.map((c) => (
         <Still key={c.key} title={c.titleEn || c.title} publisher={c.publisher} at={c.publishedAt} image={c.image} />
       ))}
-      <p className="pt-1 text-body text-ink-3">{t('onboarding.v2.news.moreInFeed')}</p>
+      {grows && <p className="pt-1 text-body text-ink-3">{t('onboarding.v2.news.moreInFeed')}</p>}
     </div>
   );
 }
 
-function PickList({ line, lineHidden, rows, loading, onPick }: { line?: string; lineHidden?: boolean; rows: FollowRow[]; loading: boolean; onPick(idea: StoryIdea): void }) {
+function PickList({ line, lineHidden, rows, loading, onPick }: { line?: string; lineHidden?: boolean; rows: FollowRow[]; loading: boolean; onPick(row: FollowRow): void }) {
   return (
     <div>
       {line && (
@@ -231,7 +237,7 @@ function PickList({ line, lineHidden, rows, loading, onPick }: { line?: string; 
           key={`${r.label}\n${r.search}`}
           type="button"
           aria-label={r.fromMera ? `${r.label}, ${t('onboarding.v2.facts.suggestedByMera')}` : r.label}
-          onClick={() => onPick({ label: r.label, search: r.search })}
+          onClick={() => onPick(r)}
           className="flex min-h-13 w-full cursor-pointer items-center border-b border-line py-3 text-start text-title font-normal last:border-b-0 hover:bg-surface"
         >
           <span dir="auto">{r.label}</span>
@@ -251,7 +257,7 @@ function PickList({ line, lineHidden, rows, loading, onPick }: { line?: string; 
 }
 
 /** The free blank: suggestions while it is empty, matches once there are words. */
-function Typed({ typed, lit, onType, onPick }: { typed: string; lit: boolean; onType(v: string): void; onPick(idea: StoryIdea): void }) {
+function Typed({ typed, lit, grows, onType, onPick }: { typed: string; lit: boolean; grows: boolean; onType(v: string): void; onPick(row: FollowRow): void }) {
   const text = typed.trim();
   // Return: a short text asks only then; a longer one stops waiting, and a single match follows.
   const [handed, setHanded] = useState<string | null>(null);
@@ -291,7 +297,7 @@ function Typed({ typed, lit, onType, onPick }: { typed: string; lit: boolean; on
       />
       {!text && (
         <>
-          <p className="text-body text-ink-2">{t('onboarding.v2.follow.hint')}</p>
+          {grows && <p className="text-body text-ink-2">{t('onboarding.v2.follow.hint')}</p>}
           <PickList rows={(ideas.data?.rows ?? []).map((r) => ({ ...r, fromMera: true }))} loading={!ideas.data && !ideas.error} onPick={onPick} />
         </>
       )}
@@ -301,7 +307,7 @@ function Typed({ typed, lit, onType, onPick }: { typed: string; lit: boolean; on
 }
 
 /** An article in the blank, and Mera's versions of its story under it; with none, its headline. */
-function ArticleChoice({ article, onPick, onElse }: { article: ArticleView; onPick(idea: StoryIdea): void; onElse(): void }) {
+function ArticleChoice({ article, onPick, onElse }: { article: ArticleView; onPick(row: FollowRow): void; onElse(): void }) {
   const title = headline(article);
   const found = useRead<Writes['/api/followed/options/'][1]>('/api/followed/options/', { body: { text: cut(title, article.id), headline: true } });
   const answered = !!(found.data || found.error);

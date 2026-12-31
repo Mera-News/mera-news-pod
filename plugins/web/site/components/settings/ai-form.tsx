@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useOwnSources } from '@/components/source-progress';
 import { LineSkeleton } from '@/components/ui/skeleton';
 import { aiLine } from '@/lib/ai-words';
+import { canListModels } from './logic';
 import { t } from '@/lib/i18n';
 
 export const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError(t('web.settings.ai.failed'), t('web.settings.ai.failedNext')));
@@ -195,7 +196,7 @@ export function AiForm({
     if (p.listsModels && url && (same || p.local)) void listModels(url, '');
   };
 
-  const canList = !!hostOf(baseUrl) && (!!apiKey.trim() || isCurrent || !!provider?.local);
+  const canList = canListModels(hostOf(baseUrl), apiKey, isCurrent, !!provider?.local);
   const same = !!ai && baseUrl === start.current.baseUrl && chat.trim() === start.current.chat && relevance.trim() === start.current.relevance && !apiKey.trim();
 
   const save = async (e: FormEvent) => {

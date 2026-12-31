@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { HexRing, Spinner } from '@/components/motion/hex-ring';
 import { SetupLight } from '@/components/motion/setup';
+import { useOwnSources } from '@/components/source-progress';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
@@ -11,7 +12,7 @@ import { t } from '@/lib/i18n';
 import { useArea, useSetup } from '@/lib/setup';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { bolded, namedIn, placeRows, publicationRows, stepped, stillFits, type MatchRow } from './logic';
+import { bolded, fieldWords, onReturn, placeRows, publicationRows, stepped, stillFits, type MatchRow } from './logic';
 
 export interface Added {
   side: Side;
@@ -59,6 +60,7 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
   const [round, setRound] = useState(0);
   const turn = useRef(0);
   const places = side === 'places';
+  const own = useOwnSources();
   const text = typed.trim();
   // Nothing is listed for places before a letter; publications start with the reader's country.
   const asks = !places || !!text;
@@ -107,11 +109,10 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
     );
   };
 
-  /** Return with no row chosen: only a name typed in full, or nothing to take and the field closes. */
   const enter = () => {
-    const named = namedIn(rows, text);
-    if (named) pick(named);
-    else if (!rows.length) onClose();
+    const taken = onReturn(rows, text);
+    if (taken === 'close') onClose();
+    else if (taken) pick(taken);
   };
   useEffect(() => {
     if (!held || searching) return;
@@ -135,9 +136,10 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
     }
   };
 
-  const label = t(places ? 'explore.setup.field' : 'explore.findPublication');
+  const words = fieldWords(places, own, text);
+  const label = t(words.label);
   // "No place found" needs a finished answer to words that were typed.
-  const none = !searching && !failed && asks && !!found && !rows.length;
+  const none = !searching && !failed && !!words.none && !!found && !rows.length;
   const shown = asks && (rows.length > 0 || searching || failed || none);
   return (
     <div className={cn('relative min-w-0 flex-1', className)}>
@@ -206,7 +208,7 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
           )}
           {none && (
             <p role="status" className="px-3 py-2 text-body text-ink-2">
-              {t(places ? 'onboarding.v2.country.townNoMatch' : 'subscriptions.searchNoResults')}
+              {t(words.none!)}
             </p>
           )}
         </div>

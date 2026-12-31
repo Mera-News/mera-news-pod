@@ -51,8 +51,8 @@ export function Back({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * The buttons stay at the bottom edge; `start` stands apart, at the other end. `data-bar` takes away the room a
- * pane keeps under its last line (shell/panes); the shadow hides what scrolls by once the phone's tab bar folds.
+ * The buttons stay at the bottom edge; `start` stands apart, at the other end. On a page with no Mera button, `data-bar`
+ * takes away the room a pane keeps under its last line (shell/panes); the shadow hides what scrolls by once the phone's tab bar folds.
  */
 export function Footer({ start, above, children }: { start?: ReactNode; above?: ReactNode; children?: ReactNode }) {
   const short = useContext(Short);

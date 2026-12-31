@@ -202,6 +202,8 @@ export function MeraButton(): ReactNode {
       <button
         ref={button}
         type="button"
+        // A pane with a bar of its own keeps its room under it while this stands on the page (panes.tsx).
+        data-mera
         aria-label={label}
         disabled={down}
         onPointerEnter={sweep}

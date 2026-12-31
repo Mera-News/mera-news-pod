@@ -61,3 +61,9 @@ test('"stays on this computer" is said only when it is so', () => {
   says('web.chat.welcomeShare', /AI service reads it/);
   says('web.chat.welcomeShareNews', /go to your news server/);
 });
+
+test('nothing says followed stories grow without saying what they need', () => {
+  for (const key of ['tutorials.chapters.following.slides.what-it-is.body', 'tutorials.chapters.facts.slides.profile-or-story.reveal.follow.text', 'hygiene.effectFollowInstead']) says(key, /AI service is set/);
+  never('onboarding.v2.trial.withNewsLine', /followed/i);
+  says('web.profile.noTopics', /AI service/);
+});

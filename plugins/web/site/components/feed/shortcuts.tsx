@@ -91,7 +91,8 @@ export function Shortcuts({ reading }: { reading: boolean }) {
   const country = places.findIndex((p) => p.kind === 'country');
   const follows = !!followed.data?.stories.length;
   // Before the first read ever finishes, an invitation stands in for the stories.
-  const firstOpen = c.kind === 'ready' && !c.status.lastRunAt;
+  // Without an AI service a followed story stays empty, so none is invited.
+  const firstOpen = c.kind === 'ready' && !!c.status.ai && !c.status.lastRunAt;
   const rows: (Shortcut | false)[] = [
     { href: `/explore/?side=places&tab=${Math.max(0, world)}`, title: t('tabs.world'), caption: caption('world'), icon: 'public' },
     country >= 0 && { href: `/explore/?side=places&tab=${country}`, title: places[country]!.label, caption: caption('country', { country: inSentence(places[country]!.label) }), flag: places[country]!.flag, icon: 'public' },

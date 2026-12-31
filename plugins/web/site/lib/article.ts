@@ -32,6 +32,8 @@ export function noteView({ state, text, facts }: PickArticle['note']): NoteShown
   if (state === 'reading') return { box: false, icon: null, glyph: 'sheet', caption: null, body: t('onboarding.v2.news.reading') };
   if (state === 'reason') return { box: true, icon: 'auto-awesome', glyph: null, caption: t('aiDisclosure.short'), body: text ?? '' };
   const body = facts.join(' · ');
+  // A followed story's article that no fact matched was never judged, so nothing discarded it.
+  if (state === 'discarded' && !body) return { box: false, icon: null, glyph: null, caption: null, body: '' };
   if (state === 'writing') return { box: true, icon: null, glyph: 'pen', caption: t('feed.noteState.writing'), body };
   return { box: true, icon: NOTE_ICON[state], glyph: null, caption: t(`feed.noteState.${state}`), body };
 }

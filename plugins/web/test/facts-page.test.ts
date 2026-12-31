@@ -39,7 +39,7 @@ test('each step says where the fact stands, and only a failed one offers to try 
   assert.deepEqual(step('failed'), { second: "Couldn't find topics.", third: '', retry: true });
   assert.equal(step('unloaded').second, "Couldn't load articles");
   assert.equal(step('empty').second, 'No stories for this fact in the last 48 hours yet.');
-  assert.equal(step('noTopics').second, 'No topics yet');
+  assert.equal(step('noTopics').second, 'No topics yet. Add one, or set an AI service.');
 });
 
 test('a fact that waits for its day says only when it starts', () => {

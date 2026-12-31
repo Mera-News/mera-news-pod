@@ -258,10 +258,10 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
         if (!id) continue;
         const key = storyOf.has(id) ? `s:${storyOf.get(id)}` : `a:${id}`;
         let story = byKey.get(key);
-        if (!story) byKey.set(key, (story = { key, ids: [], topics: new Set(), factIds: new Set() }));
+        // It stands under the fact it ranked best for: a small news server matches nearly every story to every topic.
+        if (!story) byKey.set(key, (story = { key, ids: [], topics: new Set(), factIds: new Set(t.factIds) }));
         if (!story.ids.includes(id)) story.ids.push(id);
         story.topics.add(t.text);
-        for (const f of t.factIds) story.factIds.add(f);
         byArticle.set(id, story);
       }
     }
@@ -490,6 +490,9 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
         return { id, verdict: v.verdict, reason, ...(v.level ? { level: v.level } : {}) } as { id: string; verdict: Verdict; reason: string; level?: PickLevel };
       });
 
+      // An assistant can rate stories it was given before a restart: their topics, so the facts a pick stands under, are read again.
+      const inRun = (id: string) => [...runs.values()].some((r) => r.byArticle.has(id));
+      if (clean.some((v) => v.verdict === 'picked' && !inRun(v.id))) await startRun().catch(() => undefined);
       const picks = await podPicks();
       return serially(async () => {
         const result: JudgeResult = { saved: [], already: [], refused: [] };
@@ -533,11 +536,16 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
           }
           const byId = new Map(found.map((a) => [a._id, a]));
           // The topics' ids put each new row under the facts they came from, in the Feed and in the profile.
-          const active = await client<{ getActive(): Promise<{ id: string; text: string }[]> }>('database/services/topic-service').getActive();
+          const active = await client<{ getActive(): Promise<{ id: string; text: string; factId: string | null }[]> }>('database/services/topic-service').getActive();
           const matched = (story: Story) => {
             const texts = new Set([...story.topics].map((t) => t.trim().toLowerCase()));
-            return active.filter((t) => texts.has(t.text.trim().toLowerCase())).map((t) => ({ topicId: t.id, text: t.text }));
+            return active.filter((t) => story.factIds.has(t.factId ?? '') && texts.has(t.text.trim().toLowerCase())).map((t) => ({ topicId: t.id, text: t.text }));
           };
+          const { deleteSuggestionByServerId } = client<{ deleteSuggestionByServerId(id: string): Promise<boolean> }>('database/services/article-suggestion-lifecycle');
+          const had = new Set<string>();
+          for (const { item } of toPick) {
+            if (await database.get('article_suggestions').find(item.id).catch(() => null)) had.add(item.id);
+          }
           await persistAndLinkV2Suggestions(
             toPick.flatMap((p) => byId.get(p.item.id) ?? []),
             new Map(toPick.map((p) => [p.item.id, [...p.story.topics]])),
@@ -559,8 +567,9 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
             const row = await database.get('article_suggestions').find(item.id);
             // The client keeps a reason only when it shares a word with the article; without one the row is no pick.
             if (row.status !== 'complete' || !row.reason) {
-              // Back as it was, or the Feed shows it at the level asked, with no reason.
-              await database.write(() => row.update((r) => Object.assign(r, { status: was, relevance, reason, scoredAt })));
+              // Back as it was, or the Feed shows it at the level asked, with no reason. A row made for this pick goes.
+              if (!had.has(item.id)) await deleteSuggestionByServerId(item.id);
+              else await database.write(() => row.update((r) => Object.assign(r, { status: was, relevance, reason, scoredAt })));
               result.refused.push({ id: item.id, code: 'reason_not_grounded', message: 'The reason shares no word with the headline, so the pick was not saved. Write it again naming something the headline says.' });
               continue;
             }

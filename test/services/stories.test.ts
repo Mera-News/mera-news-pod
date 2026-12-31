@@ -74,7 +74,7 @@ test('news-only: every matching story once per event, judged once, a pick become
     // A pick's reason the client cannot tie to the article is refused, and the story stays unjudged.
     const refused = await ok(pod, 'stories.judge', [{ id: 'h3', verdict: 'picked', level: 'medium', reason: 'Zzyzx quorble.' }]);
     assert.deepEqual(refused.refused.map((r: any) => r.code), ['reason_not_grounded']);
-    assert.equal(await pod.ask('rowStatus', 'h3'), 'unscored', 'a refused pick is left as it was, or the Feed shows it as picked');
+    assert.equal(await pod.ask('rowStatus', 'h3'), null, 'a refused pick leaves no row, or the Feed shows it as a story to read');
     const shelves = (await ok(pod, 'facts.cards')).facts;
     assert.deepEqual(
       [facts.a, facts.b].map((id) => shelves.find((f: any) => f.id === id).stats?.high ?? 0),
@@ -109,6 +109,21 @@ test('news-only: every matching story once per event, judged once, a pick become
     assert.deepEqual(after.stories.map((s: any) => s.verdict?.verdict ?? null), ['picked', 'left_out', null]);
     assert.deepEqual((await ok(pod, 'suggestions.get', { since: 'all', limit: 10, peek: true })).picks.map((p: any) => p.url.split('/').pop()), ['h1']);
     await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
+test('a story rated after a restart, before anyone asks for the news again, still stands under its fact', async () => {
+  const w = await world({ articles: ARTICLES, topics: TOPICS, config: { ai: undefined } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const facts = await profile(pod);
+    const r = await ok(pod, 'stories.judge', [{ id: 'h1', verdict: 'picked', level: 'high', reason: `${ARTICLES.find((x: any) => x._id === 'h1')!.title}.` }]);
+    assert.deepEqual(r.refused, []);
+    const card = (await ok(pod, 'facts.cards')).facts.find((f: any) => f.id === facts.a);
+    assert.equal(card.stats?.high, 1);
   } finally {
     await w.close();
   }
@@ -355,5 +370,23 @@ test('clearing the verdicts forgets the reasons on disk and lets a story be judg
     assert.equal(changes, 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a story and its pick stand under the fact it ranked best for, when every topic matches every story', async () => {
+  const topics = { 'utrecht housing': ['h1', 'h3', 'h4'], 'utrecht transport': ['h3', 'h1', 'h4'], 'nurse strikes': ['h4', 'h1', 'h3'] };
+  const w = await world({ articles: ARTICLES, topics, config: { ai: undefined } });
+  try {
+    const pod = startServicesPod(w.home);
+    await pod.first;
+    const facts = await profile(pod);
+    const page = await ok(pod, 'stories.forProfile', { peek: true });
+    assert.deepEqual(page.stories.map((s: any) => [s.id, s.facts.map((f: any) => f.id)]), [['h1', [facts.a]], ['h4', [facts.b]], ['h3', [facts.a]]]);
+    assert.deepEqual(page.summary.facts.map((f: any) => f.matched), [2, 1]);
+    await ok(pod, 'stories.judge', [{ id: 'h4', verdict: 'picked', level: 'high', reason: 'Hospital nurses walk out over pay.' }]);
+    const shelves = (await ok(pod, 'facts.cards')).facts;
+    assert.deepEqual([facts.a, facts.b].map((id) => shelves.find((f: any) => f.id === id).stats?.high ?? 0), [0, 1]);
+  } finally {
+    await w.close();
   }
 });

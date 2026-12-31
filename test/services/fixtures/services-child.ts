@@ -178,7 +178,7 @@ async function main() {
         }
         case 'rowStatus': {
           const { default: database } = client<{ default: Db }>('database/index');
-          return reply((await database.get('article_suggestions').find(msg.arg)).status);
+          return reply((await database.get('article_suggestions').find(msg.arg).catch(() => null))?.status ?? null);
         }
         case 'deleteRow': {
           const { default: database } = client<{ default: Db }>('database/index');

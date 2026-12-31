@@ -139,7 +139,7 @@ export interface ProfileStory {
   image?: string;
   /** Reports of this story among the matches. */
   reports: number;
-  /** The facts whose topics matched it. */
+  /** The fact whose topic it ranked best for, or each fact that has that topic. */
   facts: { id: string; statement: string }[];
   topics: string[];
   /** Absent while nobody has judged it. */
@@ -154,7 +154,7 @@ export interface StoriesSummary {
   stories: number;
   merged: number;
   topics: { text: string; matches: number }[];
-  /** Per fact: the stories that matched it, and how many of those were picked and left out. */
+  /** Per fact: the stories that stand under it, and how many of those were picked and left out. */
   facts: { id: string; statement: string; matched: number; picked: number; leftOut: number }[];
   picked: number;
   leftOut: number;
@@ -467,7 +467,7 @@ export interface ChatView {
   busy: boolean;
   /** What the running turn is doing, as a key such as `thinking`; null when nothing is shown. */
   phase: string | null;
-  /** Why the last turn ended without an answer, such as `leg-cap` or `turn-failed`; null when it answered. */
+  /** Why the last turn ended without an answer, such as `leg-cap`, `no-answer` or `turn-failed`; null when it answered. */
   terminal: string | null;
   /** The last turn failed having changed nothing, so `retry` may send it again. */
   canRetry: boolean;

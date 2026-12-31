@@ -30,7 +30,7 @@ type Rec = Record<string, unknown>;
 interface ToolCall { id: string; name: string; input?: unknown; result?: Rec; status?: string }
 interface Message { id: string; role: 'user' | 'assistant'; content: string; toolCalls?: ToolCall[] | null; failed?: boolean; stopped?: boolean; hidden?: boolean; createdAt?: number }
 interface Proposal { id: string; explanation: string; expectedEffects: string; actions: { type: string; label?: string }[]; chooseOne?: boolean }
-interface Engine { send(text: string): void }
+interface Engine { send(text: string): void; retry?(turn: { text: string; heldMessageId: string }): boolean }
 interface Store<S> { getState(): S; subscribe(fn: () => void): () => void }
 interface Floating {
   context: Rec & { kind: string };
@@ -144,6 +144,8 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
   /** The saved conversation being put back, and a conversation being made, so callers at once share one. */
   let resuming: Promise<void> | null = null;
   let creating: Promise<string> | null = null;
+  /** The engine of the open conversation, once one was attached. */
+  let attached: Engine | null = null;
   let openedOn: ChatOpenedOn | null = null;
   const replaceTargets = new Map<string, Promise<{ statement: string; topicCount?: number } | null>>();
   /** The Undo a card offers, by card id. `until: 0` once used, so it is not offered again. */
@@ -206,7 +208,7 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     const { floating } = stores();
     const { createAgentForContext } = client<{ createAgentForContext(c: Rec, userId: string, surface: string): unknown }>('chat-session/cards/agent-registry');
     const agent = createAgentForContext(floating.getState().context, 'pod', await surface());
-    return session().attachChatSession({ conversationId, kind: 'cloud', agent, persistedIds: resume.map((m) => m.id) });
+    return (attached = session().attachChatSession({ conversationId, kind: 'cloud', agent, persistedIds: resume.map((m) => m.id) }));
   }
 
   /** Sends a turn. A question about a story marks it viewed, as in the app. */
@@ -430,6 +432,16 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     return views.filter((v) => v.role === 'user' || v.text || v.cards.length || v.steps || v.failed || v.stopped);
   }
 
+  /** The person's last message, when the turn it started changed nothing: only then may it be sent again. */
+  function unchangedTurn(): Message | null {
+    const { MUTATING_CHAT_TOOLS } = client<{ MUTATING_CHAT_TOOLS: Set<string> }>('chat-session/engine');
+    const msgs = thread();
+    const at = msgs.map((m) => m.role).lastIndexOf('user');
+    return at < 0 || msgs.slice(at).some((m) => m.toolCalls?.some((c) => MUTATING_CHAT_TOOLS.has(c.name))) ? null : msgs[at];
+  }
+  /** The engine calls a turn settled when the model said nothing, so its own Retry is not on offer. */
+  let silent = false;
+
   async function build(): Promise<ChatView> {
     const { floating, cloud, phase } = stores();
     const f = floating.getState();
@@ -442,16 +454,20 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
       resume = await conversations().fetchMessagesForConversation(conversationId);
       resumedFor = conversationId;
     }
+    const messages = conversationId ? await messagesView(thread(), false) : [];
+    const terminal = renderableTerminal(c.agentTerminal === 'no-proposal' && lastTurnOffered(thread()) ? null : c.agentTerminal) ?? (c.error ? 'turn-failed' : null);
+    const last = messages.map((m) => m.role).lastIndexOf('user');
+    silent = !busy && !c.isBlocked && !terminal && last >= 0 && messages.slice(last + 1).every((m) => !m.text && !m.cards.length && !m.stopped);
     return {
       conversationId,
       openedOn,
       busy,
       phase: view.kind === 'phase' ? (view.id ?? null) : null,
       // "Nothing to add" is not said beside a card the same turn offered.
-      terminal: busy ? null : (renderableTerminal(c.agentTerminal === 'no-proposal' && lastTurnOffered(thread()) ? null : c.agentTerminal) ?? (c.error ? 'turn-failed' : null)),
-      canRetry: session().canRetryChatTurn(),
+      terminal: busy ? null : silent ? 'no-answer' : terminal,
+      canRetry: session().canRetryChatTurn() || (silent && !!attached && !!unchangedTurn()),
       blocked: c.isBlocked,
-      messages: conversationId ? await messagesView(thread(), false) : [],
+      messages,
     };
   }
 
@@ -702,7 +718,11 @@ export function createChat(deps: { hasAi(): boolean; news: PodServices['news'] }
     },
 
     stop: () => session().stopChatTurn(),
-    retry: () => session().retryChatTurn(),
+    retry() {
+      if (session().retryChatTurn()) return true;
+      const turn = silent ? unchangedTurn() : null;
+      return !!turn && attached?.retry?.({ text: turn.content, heldMessageId: turn.id }) === true;
+    },
 
     async newChat() {
       needAi();

@@ -205,6 +205,26 @@ test('chat: Follow on an article the pod does not hold proposes the story, and t
   }
 });
 
+test('chat: a turn that ends with nothing said is a failed one, and can be sent again', async () => {
+  let mute = true;
+  const responder = async (body: ChatRequestBody) => (body.messages.some((m) => m.content.includes('SUGGESTION STATUS')) ? (mute ? '' : 'It is about a bridge.') : defaultResponder(body));
+  const w = await world({ articles: [{ _id: 'zel1', title: 'Zelborg closes its old bridge' }], model: { responder } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'chat.open', { article: 'zel1' });
+    await ok(pod, 'chat.send', 'What is this about?');
+    const ended = await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.length > 0, 'the end of the turn');
+    assert.deepEqual([ended.terminal, ended.canRetry], ['no-answer', true]);
+    mute = false;
+    assert.equal(await ok(pod, 'chat.retry'), true);
+    const answered = await until(() => ok(pod, 'chat.view'), (v: any) => !v.busy && v.messages.at(-1).text === 'It is about a bridge.', 'the answer');
+    assert.deepEqual([answered.terminal, answered.canRetry, answered.messages.filter((m: any) => m.role === 'user').length], [null, false, 1]);
+  } finally {
+    await w.close();
+  }
+});
+
 test('chat: with no AI service it refuses to open and sends nothing', async () => {
   const w = await world({ config: { ai: null } });
   try {

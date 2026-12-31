@@ -106,12 +106,39 @@ test('a new representative of a delivered story is not delivered again', async (
   assert.deepEqual(ids(await read(ledger, [['c']], undefined)), []);
 });
 
-test('an entry is pruned only when no row exists for its article, and a pruned one is new when it returns', async () => {
-  const ledger = createLedger(temp());
-  await read(ledger, [['a']], undefined);
+test('a story whose row is deleted and stored again is not delivered twice; a week gone, it is forgotten', async (t) => {
+  const file = temp();
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const ledger = createLedger(file);
+  await read(ledger, [['a', 'b']], undefined);
+  const days = (n: number) => (now += n * 24 * 3600_000);
+  // A clear, the retention sweep or a removed fact: the rows go, then the same articles are read again.
   await poll(ledger, [], new Set());
-  const again = await read(ledger, [['a']], undefined);
-  assert.deepEqual(ids(again), ['a']);
+  days(6);
+  assert.deepEqual(ids(await read(ledger, [['a', 'b']], undefined)), [], 'the same number, so already delivered');
+  // Being back ends the wait: it starts again from the next time the row goes.
+  await poll(ledger, [], new Set());
+  days(6);
+  await poll(ledger, [], new Set());
+  assert.deepEqual(ids(await read(createLedger(file), [['a']], undefined)), [], 'the wait survives a restart');
+  await poll(ledger, [], new Set());
+  days(8);
+  await poll(ledger, [], new Set());
+  assert.equal(fs.readFileSync(file, 'utf8').includes('"a"'), false, 'the file does not grow for ever');
+  assert.deepEqual(ids(await read(ledger, [['a']], undefined)), ['a']);
+});
+
+test('a story that was gone when a later one was delivered is still delivered when it returns', async () => {
+  const file = temp();
+  const ledger = createLedger(file);
+  await poll(ledger, [['a'], ['b']], new Set(['a', 'b']));
+  // The Feed is cleared before anybody asked, and b is read again first.
+  await poll(ledger, [], new Set());
+  assert.deepEqual(ids(await read(ledger, [['b']], undefined)), ['b']);
+  const again = createLedger(file);
+  assert.deepEqual(ids(await read(again, [['a'], ['b']], undefined)), ['a']);
+  assert.deepEqual(ids(await read(again, [['a'], ['b']], undefined)), [], 'once');
 });
 
 test('a cursor from an unknown ledger epoch restarts from the beginning and says so', async () => {

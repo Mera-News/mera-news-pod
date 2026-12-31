@@ -23,7 +23,14 @@ interface State {
   seq: number;
   lastDelivered: number;
   byArticle: Record<string, number>;
+  /** When an id's row was first seen to be gone. */
+  gone?: Record<string, number>;
+  /** Numbers never delivered that the position passed while their row was gone. */
+  missed?: number[];
 }
+
+/** A gone row's number is kept this long: as long as the Feed can show a story, so one read again is never new. */
+const KEEP_GONE_MS = 7 * 24 * 3600_000;
 
 export interface Take<T> {
   items: T[];
@@ -36,7 +43,7 @@ export interface Take<T> {
 export interface Tx {
   /**
    * Gives each story (a list of article ids) its number: the lowest one any of its ids already has,
-   * else a new one. Ids whose row no longer exists are forgotten. Returns one number per story.
+   * else a new one. An id whose row has not existed for a week is forgotten. Returns one number per story.
    */
   register(stories: readonly (readonly string[])[], liveIds: ReadonlySet<string>): number[];
   /**
@@ -123,11 +130,21 @@ export function createLedger(file: string) {
         }
         return seq;
       });
+      // A row can go and come back (a clear, the sweep, a removed fact), so its number outlives it.
+      const gone = (state.gone ??= {});
+      const now = Date.now();
       for (const id of Object.keys(state.byArticle)) {
-        if (!liveIds.has(id)) {
+        if (liveIds.has(id)) {
+          if (gone[id] === undefined) continue;
+          delete gone[id];
+        } else if (gone[id] === undefined) gone[id] = now;
+        else if (now - gone[id] < KEEP_GONE_MS) continue;
+        else {
+          state.missed = state.missed?.filter((n) => n !== state.byArticle[id]);
+          delete gone[id];
           delete state.byArticle[id];
-          dirty = true;
         }
+        dirty = true;
       }
       return seqs;
     },
@@ -148,13 +165,16 @@ export function createLedger(file: string) {
           if (from > state.seq) throw unknownCursor();
         }
       }
-      const later = items.filter((item) => item.seq > from).sort((a, b) => a.seq - b.seq);
+      const missed = state.missed ?? [];
+      const later = items.filter((item) => item.seq > from || (since === undefined && missed.includes(item.seq))).sort((a, b) => a.seq - b.seq);
       let page = later.slice(0, limit);
       if (fits) page = cutToFit(page, fits);
-      const last = page.length ? page[page.length - 1].seq : from;
+      const last = page.length ? Math.max(from, page[page.length - 1].seq) : from;
       // Delivered when the reply is returned: a reply that is lost on the way repeats, never skips.
-      if (!peek && last > state.lastDelivered) {
-        state.lastDelivered = last;
+      if (!peek && page.length) {
+        const passed = Object.keys(state.gone ?? {}).map((id) => state.byArticle[id]).filter((n) => n > state.lastDelivered && n <= last);
+        state.missed = [...new Set([...missed, ...passed])].filter((n) => !page.some((item) => item.seq === n));
+        state.lastDelivered = Math.max(state.lastDelivered, last);
         dirty = true;
       }
       return { items: page, cursor: `${state.epoch}.${last}`, more: later.length > page.length, ...(reset ? { reset: true as const } : {}) };

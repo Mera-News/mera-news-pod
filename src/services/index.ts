@@ -157,7 +157,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
   // Served while reading is paused: it only reads what is already stored.
   const display = createDisplayService();
   const onboarding = createOnboarding(news);
-  const deps: AreaDeps = {
+  const deps: AreaDeps & { forgetPicks(): Promise<void> } = {
     paths: cfg.paths,
     fetch: context.aiFetch,
     log,
@@ -168,6 +168,7 @@ export function createServices(context: ServicesContext & { meraNewsBase?: strin
     hasAi: () => !!cfg.ai,
     leftOut: stories.leftOut,
     clearVerdicts: stories.clearVerdicts,
+    forgetPicks: stories.forgetPicks,
     dropAll() {
       dropAllUndo();
       for (const area of each) area.clear?.();

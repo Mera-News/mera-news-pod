@@ -122,7 +122,7 @@ const POD_LEFT_OUT: Record<string, string> = {
   already_read: 'You have already read it.',
 };
 
-export function createStories(deps: { news: PodServices['news']; profile: Pick<PodServices['profile'], 'get'>; file: string; onChange(): void }): { stories: PodServices['stories']; leftOut(): Set<string>; clearVerdicts(): Promise<void> } {
+export function createStories(deps: { news: PodServices['news']; profile: Pick<PodServices['profile'], 'get'>; file: string; onChange(): void }): { stories: PodServices['stories']; leftOut(): Set<string>; clearVerdicts(): Promise<void>; forgetPicks(): Promise<void> } {
   let data = load(deps.file);
   let chain: Promise<unknown> = Promise.resolve();
   const serially = <T>(fn: () => T | Promise<T>): Promise<T> => {
@@ -580,5 +580,13 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
       write();
       deps.onChange();
     });
-  return { stories, leftOut, clearVerdicts };
+  /** After the Feed is cleared: its picks and the stories shown are offered again, what was left out stays out. */
+  const forgetPicks = () =>
+    serially(() => {
+      for (const [k, v] of Object.entries(data.stories)) if (v.verdict === 'picked') delete data.stories[k];
+      data.shown = {};
+      write();
+      deps.onChange();
+    });
+  return { stories, leftOut, clearVerdicts, forgetPicks };
 }

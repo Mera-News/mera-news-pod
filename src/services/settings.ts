@@ -89,9 +89,12 @@ const sizeOf = (file: string) => {
   }
 };
 
+/** `forgetPicks` drops the verdicts that stood on rows a cleared Feed no longer has. */
+type SettingsDeps = AreaDeps & { forgetPicks(): Promise<void> };
+
 /** The same three clears as the app's Your data screen, in its order. */
 const CLEARS = {
-  async profile(deps: AreaDeps) {
+  async profile(deps: SettingsDeps) {
     await client<{ deleteAllFacts(): Promise<unknown> }>('database/services/fact-service').deleteAllFacts();
     const db = database();
     await db.write(async () => {
@@ -101,19 +104,20 @@ const CLEARS = {
     });
     // The reasons an AI app wrote say things about the person too.
     await deps.clearVerdicts();
-    await CLEARS.feed();
+    await CLEARS.feed(deps);
   },
   async history() {
     await client<{ clearAllVisits(): Promise<unknown> }>('database/services/publication-visit-service').clearAllVisits();
     await client<{ clearAllImpressions(): Promise<unknown> }>('database/services/story-impression-service').clearAllImpressions();
   },
   // The client's own function: the order inside it keeps later reads from stopping.
-  async feed() {
+  async feed(deps: SettingsDeps) {
     await client<{ clearFeedCacheAndResync(): Promise<void> }>('services/clear-feed-cache').clearFeedCacheAndResync();
+    await deps.forgetPicks();
   },
 };
 
-export function createSettings(deps: AreaDeps): { settings: PodServices['settings']; clear?(): void; stop?(): void } {
+export function createSettings(deps: SettingsDeps): { settings: PodServices['settings']; clear?(): void; stop?(): void } {
   let clearing = false;
 
   const notifyFile = () => {

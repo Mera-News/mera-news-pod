@@ -1,6 +1,8 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { Child } from '../boot/helpers';
 import { call, killAll, ok, startServicesPod, until, world } from './helpers';
@@ -123,7 +125,7 @@ test('each clear takes what it names and no more: the feed, the reading history,
 
     await ok(pod, 'settings.clear', 'feed');
     assert.deepEqual([await countOf(pod, 'article_suggestions'), await countOf(pod, 'facts')], [0, 1]);
-    assert.match(fs.readFileSync(verdicts, 'utf8'), /"x"/);
+    assert.doesNotMatch(fs.readFileSync(verdicts, 'utf8'), /"x"/, 'what was shown is offered again');
 
     await plant();
     await ok(pod, 'settings.clear', 'profile');
@@ -133,6 +135,43 @@ test('each clear takes what it names and no more: the feed, the reading history,
     assert.equal((await call(pod, 'settings.clear', 'everything')).error?.code, 'bad_input');
     await pod.ask('stop');
   } finally {
+    await w.close();
+  }
+});
+
+test('a story sent before the feed or the profile is cleared is not sent again when it is read again', async () => {
+  const sent: string[] = [];
+  const sink = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    sent.push(body);
+    res.end('ok');
+  });
+  await new Promise<void>((resolve) => sink.listen(0, '127.0.0.1', resolve));
+  const w = await world({ config: { notify: { webhook: { enabled: true, url: `http://127.0.0.1:${(sink.address() as AddressInfo).port}/hook` } } } });
+  try {
+    const pod = await start(w.home);
+    await pod.ask('holdReads', true);
+    await until(() => pod.ask('readsRunning'), (running) => running === false, 'the first read to end');
+    await pod.ask('plant', [{ id: 'a' }]);
+    await until(async () => sent.length, (n) => n === 1, 'the first send');
+    assert.equal((await ok(pod, 'suggestions.get', { limit: 10 })).picks.length, 1);
+
+    for (const what of ['feed', 'profile']) {
+      await ok(pod, 'settings.clear', what);
+      await ok(pod, 'suggestions.get', { limit: 10, peek: true });
+      await pod.ask('plant', [{ id: 'a' }]);
+      assert.deepEqual((await ok(pod, 'suggestions.get', { limit: 10 })).picks, [], what);
+    }
+    // A new story still goes, and it is the only other thing sent.
+    await pod.ask('plant', [{ id: 'b' }]);
+    await until(async () => sent.length, (n) => n >= 2, 'the send of the new story');
+    assert.equal(sent.length, 2);
+    assert.match(sent[1], /example\.com\/b/);
+    await pod.ask('stop');
+  } finally {
+    sink.closeAllConnections();
+    sink.close();
     await w.close();
   }
 });

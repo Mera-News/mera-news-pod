@@ -311,6 +311,28 @@ test('judge accepts 500 verdicts and refuses 501', async () => {
   }
 });
 
+test('a cleared feed offers its picks and the stories shown again, and what was left out stays out', async () => {
+  const w = await world({ articles: ARTICLES, topics: TOPICS, config: { ai: undefined } });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await profile(pod);
+    await ok(pod, 'stories.forProfile');
+    const pick = { id: 'h1', verdict: 'picked', level: 'high', reason: 'Rents in Utrecht, where you live, are rising.' };
+    await ok(pod, 'stories.judge', [pick, { id: 'h4', verdict: 'left_out', reason: 'Not your hospital.' }]);
+    await ok(pod, 'settings.clear', 'feed');
+
+    const again = await ok(pod, 'stories.forProfile');
+    assert.deepEqual(again.stories.map((s: any) => [s.id, s.verdict?.verdict ?? null]), [['h1', null], ['h4', 'left_out'], ['h3', null]]);
+    assert.deepEqual((await ok(pod, 'stories.judge', [pick])).saved, [{ id: 'h1', verdict: 'picked' }]);
+    const picks = await ok(pod, 'suggestions.get', { since: 'all', limit: 10, peek: true });
+    assert.deepEqual(picks.picks.map((p: any) => p.url.split('/').pop()), ['h1']);
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
 test('clearing the verdicts forgets the reasons on disk and lets a story be judged again', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mera-verdicts-'));
   const file = path.join(dir, 'verdicts.json');

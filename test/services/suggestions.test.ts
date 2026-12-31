@@ -342,9 +342,15 @@ test('a pick that leaves the Feed or changes its lead article is not delivered a
     assert.ok(lead.includes('story-b') && !lead.includes('story-a'), `the lead changed: ${lead}`);
     assert.deepEqual((await get(pod)).picks, []);
 
-    // When the row itself is deleted the entry goes, and a story with the same id is new.
+    // The row itself deleted and stored again: still known. A week gone, a story with that id is new.
     await pod.ask('deleteRow', 'other');
     assert.deepEqual((await get(pod)).picks, []);
+    await pod.ask('plant', [{ id: 'other', publishedHoursAgo: 1 }]);
+    assert.deepEqual((await get(pod)).picks, []);
+    await pod.ask('deleteRow', 'other');
+    await get(pod);
+    await pod.ask('later', 8 * 24 * 3_600_000);
+    await get(pod);
     await pod.ask('plant', [{ id: 'other', publishedHoursAgo: 1 }]);
     assert.deepEqual((await get(pod)).picks.map((p: any) => p.id), ['other']);
     await pod.ask('stop');

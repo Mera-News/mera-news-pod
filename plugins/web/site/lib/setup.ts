@@ -23,7 +23,7 @@ export function areaLevel(area: Area, { step, added }: Pick<SetupState, 'step' |
   const { next, open } = WORKS[step];
   if (area !== next) return open.includes(area) ? 'open' : 'off';
   // A light that has done its work goes out; the control still works.
-  if ((step === 'live' && added.live > 0) || (step === 'follow' && dialog)) return 'open';
+  if ((step === 'live' && added.live > 0) || ((step === 'follow' || step === 'facts') && dialog)) return 'open';
   return 'next';
 }
 

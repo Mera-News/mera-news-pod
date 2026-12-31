@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SetupLight } from '@/components/motion/setup';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Icon } from './icon';
@@ -12,16 +13,18 @@ export interface BlankSentenceProps {
   onDone: () => void;
   canDone: boolean;
   max: number;
+  /** Setup's light: this field is what comes next. */
+  lit?: boolean;
   children?: ReactNode;
   className?: string;
 }
 /** A sentence with a line to write on, and a round check that hands it over. */
-export function BlankSentence({ sentence, name, value, onChange, onDone, canDone, max, children, className }: BlankSentenceProps): ReactNode {
+export function BlankSentence({ sentence, name, value, onChange, onDone, canDone, max, lit = false, children, className }: BlankSentenceProps): ReactNode {
   const [before = '', after = ''] = sentence.split('{blank}').map((s) => s.trim());
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       {before && <p aria-hidden className="text-sentence">{before}</p>}
-      <div className="flex items-end gap-3">
+      <SetupLight tone="next" on={lit} className={cn('flex items-end gap-3', lit && '-mx-2 rounded-chip px-2 py-1')}>
         <textarea
           rows={1}
           aria-label={[before, name, after].filter(Boolean).join(' ')}
@@ -44,7 +47,7 @@ export function BlankSentence({ sentence, name, value, onChange, onDone, canDone
         >
           <Icon name="check" size={20} />
         </button>
-      </div>
+      </SetupLight>
       {after && <p aria-hidden className="text-sentence">{after}</p>}
       {children}
     </div>

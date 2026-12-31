@@ -55,10 +55,19 @@ export interface FlowProps {
   /** Changing the server from Settings: asks before the restart, and can be left. */
   settings?: boolean;
   onCancel?: () => void;
+  onFrame?: (frame: Frame) => void;
 }
 
+/** What the first run's frame draws for the screen shown: its arrow, and how far along it is, 0 to 1. */
+export interface Frame {
+  back: (() => void) | null;
+  share: number;
+}
+
+const SHARE = { choice: 0, key: 0.5, connect: 0.5, before: 0.2, which: 0.2, when: 0.4, last: 0.6, progress: 0.8 };
+
 /** Choosing where news comes from, and setting that up. */
-export function NewsSourceFlow({ start: opened, onDone, settings = false, onCancel }: FlowProps): ReactNode {
+export function NewsSourceFlow({ start: opened, onDone, settings = false, onCancel, onFrame }: FlowProps): ReactNode {
   const post = usePost();
   const restarting = useRestarting();
   const source = useRead<Reads['/api/news-source/']>('/api/news-source/');
@@ -208,6 +217,28 @@ export function NewsSourceFlow({ start: opened, onDone, settings = false, onCanc
 
   const reload = useCallback(() => Promise.all([source.reload(), server.reload()]), [source.reload, server.reload]);
 
+  // Leaving an earlier server's last look forgets "again"; other choices are kept.
+  const leaveOwn = () => {
+    if (draft?.again) change(null);
+    to(draft?.again ? 'before' : 'choice');
+  };
+  const screen = step === 'own' ? (draft?.screen ?? 'which') : step;
+  const share = screen ? SHARE[screen] : 0;
+  const back =
+    screen === 'key' || screen === 'connect' || screen === 'before'
+      ? () => to('choice')
+      : !draft || screen === 'progress' || !screen
+        ? null
+        : screen === 'when'
+          ? () => change({ ...draft, screen: draft.again ? 'last' : 'which' })
+          : screen === 'last' && !draft.again
+            ? () => change({ ...draft, screen: 'when' })
+            : leaveOwn;
+  const latestBack = useRef(back);
+  latestBack.current = back;
+  const canBack = !!back;
+  useEffect(() => onFrame?.({ share, back: canBack ? () => latestBack.current?.() : null }), [onFrame, share, canBack]);
+
   const loading = (
     <Screen title="" width="max-w-[640px]">
       <RowSkeleton count={4} />
@@ -258,11 +289,7 @@ export function NewsSourceFlow({ start: opened, onDone, settings = false, onCanc
           busy={busy}
           error={error}
           go={(screen) => change({ ...draft, screen })}
-          onBack={() => {
-            // Leaving an earlier server's last look forgets "again"; other choices are kept.
-            if (draft.again) change(null);
-            to(draft.again ? 'before' : 'choice');
-          }}
+          onBack={leaveOwn}
           onStart={() => ask(t('web.newsServer.change.own'), () => void start(draft))}
           onMera={useMera}
         />
@@ -298,7 +325,8 @@ export function NewsSourceFlow({ start: opened, onDone, settings = false, onCanc
 
 export interface NewsSourceStepsProps {
   onDone: () => void;
+  onFrame?: (frame: Frame) => void;
 }
-export function NewsSourceSteps({ onDone }: NewsSourceStepsProps): ReactNode {
-  return <NewsSourceFlow onDone={onDone} />;
+export function NewsSourceSteps({ onDone, onFrame }: NewsSourceStepsProps): ReactNode {
+  return <NewsSourceFlow onDone={onDone} onFrame={onFrame} />;
 }

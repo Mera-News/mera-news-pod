@@ -61,10 +61,11 @@ export function FilterSheet({ filter, countries, languages, publications, count,
               onClick={() => onChange({ ...filter, [key]: chosen ? null : o.value })}
               className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-chip text-start text-body hover:bg-surface"
             >
-              <span className="w-4 shrink-0">{chosen && <Icon name="check" size={16} className="text-mark" />}</span>
+              <span aria-hidden className="w-4 shrink-0">{chosen ? <Icon name="check" size={16} className="text-mark" /> : <span className="block size-4 rounded-full border border-ink-3" />}</span>
               {mark && <span aria-hidden>{mark}</span>}
-              <span dir="auto" className="min-w-0 flex-1 truncate">
-                {name(o.value)}
+              {/* Isolated, not `dir="auto"` on the span: a right to left name stays beside its ring. */}
+              <span className="min-w-0 flex-1 truncate">
+                <bdi>{name(o.value)}</bdi>
               </span>
               <span className="text-small text-ink-3 tabular-nums">{o.count}</span>
             </button>

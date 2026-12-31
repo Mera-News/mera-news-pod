@@ -12,7 +12,7 @@ import { useApi, useConnection } from '@/components/session';
 import { SetupArea } from '@/components/setup/area';
 import { SetupHost } from '@/components/setup/host';
 import { ConfirmHost } from '@/components/ui/confirm';
-import { PAGE_AREA, Sheet } from '@/components/ui/sheet';
+import { PAGE_AREA, Sheet, theField } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toaster';
 import { remember, TAB_PATHS, useAddress } from '@/lib/address';
 import type { Prefs } from '@/lib/api';
@@ -39,7 +39,7 @@ function Sheets() {
     if (path === tab) go({ ...patch, add: null });
   };
   return (
-    <Sheet open onClose={closeSheet}>
+    <Sheet open onClose={closeSheet} initialFocus={theField}>
       <SetupArea name="dialog">
         <Dialog.Title className="sr-only">{t(sheet.kind === 'follow' ? 'meraHints.stories.follow' : 'facts.addFact')}</Dialog.Title>
         {sheet.kind === 'follow' ? (

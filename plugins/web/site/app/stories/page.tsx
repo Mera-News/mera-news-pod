@@ -12,7 +12,7 @@ import { Timeline } from '@/components/stories/timeline';
 import { Button } from '@/components/ui/button';
 import { Empty } from '@/components/ui/empty';
 import { IconButton } from '@/components/ui/icon-button';
-import { Sheet } from '@/components/ui/sheet';
+import { Sheet, theField } from '@/components/ui/sheet';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { useAddress } from '@/lib/address';
 import { useRead, useWrite, type Reads, type StoryIdea, type StoryPage } from '@/lib/api';
@@ -140,7 +140,7 @@ export default function StoriesPage() {
           </SetupArea>
         }
       />
-      <div className="flex w-full max-w-[720px] flex-1 flex-col px-4">
+      <div className="flex w-full max-w-[720px] flex-1 flex-col px-4 md:px-5">
         <SetupArea name="stories.list">
           {!stories ? (
             list.error ? (
@@ -152,10 +152,9 @@ export default function StoriesPage() {
             <Empty
               scene="stories"
               title={t('trackedStories.emptyTitle')}
-              body={t('trackedStories.emptyBodyMera')}
               className="flex-none"
               action={
-                !setup.on && (
+                !setup.on && !inPane && (
                   <Button variant="outline" onClick={() => go({ page: 'guides', guide: 'following' }, { path: '/settings/' })}>
                     {t('trackedStories.learnAbout')}
                   </Button>
@@ -174,7 +173,7 @@ export default function StoriesPage() {
   const second = inPane ? (
     <>
       <PaneHeader end={add && <IconButton icon="close" label={t('floatingChat.close')} onClick={closeStep} />} />
-      <div className="px-4">{step}</div>
+      <div className="mx-auto w-full max-w-[720px] px-4 md:px-5">{step}</div>
     </>
   ) : shown ? (
     <Timeline
@@ -208,7 +207,7 @@ export default function StoriesPage() {
         ]}
       />
       {stepOpen && host.current === 'dialog' && (
-        <Sheet open onClose={closeStep}>
+        <Sheet open onClose={closeStep} initialFocus={theField}>
           <Dialog.Title className="sr-only">{t('meraHints.stories.follow')}</Dialog.Title>
           {step}
         </Sheet>

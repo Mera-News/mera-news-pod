@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChipIn } from '@/components/motion/controls';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,8 @@ export interface ChipRowProps {
 /** Chips in one line that scrolls sideways. With `onMove`, drag a chip or press Alt and an arrow; Delete removes one that can go. */
 export function ChipRow({ label, value, chips, onPick, onRemove, onMove, className }: ChipRowProps): ReactNode {
   const row = useRef<HTMLDivElement>(null);
-  const dragged = useRef<string | null>(null);
+  // The chip being dragged and the chip it is over.
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
   useEffect(() => {
     row.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [value]);
@@ -39,20 +40,28 @@ export function ChipRow({ label, value, chips, onPick, onRemove, onMove, classNa
     <div ref={row} role="tablist" aria-label={label} className={cn('flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]', className)}>
       {chips.map((chip, i) => {
         const on = chip.id === value;
+        // A chip moved on lands behind the one it is over, a chip moved back before it.
+        const lands = drag && drag.over === i && drag.from !== i ? (drag.from < i ? '-end-1' : '-start-1') : null;
         return (
           <ChipIn key={chip.id}>
             <div
               role="presentation"
               draggable={!!onMove}
-              onDragStart={() => (dragged.current = chip.id)}
-              onDragOver={(e) => onMove && e.preventDefault()}
+              onDragStart={() => setDrag({ from: i, over: i })}
+              onDragOver={(e) => {
+                if (!onMove) return;
+                e.preventDefault();
+                if (drag && drag.over !== i) setDrag({ ...drag, over: i });
+              }}
+              onDragEnd={() => setDrag(null)}
               onDrop={(e) => {
                 e.preventDefault();
-                if (dragged.current && dragged.current !== chip.id) onMove?.(dragged.current, i);
-                dragged.current = null;
+                if (drag && drag.from !== i) onMove?.(chips[drag.from]!.id, i);
+                setDrag(null);
               }}
-              className={cn('group flex h-9 shrink-0 items-center rounded-full border whitespace-nowrap', on ? 'border-ink bg-ink text-on-accent' : 'border-line text-ink hover:border-ink-3')}
+              className={cn('group relative flex h-9 shrink-0 items-center rounded-full border whitespace-nowrap', on ? 'border-ink bg-ink text-on-accent' : 'border-line text-ink hover:border-ink-3', drag?.from === i && 'opacity-45')}
             >
+              {lands && <span aria-hidden className={cn('pointer-events-none absolute inset-y-0 w-0.5 bg-ink', lands)} />}
               <button
                 type="button"
                 role="tab"
@@ -61,7 +70,7 @@ export function ChipRow({ label, value, chips, onPick, onRemove, onMove, classNa
                 tabIndex={on || (value === null && i === 0) ? 0 : -1}
                 onClick={() => onPick(chip.id)}
                 onKeyDown={(e) => onKeyDown(e, i)}
-                className={cn('flex h-full cursor-pointer items-center gap-1.5 rounded-full ps-3.5 text-body', chip.removable ? 'pe-1' : 'pe-3.5')}
+                className={cn('flex h-full items-center gap-1.5 rounded-full ps-3.5 text-body', chip.removable ? 'pe-1' : 'pe-3.5', onMove ? 'cursor-grab' : 'cursor-pointer')}
               >
                 {chip.flag && <span aria-hidden className="text-[0.8125rem]">{chip.flag}</span>}
                 {chip.icon && <Icon name={chip.icon} size={16} />}

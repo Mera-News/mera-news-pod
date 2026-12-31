@@ -4,7 +4,7 @@
 import { Moon, Sun } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NewsSourceSteps } from '@/components/news-server/steps';
+import { NewsSourceSteps, type Frame } from '@/components/news-server/steps';
 import { useConnection, usePost, type ApiError, type Status } from '@/components/session';
 import { asError, Problem } from '@/components/settings/ai-form';
 import { AiScreen } from '@/components/start/ai';
@@ -48,6 +48,8 @@ function Start({ status }: { status: Status }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const moving = useRef(false);
+  // The news server's screens say what the arrow does there, and how far along they are.
+  const [frame, setFrame] = useState<Frame>({ back: null, share: 0 });
 
   // A first run that is past these screens has nothing to show here.
   useEffect(() => {
@@ -74,12 +76,16 @@ function Start({ status }: { status: Status }) {
   const next = useCallback(() => void (screen && go(NEXT[screen])), [go, screen]);
   if (!screen) return null;
 
-  const back = backOf(screen, status);
+  const before = backOf(screen, status);
+  const back = screen === 'source' ? frame.back : before && (() => void go(before));
   const at = SCREENS.indexOf(screen) + 1;
+  const done = screen === 'source' ? at - 1 + frame.share : at;
+  // Short screens stand in the middle of a wide window; the news server's screens do it themselves.
+  const short = 'flex flex-1 flex-col md:justify-center md:pb-[12vh]';
   return (
     <div className="flex min-h-full flex-col">
       <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-3 px-3 pt-3">
-        {back && <IconButton icon="arrow-back" label={t('common.back')} disabled={busy} onClick={() => void go(back)} className="size-11" />}
+        {back && <IconButton icon="arrow-back" label={t('common.back')} disabled={busy} onClick={back} className="size-11" />}
         <div
           role="progressbar"
           aria-label={t('onboarding.v2.top.step', { current: at, total: SCREENS.length })}
@@ -88,7 +94,7 @@ function Start({ status }: { status: Status }) {
           aria-valuenow={at}
           className="col-start-2 h-1 w-full max-w-[240px] justify-self-center rounded-full bg-line"
         >
-          <div className="h-full rounded-full bg-ink" style={{ width: `${(at / SCREENS.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-ink transition-[width] duration-200 motion-reduce:transition-none [[data-motion=off]_&]:transition-none" style={{ width: `${(done / SCREENS.length) * 100}%` }} />
         </div>
         <Appearance />
       </header>
@@ -98,9 +104,17 @@ function Start({ status }: { status: Status }) {
         </div>
       )}
       {screen === 'welcome' && <Welcome busy={busy} onAgree={next} />}
-      {screen === 'source' && <NewsSourceSteps onDone={next} />}
-      {screen === 'ai' && <AiScreen ai={status.ai} onNext={next} />}
-      {screen === 'login' && <LoginScreen failed={!!error} onNext={next} />}
+      {screen === 'source' && <NewsSourceSteps onDone={next} onFrame={setFrame} />}
+      {screen === 'ai' && (
+        <div className={short}>
+          <AiScreen ai={status.ai} onNext={next} />
+        </div>
+      )}
+      {screen === 'login' && (
+        <div className={short}>
+          <LoginScreen failed={!!error} onNext={next} />
+        </div>
+      )}
     </div>
   );
 }

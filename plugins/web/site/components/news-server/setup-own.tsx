@@ -16,7 +16,7 @@ import { chosenRows, countOf, sets } from '@/lib/publications';
 import { PublicationChoices } from './choices';
 import { CostPanel } from './cost';
 import { IntervalMenu } from './interval';
-import { ExtLink, Footer, Problem, Screen, SELF_HOST } from './setup-parts';
+import { Back, ExtLink, Footer, Problem, Screen, SELF_HOST } from './setup-parts';
 
 const w = 'web.newsServer.when';
 const l = 'web.newsServer.last';
@@ -36,10 +36,10 @@ export interface OwnProps {
   onMera: () => void;
 }
 
-/** The choices with the cost beside them from 880 px of room, else under them. */
+/** The choices with the cost beside them from 880 px of room, wider from 1000, else under them. */
 function Beside({ cost, children }: { cost: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid items-start gap-6 @min-[880px]:grid-cols-[minmax(0,560px)_360px]">
+    <div className="grid items-start gap-6 @min-[880px]:grid-cols-[minmax(0,1fr)_360px] @min-[1000px]:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
       <div className="min-w-0 @min-[880px]:sticky @min-[880px]:top-4">{cost}</div>
     </div>
@@ -70,16 +70,12 @@ export function OwnScreens({ screen, ...p }: OwnProps & { screen: 'which' | 'whe
       onMera={p.onMera}
     />
   );
-  const back = (to: () => void) => (
-    <Button variant="text" onClick={to}>
-      {t('common.back')}
-    </Button>
-  );
+  const back = (to: () => void) => <Back onClick={to} />;
   const bar = <Bar count={draft.again ? 0 : count} everyMinutes={draft.everyMinutes} server={server} />;
 
   if (screen === 'which') {
     return (
-      <Screen title={t('web.newsServer.which.title')} width="max-w-[952px]">
+      <Screen title={t('web.newsServer.which.title')} width="max-w-[1080px]">
         <Beside cost={cost}>
           <PublicationChoices list={list} value={draft.selection} mine={mine} everyMinutes={draft.everyMinutes} onChange={(selection) => onDraft({ ...draft, selection })} />
         </Beside>
@@ -119,7 +115,7 @@ export function OwnScreens({ screen, ...p }: OwnProps & { screen: 'which' | 'whe
       </div>
     );
     return (
-      <Screen title={t(`${w}.title`)} width="max-w-[952px]">
+      <Screen title={t(`${w}.title`)} width="max-w-[1080px]">
         <Beside cost={cost}>
           <div role="radiogroup" aria-label={t(`${w}.title`)} className="flex flex-col gap-3">
             {way(
@@ -174,7 +170,7 @@ export function OwnScreens({ screen, ...p }: OwnProps & { screen: 'which' | 'whe
     </div>
   );
   return (
-    <Screen title={t(`${l}.title`)} width="max-w-[952px]">
+    <Screen title={t(`${l}.title`)} width="max-w-[1080px]">
       <Beside cost={cost}>
         <dl className="grid grid-cols-[112px_1fr] gap-x-3 gap-y-1">
           {rows.map(([label, value, change]) => (

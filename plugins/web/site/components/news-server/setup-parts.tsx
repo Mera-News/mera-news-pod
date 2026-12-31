@@ -1,7 +1,7 @@
 'use client';
 
 // Parts the screens of choosing and setting up a news server share.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/components/session';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -13,22 +13,41 @@ export const SELF_HOST = 'https://github.com/Mera-News/mera-news-data-server/blo
 
 export const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError('Mera News could not answer.', 'Try again in a minute.'));
 
-/** One screen: a centred column of `width`, its title first and focused. */
-export function Screen({ title, width, children }: { title: string; width: string; children: ReactNode }) {
+/** Set in Settings: there the pane's header carries each screen's title and the way back. */
+export const InSettings = createContext<((title: string) => void) | null>(null);
+/** A screen with little on it stands in the middle of a wide window, its buttons right under it. */
+const Short = createContext(false);
+
+/** One screen: a column of `width`, centred outside Settings, its title first and focused. */
+export function Screen({ title, width, short, children }: { title: string; width: string; short?: boolean; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  const report = useContext(InSettings);
+  useEffect(() => report?.(title), [report, title]);
+  const middle = !!short && !report;
   return (
-    <div className="@container flex w-full flex-1 flex-col px-4 md:px-5">
-      <div className={cn('mx-auto flex w-full flex-1 flex-col gap-5 pt-6', width)}>
-        {title && (
-          <h2 ref={heading} tabIndex={-1} className="text-page text-balance outline-none">
-            {title}
-          </h2>
-        )}
-        {children}
+    <Short.Provider value={middle}>
+      <div className="@container flex w-full flex-1 flex-col px-4 md:px-5">
+        <div className={cn('flex w-full flex-1 flex-col gap-5 pt-6', !report && 'mx-auto', middle && 'md:justify-center md:pb-[12vh]', width)}>
+          {title && !report && (
+            <h2 ref={heading} tabIndex={-1} className="text-page text-balance outline-none">
+              {title}
+            </h2>
+          )}
+          {children}
+        </div>
       </div>
-    </div>
+    </Short.Provider>
   );
+}
+
+/** The way back under a screen, in Settings only: the first run has one arrow at the top. */
+export function Back({ onClick }: { onClick: () => void }) {
+  return useContext(InSettings) ? (
+    <Button variant="text" onClick={onClick}>
+      {t('common.back')}
+    </Button>
+  ) : null;
 }
 
 /**
@@ -36,8 +55,9 @@ export function Screen({ title, width, children }: { title: string; width: strin
  * under its last line, so the bar sticks above that: its shadow hides what would scroll by below it.
  */
 export function Footer({ start, above, children }: { start?: ReactNode; above?: ReactNode; children?: ReactNode }) {
+  const short = useContext(Short);
   return (
-    <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-2 bg-base py-3 shadow-[0_48px_0_var(--color-base),0_96px_0_var(--color-base)]">
+    <div className={cn('sticky bottom-0 z-10 mt-auto flex flex-col gap-2 bg-base py-3 shadow-[0_48px_0_var(--color-base),0_96px_0_var(--color-base)]', short && 'md:static md:mt-6 md:shadow-none')}>
       {above}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {start && <div className="me-auto">{start}</div>}

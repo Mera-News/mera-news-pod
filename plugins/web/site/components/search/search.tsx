@@ -4,7 +4,7 @@
 // address, a title, a log or storage.
 import { useEffect, useRef, useState } from 'react';
 import { ArticleRow } from '@/components/article/card';
-import { EmptyScene } from '@/components/glyphs/empty-scene';
+import { EmptyScene, PaneHint } from '@/components/glyphs/empty-scene';
 import { joined } from '@/components/explore/logic';
 import { usePaged, type Paged } from '@/components/explore/use-paged';
 import { Spinner } from '@/components/motion/hex-ring';
@@ -20,6 +20,7 @@ import { useWrite, type ArticleView, type Page } from '@/lib/api';
 import { useChatRequest } from '@/lib/chat';
 import { t } from '@/lib/i18n';
 import { useLayout } from '@/lib/layout';
+import { cn } from '@/lib/utils';
 
 function useSettled(value: string, ms: number) {
   const [settled, setSettled] = useState(value);
@@ -69,7 +70,7 @@ export function SearchPage() {
     <>
       <PaneHeader
         start={
-          <div role="search" className="flex w-full min-w-0 items-center gap-1">
+          <div role="search" className={cn('flex w-full min-w-0 items-center gap-1', panes > 1 && 'max-w-[400px]')}>
             <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-ink-3 ps-3.5 pe-1 focus-within:border-ink">
               <Icon name="search" size={20} className="shrink-0 text-ink-3" />
               <input
@@ -126,13 +127,13 @@ function Results({
   onOpen(a: ArticleView): void;
 }) {
   const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-  if (typed.length < 2) return <Empty icon="search" title={t('world.search.empty')} />;
+  if (typed.length < 2) return <PaneHint>{t('world.search.empty')}</PaneHint>;
   if (!words || (!list.page && !list.error)) return <Spinner label={t('subscriptions.searchInFlight')} className="p-8" />;
   if (!list.page)
     return (
-      <div role="alert" className="flex flex-col">
+      <div role="alert" className="flex flex-1 flex-col">
         <Empty
-          icon={offline ? 'cloud-off' : 'error-outline'}
+          scene="failed"
           title={offline ? t('world.offline') : t('world.search.errorRetry')}
           action={
             <Button variant="outline" size="sm" onClick={() => void list.reload()}>
@@ -151,7 +152,7 @@ function Results({
       </div>
     );
   return (
-    <div>
+    <div className="px-1 md:px-2">
       {items.map((a) => (
         <ArticleRow key={a.id} a={a} surface="search" publicationOpens={false} selected={selected === a.id ? true : preview === a.id ? 'preview' : undefined} onOpen={() => onOpen(a)} />
       ))}

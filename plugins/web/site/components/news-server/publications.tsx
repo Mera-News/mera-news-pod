@@ -16,7 +16,7 @@ import { RowSkeleton } from '@/components/ui/skeleton';
 import { useAddress } from '@/lib/address';
 import { useRead, useWrite, type FeedView, type PublicationList, type Reads } from '@/lib/api';
 import { feedReason } from '@/lib/feed-reason';
-import { number } from '@/lib/format';
+import { flag, number } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { AddPublications } from './screen-add';
@@ -47,7 +47,8 @@ export function NewsServerPublications(): ReactNode {
 
   const data = sources.data;
   const feeds = useMemo(
-    () => (data?.feeds ?? []).map((f) => ({ ...f, name: f.name || f.url })).sort((a, b) => a.name.localeCompare(b.name)),
+    // What needs the reader first.
+    () => (data?.feeds ?? []).map((f) => ({ ...f, name: f.name || f.url })).sort((a, b) => Number(stateOf(b.status) === 'failed') - Number(stateOf(a.status) === 'failed') || a.name.localeCompare(b.name)),
     [data],
   );
   const rows = feeds.filter((f) => !removing.has(f.url));
@@ -57,6 +58,16 @@ export function NewsServerPublications(): ReactNode {
   const filter = asked === 'failed' && failed.length ? 'failed' : asked === 'waiting' && waiting.length ? 'waiting' : 'all';
   const needle = plain(query.trim());
   const found = (filter === 'failed' ? failed : filter === 'waiting' ? waiting : rows).filter((f) => !needle || plain(f.name).includes(needle));
+
+  // One reason for most of the list is said once, above it.
+  const byItself = server?.everyMinutes !== null;
+  const reasons = new Map<string, number>();
+  for (const f of found) {
+    if (stateOf(f.status) !== 'failed') continue;
+    const reason = feedReason(f.status, f.reason, byItself);
+    reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  }
+  const common = [...reasons].find(([, n]) => n > 1 && n > found.length / 2)?.[0] ?? null;
 
   const change = async (remove: string[]) => {
     await post('/api/sources/change/', { list: list?.id, remove });
@@ -153,16 +164,20 @@ export function NewsServerPublications(): ReactNode {
           )}
         </div>
         {found.length === 0 && <Empty scene="search" title={t(`${P}.none`)} />}
-        <ul className="px-2 md:px-3">
-          {found.slice(0, shown).map((f) => (
-            <PublicationRow
-              key={f.id}
-              feed={f}
-              byItself={server?.everyMinutes !== null}
-              onRemove={list?.id ? () => removeOne({ url: f.url, name: f.name, articles: f.articles }, list.id!, () => change([f.url])) : undefined}
-            />
-          ))}
-        </ul>
+        {common && <p className="px-4 pb-2 text-small text-ink-2 md:px-5">{common}</p>}
+        <div className="@container">
+          <ul className="px-2 md:px-3 @min-[760px]:grid @min-[760px]:grid-cols-2 @min-[760px]:gap-x-3">
+            {found.slice(0, shown).map((f) => (
+              <PublicationRow
+                key={f.id}
+                feed={f}
+                byItself={byItself}
+                common={common}
+                onRemove={list?.id ? () => removeOne({ url: f.url, name: f.name, articles: f.articles }, list.id!, () => change([f.url])) : undefined}
+              />
+            ))}
+          </ul>
+        </div>
         {found.length > shown && <More loading={false} failed={false} onMore={() => setShown((n) => n + PAGE)} />}
       </>
     );
@@ -175,23 +190,29 @@ export function NewsServerPublications(): ReactNode {
   );
 }
 
-function PublicationRow({ feed, byItself, onRemove }: { feed: FeedView & { name: string }; byItself: boolean; onRemove?: () => void }) {
+function PublicationRow({ feed, byItself, common, onRemove }: { feed: FeedView & { name: string }; byItself: boolean; common: string | null; onRemove?: () => void }) {
   const state = stateOf(feed.status);
+  const reason = state === 'failed' ? feedReason(feed.status, feed.reason, byItself) : null;
+  const saidAbove = reason === common;
+  const why = [!saidAbove && reason, feed.lastSuccessAt ? t(`${P}.worked`, { ago: ago(feed.lastSuccessAt) }) : !saidAbove && t(`${P}.never`)].filter(Boolean).join(' ');
   const under = [country(feed.countryCode), t(`${S}.line.articles`, { count: feed.articles, formatted: number(feed.articles) })].filter(Boolean).join(', ');
   return (
     // A list of thousands is drawn only where it is looked at.
     <li className="group flex items-start gap-3 rounded-chip px-2 py-2 [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto] hover:bg-surface">
-      <FeedDot state={state} className="mt-1 shrink-0" />
+      {/* The dot is for what needs a look or waits; a publication that is fine shows its country. */}
+      {state === 'fetched' ? (
+        <span aria-hidden className="w-5 shrink-0 text-center">
+          {feed.countryCode && flag(feed.countryCode)}
+        </span>
+      ) : (
+        <FeedDot state={state} className="mt-1 shrink-0" />
+      )}
       <div className="min-w-0 flex-1">
         <Link href={publicationHref(feed)} className="text-body font-semibold break-words hover:underline">
           {feed.name}
         </Link>
         <p className="text-small text-ink-2 tabular-nums">{under}</p>
-        {state === 'failed' && (
-          <p className="text-small text-ink-2">
-            {feedReason(feed.status, feed.reason, byItself)} {feed.lastSuccessAt ? t(`${P}.worked`, { ago: ago(feed.lastSuccessAt) }) : t(`${P}.never`)}
-          </p>
-        )}
+        {state === 'failed' && why && <p className="text-small text-ink-2">{why}</p>}
       </div>
       {onRemove && (
         <IconButton icon="close" label={t(`${P}.removeOne`, { name: feed.name })} onClick={onRemove} className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" />

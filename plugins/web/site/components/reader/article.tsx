@@ -106,7 +106,12 @@ function Article({ data, from, onBack }: { data: ArticleReply; from: string | nu
           {/* Related coverage stands beside the article from 860 px of pane, else under it. */}
           <div className="mx-auto grid max-w-[720px] items-start gap-8 @min-[860px]:max-w-[1112px] @min-[860px]:grid-cols-[minmax(528px,1fr)_300px]">
             <article className="flex min-w-0 flex-col gap-4">
-              <Shot src={a.image} className="h-60 w-full rounded-card object-cover" />
+              {/* The picture's room is kept while it loads, so the title under it never jumps; a picture that fails takes none. */}
+              {a.image && (
+                <div className="aspect-video max-h-[400px] w-full shrink-0 overflow-hidden rounded-card bg-surface empty:hidden">
+                  <Shot src={a.image} className="size-full object-cover" />
+                </div>
+              )}
               <MetaRow a={a} info />
               <div className="flex flex-col items-start gap-2">
                 <h1 ref={title} data-pane-title tabIndex={-1} dir="auto" lang={original ? a.lang : undefined} className="text-article text-pretty text-ink outline-none">
@@ -176,7 +181,7 @@ function ReadOn({ a }: { a: ArticleView }) {
       rel="noopener noreferrer"
       onClick={visited}
       onAuxClick={(e) => e.button === 1 && visited()}
-      className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-positive px-4 py-2 text-center text-body font-semibold text-positive hover:bg-surface"
+      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-positive px-4 py-2 md:w-fit md:self-start md:px-6 text-center text-body font-semibold text-positive hover:bg-surface"
     >
       <Icon name="open-in-new" size={18} className="shrink-0" />
       {a.publisher ? t('articleDetail.readOn', { publication: a.publisher }) : t('articleDetail.readArticle')}

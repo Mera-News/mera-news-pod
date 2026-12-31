@@ -36,13 +36,13 @@ export function Minimap({ rows, shown, onJump }: { rows: FeedRow[]; shown: Reado
         jump(e);
       }}
       onPointerMove={(e) => e.buttons === 1 && jump(e)}
-      className="sticky top-16 h-[70dvh] w-5 shrink-0 cursor-pointer touch-none overflow-hidden"
+      className="sticky top-16 mt-3 h-[70dvh] w-5 shrink-0 cursor-pointer touch-none overflow-hidden"
     >
       <div className="relative" style={{ height: cards.length * STEP }}>
         {cards.map((r, i) => {
           const seen = r.seen || r.article.opened;
           const fresh = r.isNew && !seen;
-          return <span key={r.key} className={cn('absolute start-1 h-[3px] rounded-full bg-ink', fresh ? 'w-4' : seen ? 'w-[11px] opacity-55' : 'w-[11px] opacity-25')} style={{ top: i * STEP + 2.5 }} />;
+          return <span key={r.key} className={cn('absolute start-1 h-[3px] rounded-full bg-ink', fresh ? 'w-3' : seen ? 'w-2 opacity-55' : 'w-2 opacity-25')} style={{ top: i * STEP + 2.5 }} />;
         })}
         {on.length > 0 && <span className="absolute inset-x-0 rounded-[3px] border border-ink-3" style={{ top: first * STEP, height: (last - first + 1) * STEP }} />}
       </div>

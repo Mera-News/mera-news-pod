@@ -168,6 +168,9 @@ export function MeraButton(): ReactNode {
     }
   };
 
+  // Changing the news server is one task with its own bar at the bottom edge.
+  if (path === '/settings/' && get('page') === 'source') return null;
+
   const label = busy ? t('meraButton.working') : ready ? t('meraButton.answerReady') : t('web.chat.ask');
   return (
     <>

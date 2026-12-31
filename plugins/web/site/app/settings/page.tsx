@@ -10,7 +10,7 @@ import { NewsServerScreen } from '@/components/news-server/server-screen';
 import { NewsSourceScreen } from '@/components/news-server/source-screen';
 import { AiScreen } from '@/components/settings/ai';
 import { AppsScreen } from '@/components/settings/apps';
-import { RemoveScreen, StartupScreen, UpdateScreen } from '@/components/settings/computer';
+import { ComputerScreen } from '@/components/settings/computer';
 import { DataScreen } from '@/components/settings/data';
 import { DisplayScreen } from '@/components/settings/display';
 import { placeOf, type SettingsPage } from '@/components/settings/logic';
@@ -37,6 +37,8 @@ export default function SettingsRoute() {
   const status = useRead<StatusReply>('/api/status/', { live: true });
   const reload = status.reload;
   const [removed, setRemoved] = useState(false);
+  // The news server has nothing to list, so its screen stands alone unless the address asks for the list.
+  const [bare, setBare] = useState(false);
   // The last and next read times move on, and a pod that stopped is noticed.
   useVisibleEvery(removed ? null : status.data?.readingNow ? 3000 : 30_000, reload);
   useEffect(() => {
@@ -56,19 +58,20 @@ export default function SettingsRoute() {
     display: () => <DisplayScreen />,
     notifications: () => <NotificationsScreen />,
     source: () => <NewsSourceScreen />,
-    server: () => <NewsServerScreen />,
+    server: () => <NewsServerScreen onBare={setBare} />,
     ai: () => <AiScreen status={status} />,
     apps: () => <AppsScreen connected={!!status.data?.agent} onConnected={() => void reload()} />,
     reading: () => <ReadingScreen status={status} onOpen={open} />,
     data: () => <DataScreen status={status.data} onTables={() => go({ view: 'tables', table: null })} />,
-    startup: () => <StartupScreen />,
-    update: () => <UpdateScreen />,
-    remove: () => <RemoveScreen onDone={() => setRemoved(true)} />,
+    // Three addresses, one screen.
+    startup: () => <ComputerScreen onDone={() => setRemoved(true)} />,
+    update: () => <ComputerScreen onDone={() => setRemoved(true)} />,
+    remove: () => <ComputerScreen onDone={() => setRemoved(true)} />,
     guides: () => <GuidesMenu onOpen={(id) => go({ guide: id })} />,
   };
 
   const detail =
-    place.detail === 'publications' ? (
+    place.detail === 'publications' && !(bare && get('view') !== 'publications') ? (
       <NewsServerPublications />
     ) : place.detail === 'tables' ? (
       <Stopped value={!!status.error}>

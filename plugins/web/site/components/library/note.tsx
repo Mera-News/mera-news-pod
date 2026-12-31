@@ -10,6 +10,7 @@ import { useRead, useWrite, type Note, type Reads, type TuneUp, type Writes } fr
 import { openChat } from '@/lib/chat';
 import { day } from '@/lib/format';
 import { say, t } from '@/lib/i18n';
+import { useLayout } from '@/lib/layout';
 import { toast } from '@/lib/toast';
 import { failedToast } from './inbox';
 import { noteOpens } from './logic';
@@ -25,6 +26,8 @@ export function NoteView({ note, onArticle, onClose }: NoteViewProps) {
   const post = useWrite();
   const [busy, setBusy] = useState(false);
   const opens = noteOpens(note);
+  // Beside the list there is nothing to put off: "Not now" only leads back from the one pane.
+  const alone = useLayout().panes === 1;
 
   const addBack = async () => {
     setBusy(true);
@@ -41,10 +44,11 @@ export function NoteView({ note, onArticle, onClose }: NoteViewProps) {
 
   return (
     <>
-      <PaneHeader long title={say(note.title)} />
-      <div className="flex w-full max-w-[680px] flex-col items-start gap-3 px-5">
+      <PaneHeader title={say(note.title)} />
+      <div className="flex w-full max-w-[680px] flex-col items-start gap-3 px-4 md:px-5">
         <p className="text-small text-ink-3">{day(note.at)}</p>
-        <p className="text-body break-words whitespace-pre-line">{say(note.body)}</p>
+        {/* A tune-up's card says it all; the note's own text would be one heading too many. */}
+        {opens?.kind !== 'plan' && <p className="text-body break-words whitespace-pre-line">{say(note.body)}</p>}
         {opens?.kind === 'article' && (
           <Button variant="outline" onClick={() => onArticle(opens.id)}>
             {t(opens.label)}
@@ -64,11 +68,13 @@ export function NoteView({ note, onArticle, onClose }: NoteViewProps) {
         {opens?.kind === 'ended' && (
           <div className="flex gap-2">
             <Button busy={busy} onClick={() => void addBack()}>
-              {t('notifications.factsEndedUndo')}
+              {t('web.library.addBack')}
             </Button>
-            <Button variant="outline" onClick={onClose}>
-              {t('optimisationPlan.notNow')}
-            </Button>
+            {alone && (
+              <Button variant="outline" onClick={onClose}>
+                {t('optimisationPlan.notNow')}
+              </Button>
+            )}
           </div>
         )}
         {opens?.kind === 'plan' && <Plan onClose={onClose} />}
@@ -91,6 +97,7 @@ function Choices({ plan, onClose }: { plan: TuneUp; onClose(): void }) {
   const [off, setOff] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
+  const alone = useLayout().panes === 1;
 
   const apply = async () => {
     setBusy(true);
@@ -117,10 +124,6 @@ function Choices({ plan, onClose }: { plan: TuneUp; onClose(): void }) {
 
   return (
     <section className="flex w-full flex-col gap-4 rounded-card border border-line bg-surface p-4" aria-label={t('optimisationPlan.cardTitle')}>
-      <div>
-        <h3 className="text-title">{t('optimisationPlan.cardTitle')}</h3>
-        <p className="text-small text-ink-2">{t('optimisationPlan.cardSubtitle')}</p>
-      </div>
       {plan.changes.length > 0 && (
         <fieldset>
           <legend className="pb-1 text-small font-bold text-ink-2">{t('optimisationPlan.autoSection')}</legend>
@@ -157,14 +160,16 @@ function Choices({ plan, onClose }: { plan: TuneUp; onClose(): void }) {
           ))}
         </fieldset>
       ))}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="text" onClick={() => void discard()}>
+      <div className="flex flex-wrap justify-end gap-x-1 gap-y-2">
+        <Button variant="text" size="sm" className="px-2" onClick={() => void discard()}>
           {t('optimisationPlan.discard')}
         </Button>
-        <Button variant="outline" onClick={onClose}>
-          {t('optimisationPlan.notNow')}
-        </Button>
-        <Button busy={busy} onClick={() => void apply()}>
+        {alone && (
+          <Button variant="outline" size="sm" onClick={onClose}>
+            {t('optimisationPlan.notNow')}
+          </Button>
+        )}
+        <Button size="sm" busy={busy} onClick={() => void apply()}>
           {t('optimisationPlan.apply')}
         </Button>
       </div>

@@ -60,7 +60,8 @@ export function placeOf(get: (key: string) => string | null, panes: number, ownN
     screen === 'server' && ownNews ? 'publications' : screen === 'data' && view === 'tables' ? 'tables' : screen === 'guides' && get('guide') ? 'guide' : null;
   // The publications stand beside their screen unasked: with fewer panes only the address opens them.
   const named = detail && (detail !== 'publications' || view === 'publications');
-  return { screen, row: screen === 'source' ? 'server' : screen, detail, depth: !page ? 0 : named ? 2 : 1 };
+  const row = screen === 'source' ? 'server' : screen === 'update' || screen === 'remove' ? 'startup' : screen;
+  return { screen, row, detail, depth: !page ? 0 : named ? 2 : 1 };
 }
 
 const INTERVALS = [15, 30, 60, 180, 1440];

@@ -5,7 +5,6 @@ import { Icon } from '@/components/ui/icon';
 import { number } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { aboutMegabytes, costOf, intervalName, lighter, type Cost, type CostView } from '@/lib/news-cost';
-import { cn } from '@/lib/utils';
 import { SELF_HOST } from './setup-parts';
 
 /** "What it costs", yours beside all of the list, with the actions that make it lighter. */
@@ -29,6 +28,18 @@ const ROWS: [label: string, value: (c: Cost) => string][] = [
   ['diskRow', (c) => [c.disk, c.diskGrows].filter(Boolean).join(', ')],
   ['memoryRow', (c) => c.memory],
 ];
+
+/** The figure a reader compares, apart from what is said about it. */
+function Figure({ value }: { value: string }) {
+  // The words after the figure would wrap in bold; a language with other words keeps the split at the comma.
+  const [, figure, rest] = /^(.+?)(?:, | (?=after |a day|each time|while |or more))(.+)$/.exec(value) ?? [null, value, ''];
+  return (
+    <>
+      <span className="block text-body font-semibold">{figure}</span>
+      {rest && <span className="block text-caption text-ink-2">{rest}</span>}
+    </>
+  );
+}
 
 export function CostPanel({ publications, all, everyMinutes, server, only20, onMera }: CostPanelProps): ReactNode {
   const title = everyMinutes === null ? t(`${k}.titleAsk`) : t(`${k}.title`, { every: intervalName(everyMinutes) });
@@ -57,13 +68,13 @@ export function CostPanel({ publications, all, everyMinutes, server, only20, onM
           </thead>
           <tbody>
             {ROWS.map(([label, value]) => (
-              <tr key={label} className="border-t border-line align-top">
-                <th scope="row" className="py-1.5 text-start font-normal text-ink-2">
+              <tr key={label} className="align-top">
+                <th scope="row" className="py-2 text-start font-normal text-ink-2">
                   {t(`${k}.${label}`)}
                 </th>
                 {columns.map((c) => (
-                  <td key={c.head} className="py-1.5 ps-2 break-words tabular-nums">
-                    {value(c.cost)}
+                  <td key={c.head} className="py-2 ps-2 break-words tabular-nums">
+                    <Figure value={value(c.cost)} />
                   </td>
                 ))}
               </tr>
@@ -83,14 +94,14 @@ export function CostPanel({ publications, all, everyMinutes, server, only20, onM
         <div className="flex flex-col border-t border-line pt-2">
           <h4 className="pb-1 font-semibold">{t(`${k}.lighter`)}</h4>
           {actions.map((a) => {
-            const cls = cn('flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 rounded-chip px-2 py-1 text-start hover:bg-raised active:opacity-85');
+            const cls = 'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-chip px-2 py-2 text-start hover:bg-raised active:opacity-85';
             const inner = (
               <>
-                <span className="font-semibold">{a.label}</span>
-                <span className="ms-auto flex items-center gap-1 text-ink-2">
-                  {a.effect}
-                  <Icon name={a.id === 'ownMachine' ? 'open-in-new' : 'chevron-right'} size={16} />
+                <span className="min-w-0">
+                  <span className="block font-semibold">{a.label}</span>
+                  <span className="block text-ink-2">{a.effect}</span>
                 </span>
+                <Icon name={a.id === 'ownMachine' ? 'open-in-new' : 'chevron-right'} size={16} className="shrink-0 text-ink-2" />
               </>
             );
             return a.id === 'ownMachine' ? (

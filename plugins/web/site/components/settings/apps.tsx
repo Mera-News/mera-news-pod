@@ -6,12 +6,12 @@ import { Command, Problem } from '@/components/settings/ai-form';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { Row, RowGroup } from '@/components/ui/row-group';
+import { MenuRow, Row, RowGroup } from '@/components/ui/row-group';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { agentLines, CONNECTABLE, type AgentLine } from '@/lib/agent-lines';
-import { useRead, useWrite, type Reads, type StatusReply } from '@/lib/api';
+import { useRead, useWrite, type Reads } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { Radios, Screen, useAct } from './parts';
+import { ExternalRow, Radios, Screen, useAct } from './parts';
 
 const GUIDE = 'https://github.com/Mera-News/mera-news-pod/blob/main/docs/plugins.md';
 
@@ -42,7 +42,7 @@ function Token() {
     return got;
   };
   return (
-    <RowGroup>
+    <>
       <Row
         title={t('web.settings.apps.token')}
         value={<span className="break-all">{shown && token ? token : '••••••••'}</span>}
@@ -64,7 +64,7 @@ function Token() {
           <Problem error={act.error} />
         </div>
       )}
-    </RowGroup>
+    </>
   );
 }
 
@@ -87,42 +87,42 @@ function Connect({ onConnected }: { onConnected: () => void }) {
     });
   return (
     <>
-      <section aria-label={t('web.settings.apps.connectOne')} className="flex flex-col gap-3">
-        <h3 className="px-1 text-small text-ink-3">{t('web.settings.apps.connectOne')}</h3>
+      <RowGroup title={t('web.settings.apps.connectOne')}>
         <Radios
+          list
           label={t('web.settings.apps.connectOne')}
           value={line.id}
-          options={lines.map((l) => ({ value: l.id, label: l.name }))}
+          options={lines.map((l) => ({ value: l.id, label: l.name, note: found?.apps.includes(l.id) ? t('web.start.ai.found') : undefined }))}
           onChange={(id: string) => {
             setPicked(id);
             setLinked(null);
           }}
+          under={
+            <>
+              {found?.apps.includes(line.id) && Object.hasOwn(CONNECTABLE, line.id) && (
+                <Button className="self-start" size="sm" busy={act.busy} onClick={connect}>
+                  {t('web.settings.apps.connect', { name: line.name })}
+                </Button>
+              )}
+              {linked && (
+                <p role="status" className="text-small">
+                  {t('web.settings.apps.linked', { name: linked })}
+                </p>
+              )}
+              <Problem error={act.error} />
+              {line.kind === 'download' ? (
+                <a href={line.text} target="_blank" rel="noopener noreferrer" className="self-start text-body underline underline-offset-2">
+                  {t('web.settings.apps.download')}
+                </a>
+              ) : (
+                <Command key={line.id} text={line.text} />
+              )}
+              {line.hint && <p className="text-small break-words text-ink-2">{line.hint}</p>}
+              {a.command === null && <p className="text-small text-ink-2">{t('web.settings.apps.install')}</p>}
+            </>
+          }
         />
-        {found?.apps.includes(line.id) && Object.hasOwn(CONNECTABLE, line.id) && (
-          <Button className="self-start" size="sm" busy={act.busy} onClick={connect}>
-            {t('web.settings.apps.connect', { name: line.name })}
-          </Button>
-        )}
-        {linked && (
-          <p role="status" className="text-small">
-            {t('web.settings.apps.linked', { name: linked })}
-          </p>
-        )}
-        <Problem error={act.error} />
-        {line.kind === 'download' ? (
-          <a href={line.text} target="_blank" rel="noopener noreferrer" className="self-start text-body underline underline-offset-2">
-            {t('web.settings.apps.download')}
-          </a>
-        ) : (
-          <Command key={line.id} text={line.text} />
-        )}
-        {line.hint && <p className="text-small break-words text-ink-2">{line.hint}</p>}
-        {a.command === null && <p className="text-small text-ink-2">{t('web.settings.apps.install')}</p>}
-      </section>
-      <Token />
-      <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="self-start text-body underline underline-offset-2">
-        {t('web.settings.apps.build')}
-      </a>
+      </RowGroup>
     </>
   );
 }
@@ -133,11 +133,13 @@ function DigestForm({ saved, onSaved }: { saved: Reads['/api/digest/']; onSaved:
   const write = useWrite();
   const act = useAct();
   const [times, setTimes] = useState(saved.times);
-  const [every, setEvery] = useState(saved.everyMinutes ? String(saved.everyMinutes) : '');
-  const [adding, setAdding] = useState('08:00');
+  const [minutes, setMinutes] = useState(saved.everyMinutes);
+  /** The time being typed; null: its field is shut. */
+  const [adding, setAdding] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const minutes = every.trim() ? Number(every) : null;
-  const bad = minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 10080);
+  // A stored wait that is none of these stays on offer.
+  const waits = [...new Set([60, 180, ...(saved.everyMinutes ? [saved.everyMinutes] : [])])].sort((a, b) => a - b);
+  const waitName = (m: number) => (m === 60 ? t('web.settings.digest.hourly') : m === 180 ? t('web.settings.digest.threeHours') : t('web.settings.digest.everyStored', { count: m }));
   const changed = times.join() !== saved.times.join() || minutes !== saved.everyMinutes;
   const change = (next: string[]) => {
     setTimes(next);
@@ -145,7 +147,9 @@ function DigestForm({ saved, onSaved }: { saved: Reads['/api/digest/']; onSaved:
   };
   const add = (e: FormEvent) => {
     e.preventDefault();
-    if (TIME.test(adding) && !times.includes(adding)) change([...times, adding].sort());
+    if (!adding || !TIME.test(adding)) return;
+    if (!times.includes(adding)) change([...times, adding].sort());
+    setAdding(null);
   };
   const save = async () => {
     const ok = await act.run(async () => {
@@ -155,48 +159,43 @@ function DigestForm({ saved, onSaved }: { saved: Reads['/api/digest/']; onSaved:
     setDone(ok);
   };
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <span className="text-small text-ink-2">{t('web.settings.digest.times')}</span>
-        {times.length ? (
-          <ul className="flex flex-wrap gap-1.5">
-            {times.map((time) => (
-              <li key={time} className="inline-flex min-h-9 items-center gap-0.5 rounded-full border border-line ps-3 text-body tabular-nums">
-                {time}
-                <IconButton icon="close" size={16} label={t('web.settings.digest.remove', { time })} onClick={() => change(times.filter((x) => x !== time))} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-small text-ink-2">{t('web.settings.digest.noTimes')}</p>
+    <div className="flex flex-col gap-3">
+      <RowGroup title={t('web.settings.digest.title')}>
+        <Row
+          title={t('web.settings.digest.times')}
+          caption={times.length ? undefined : t('web.settings.digest.noTimes')}
+          end={
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              {times.map((time) => (
+                <span key={time} className="inline-flex min-h-9 items-center gap-0.5 rounded-full border border-line ps-3 text-body tabular-nums">
+                  {time}
+                  <IconButton icon="close" size={16} label={t('web.settings.digest.remove', { time })} onClick={() => change(times.filter((x) => x !== time))} />
+                </span>
+              ))}
+              <IconButton icon="add" label={t('web.settings.digest.add')} disabled={times.length >= 48} onClick={() => setAdding((v) => (v === null ? '' : null))} className="border border-line" />
+            </span>
+          }
+        />
+        {adding !== null && (
+          <form onSubmit={add} className="flex items-center gap-2 px-3 pb-2">
+            <Input type="time" required autoFocus aria-label={t('web.settings.digest.addLabel')} value={adding} onChange={(e) => setAdding(e.target.value)} className="w-40 tabular-nums" />
+            <Button type="submit" size="sm" variant="outline">
+              {t('web.settings.digest.add')}
+            </Button>
+          </form>
         )}
-        <form onSubmit={add} className="flex items-center gap-2">
-          <Input type="time" required aria-label={t('web.settings.digest.addLabel')} value={adding} onChange={(e) => setAdding(e.target.value)} className="w-40 tabular-nums" />
-          <Button type="submit" size="sm" variant="outline" disabled={times.length >= 48}>
-            {t('web.settings.digest.add')}
-          </Button>
-        </form>
-      </div>
-      <label className="flex flex-col gap-2">
-        <span className="text-small text-ink-2">{t('web.settings.digest.every')}</span>
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={10080}
-          placeholder={t('web.settings.digest.off')}
-          value={every}
-          aria-invalid={bad}
-          onChange={(e) => {
-            setEvery(e.target.value);
+        <MenuRow
+          title={t('web.settings.digest.repeat')}
+          value={minutes === null ? 'off' : String(minutes)}
+          options={[{ value: 'off', label: t('web.settings.digest.off') }, ...waits.map((m) => ({ value: String(m), label: waitName(m) }))]}
+          onChange={(v) => {
+            setMinutes(v === 'off' ? null : Number(v));
             setDone(false);
           }}
-          className="w-40 tabular-nums aria-invalid:border-negative"
         />
-        {bad && <span className="text-small text-negative">{t('web.settings.digest.badEvery')}</span>}
-      </label>
+      </RowGroup>
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" busy={act.busy} disabled={!changed || bad} onClick={() => void save()}>
+        <Button size="sm" busy={act.busy} disabled={!changed} onClick={() => void save()}>
           {t('web.settings.digest.save')}
         </Button>
         {done && (
@@ -220,16 +219,19 @@ export function AppsScreen({ connected, onConnected }: { connected: boolean; onC
         </RowGroup>
       )}
       <Connect onConnected={onConnected} />
-      <section aria-label={t('web.settings.digest.title')} className="flex flex-col gap-3 pt-3">
-        <h3 className="text-title">{t('web.settings.digest.title')}</h3>
-        {!digest.data ? (
-          digest.error ? <Problem error={digest.error} /> : <RowSkeleton count={2} />
-        ) : digest.data.assistant ? (
-          <DigestForm saved={digest.data} onSaved={digest.reload} />
-        ) : (
-          <p className="text-body text-ink-2">{t('web.settings.digest.none')}</p>
-        )}
-      </section>
+      {!digest.data ? (
+        digest.error ? <Problem error={digest.error} /> : <RowSkeleton count={2} />
+      ) : digest.data.assistant ? (
+        <DigestForm saved={digest.data} onSaved={digest.reload} />
+      ) : (
+        <RowGroup title={t('web.settings.digest.title')}>
+          <p className="px-3 py-2 text-body text-ink-2">{t('web.settings.digest.none')}</p>
+        </RowGroup>
+      )}
+      <RowGroup>
+        <Token />
+        <ExternalRow title={t('web.settings.apps.build')} href={GUIDE} />
+      </RowGroup>
     </Screen>
   );
 }

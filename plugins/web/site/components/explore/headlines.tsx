@@ -112,15 +112,18 @@ export function HeadlineList({
   }
 
   return (
-    <div>
+    // A row's words start where the pane's title does.
+    <div className="px-1 md:px-2">
       {items.map((a) => (
         <ArticleRow
           key={a.id}
           a={a}
           surface="explore"
           sources={a.sources ?? undefined}
-          // In a publication's own list its name is plain text; in setup no page opens.
-          publicationOpens={tab.kind !== 'publication' && !setup.on}
+          // The pane's title already names the publication.
+          showPublication={tab.kind !== 'publication'}
+          // In setup no page opens.
+          publicationOpens={!setup.on}
           selected={selected === a.id ? true : preview === a.id ? 'preview' : undefined}
           onOpen={() => {
             if (!setup.blocked('article')) onOpen(a);
@@ -137,9 +140,9 @@ function Failed({ tab, sort, detail, onRetry }: { tab: ExploreTab; sort: Sort; d
   const articles = tab.kind === 'publication' || (tab.kind === 'country' && sort === 'latest');
   const title = offline ? t('world.offline') : articles ? t('publicationPage.newsLoadError') : t('explore.serverUnavailable');
   return (
-    <div role="alert" className="flex flex-col">
+    <div role="alert" className="flex flex-1 flex-col">
       <Empty
-        icon={offline ? 'wifi-off' : 'error-outline'}
+        scene="failed"
         title={title}
         body={detail}
         action={
@@ -157,7 +160,7 @@ function Nothing({ tab, sort, sortable, hours }: { tab: ExploreTab; sort: Sort; 
   if (hours !== null && sort === 'headlines' && (tab.kind === 'world' || tab.kind === 'country'))
     return <Empty icon="newspaper" title={tab.kind === 'world' ? t('world.emptyWindowWorld', { hours }) : t('world.emptyWindow', { country: inSentence(tab.label), hours })} />;
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       <EmptyScene kind="quiet" />
       <p className="text-title">{t('explore.placeEmpty')}</p>
     </div>

@@ -167,7 +167,9 @@ function Field({ side, onClose, onAdded, inline, autoFocus = true, className, pa
           />
           {typed && <IconButton icon="cancel" size={16} label={t('trackedStories.filter.clear')} onClick={() => (setTyped(''), setActive(-1))} />}
         </SetupLight>
-        <IconButton icon="check" label={t('common.done')} filled={!!text} onClick={onClose} />
+        <Button variant="text" size="sm" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
       </div>
       {shown && (
         <div className={cn(inline ? 'mt-2' : 'absolute inset-x-0 top-full z-20 mt-1 max-h-[60dvh] overflow-y-auto overscroll-contain', 'rounded-group border border-line bg-base p-1', panelClassName)}>

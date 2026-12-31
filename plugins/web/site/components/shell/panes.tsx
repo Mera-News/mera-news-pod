@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { PaneIn } from '@/components/motion/pane-in';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
@@ -24,7 +24,7 @@ export interface PanesProps {
   levels: Level[];
   /** The deepest level the address names, from 0. */
   depth: number;
-  template?: 'default' | 'feed' | 'menu' | 'settings';
+  template?: 'default' | 'explore' | 'feed' | 'menu' | 'settings';
 }
 
 /** Which levels stand in `n` panes: the last n that have content, ending at max(depth, n - 1). */
@@ -34,16 +34,24 @@ export function visibleLevels(empty: boolean[], depth: number, n: number): numbe
 }
 
 const TWO = 'clamp(320px,38%,440px) minmax(0,1fr)';
+const THREE = 'clamp(320px,24%,340px) clamp(340px,31%,460px) minmax(0,1fr)';
 const COLUMNS: Record<NonNullable<PanesProps['template']>, [two: string, three: string]> = {
-  default: [TWO, 'clamp(280px,24%,340px) clamp(340px,31%,460px) minmax(0,1fr)'],
+  default: [TWO, THREE],
+  // Explore's list keeps its width when there is nothing for the third pane.
+  explore: ['clamp(320px,24%,340px) minmax(0,1fr)', THREE],
   feed: ['clamp(360px,36%,440px) minmax(0,1fr)', 'clamp(360px,36%,440px) minmax(0,1fr)'],
   // Library with its menu beside it: the menu's width stays when there is no third pane.
   menu: ['200px minmax(0,1fr)', '200px clamp(340px,34%,520px) minmax(0,1fr)'],
   settings: ['280px minmax(0,1fr)', '280px clamp(360px,38%,520px) minmax(0,1fr)'],
 };
 
-export function columnsFor(template: NonNullable<PanesProps['template']>, shown: number): string {
-  return shown < 2 ? 'minmax(0,1fr)' : COLUMNS[template][shown === 2 ? 0 : 1];
+/** `shown`: the levels on screen. `panes`: how many there is room for. */
+export function columnsFor(template: NonNullable<PanesProps['template']>, shown: number[], panes: number): string {
+  if (shown.length < 2) return 'minmax(0,1fr)';
+  if (shown.length === 3) return COLUMNS[template][1];
+  // With room for two, Explore is like any page; and Settings' second and third level are a list and its page.
+  if ((template === 'explore' && panes < 3) || (template === 'settings' && shown[0] === 1)) return TWO;
+  return COLUMNS[template][0];
 }
 
 interface Pane {
@@ -130,7 +138,7 @@ export function Panes({ levels, depth, template = 'default' }: PanesProps): Reac
   }, [chat, up]);
 
   return (
-    <div ref={root} className="relative grid h-full min-h-0 w-full grid-rows-[minmax(0,1fr)] overflow-hidden" style={{ gridTemplateColumns: columnsFor(template, shown.length) }}>
+    <div ref={root} className="relative grid h-full min-h-0 w-full grid-rows-[minmax(0,1fr)] overflow-hidden" style={{ gridTemplateColumns: columnsFor(template, shown, panes) }}>
       {levels.map((level, i) =>
         level.empty ? null : (
           <Column
@@ -162,22 +170,34 @@ export function PaneHeader({ title, long, start, end, onBack }: PaneHeaderProps)
   const goBack = onBack ?? back;
   const full = useRef<HTMLHeadingElement>(null);
   const [past, setPast] = useState(false);
+  // With no arrow a long title starts beside the buttons, not a line under them.
+  const beside = !!(long && end && !goBack && !start);
+  const buttons = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    if (!beside || !buttons.current) return;
+    const el = buttons.current;
+    const seen = new ResizeObserver(() => setRoom(el.offsetWidth));
+    setRoom(el.offsetWidth);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [beside]);
   useEffect(() => {
     if (!long || !full.current) return;
-    const seen = new IntersectionObserver(([e]) => setPast(!e!.isIntersecting), { root: scroller.current, rootMargin: '-56px 0px 0px 0px' });
+    const seen = new IntersectionObserver(([e]) => setPast(!e!.isIntersecting), { root: scroller.current, rootMargin: beside ? '-44px 0px 0px 0px' : '-56px 0px 0px 0px' });
     seen.observe(full.current);
     return () => seen.disconnect();
-  }, [long, title, scroller]);
-  const side = alone ? 'px-4' : 'px-5';
+  }, [long, title, scroller, beside]);
+  const side = 'px-4 md:px-5';
   const size = alone ? 'text-[1.75rem] leading-[2.375rem] font-bold' : 'text-page';
   return (
     <>
-      <header className={cn('sticky top-0 z-10 flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-base py-1.5', side)}>
+      <header className={cn('sticky top-0 z-10 flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 py-1.5', side, beside && !past ? 'pointer-events-none [&_button]:pointer-events-auto' : 'bg-base')}>
         {goBack && <IconButton icon="arrow-back" label={t('common.back')} onClick={goBack} size={24} className="-ms-1.5 rtl:-scale-x-100" />}
         {start}
-        {/* Beside another pane a long name takes more lines next to the buttons, not a line of its own. */}
+        {/* Beside another pane a long name takes more lines next to the buttons. Alone, with buttons at both ends, it takes a line of its own under them. */}
         {title && !long && (
-          <h2 data-pane-title tabIndex={-1} className={cn('min-w-0 break-words outline-none', !alone && 'flex-1 basis-20', size)}>
+          <h2 data-pane-title tabIndex={-1} className={cn('min-w-0 break-words outline-none', !alone ? 'flex-1 basis-20' : goBack && end && 'order-last basis-full', size)}>
             {title}
           </h2>
         )}
@@ -186,10 +206,12 @@ export function PaneHeader({ title, long, start, end, onBack }: PaneHeaderProps)
             {title}
           </p>
         )}
-        {end && <div className="ms-auto flex items-center gap-2">{end}</div>}
+        {end && <div ref={buttons} className="ms-auto flex items-center gap-2">{end}</div>}
       </header>
       {title && long && (
-        <h2 ref={full} data-pane-title tabIndex={-1} className={cn('shrink-0 pb-3 text-pretty outline-none', side, size)}>
+        <h2 ref={full} data-pane-title tabIndex={-1} className={cn('shrink-0 pb-3 text-pretty outline-none', side, size, beside && '-mt-11')}>
+          {/* A float, so the lines under the buttons take the whole width. */}
+          {beside && <span aria-hidden className="float-end h-9" style={{ width: room + 8 }} />}
           {title}
         </h2>
       )}

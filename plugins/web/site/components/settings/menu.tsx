@@ -11,6 +11,7 @@ import { Row, RowGroup } from '@/components/ui/row-group';
 import { useRead, type Read, type Reads, type StatusReply } from '@/lib/api';
 import { currentTextSize, type TextSize } from '@/lib/appearance';
 import { t } from '@/lib/i18n';
+import { useLayout } from '@/lib/layout';
 import { newsState } from '@/lib/news-state';
 import { toast } from '@/lib/toast';
 import { reportUrl, type SettingsPage } from './logic';
@@ -33,7 +34,7 @@ function NewsRow({ current, open }: { current: boolean; open: Open }) {
   const { health, server, sources, loading } = useNewsServer();
   const alert = useNewsSign()?.alert;
   const value = health && !loading ? t(`web.newsServer.screen.state.${newsState(health, server, sources)}`) : undefined;
-  return <Row icon="dns" title={t('web.settings.news')} value={value} dot={alert} current={current} onClick={() => open('server')} />;
+  return <Row icon="dns" title={t('web.settings.news')} value={value} dot={alert} current={current} chevron={useLayout().panes === 1} onClick={() => open('server')} />;
 }
 
 async function share() {
@@ -50,10 +51,12 @@ export function SettingsMenu({ status, current, open }: { status: Read<StatusRep
   const post = usePost();
   const update = useRead<Reads['/api/update/']>('/api/update/').data;
   const running = useRead<Reads['/api/keep-running/']>('/api/keep-running/').data;
+  // Beside the list its page is in sight, so a row has no arrow.
+  const alone = useLayout().panes === 1;
   useStored('mera-text-size');
   const version = status.data?.version ?? update?.version ?? null;
   const row = (id: SettingsPage, icon: string, title: string, more?: { value?: string; dot?: boolean }) => (
-    <Row icon={icon} title={title} current={current === id} onClick={() => open(id)} {...more} />
+    <Row icon={icon} title={title} current={current === id} chevron={alone} onClick={() => open(id)} {...more} />
   );
   const signOut = async () => {
     const yes = await confirm({
@@ -86,14 +89,10 @@ export function SettingsMenu({ status, current, open }: { status: Read<StatusRep
           {row('reading', 'schedule', t('web.settings.reading.title'))}
         </RowGroup>
         <RowGroup title={t('web.settings.groups.privacy')}>{row('data', 'folder-open', t('you.settings.yourData'))}</RowGroup>
-        <RowGroup title={t('web.settings.groups.computer')}>
-          {row('startup', 'power', t(running && !running.app ? 'web.settings.startup.keep' : 'web.settings.startup.title'))}
-          {update?.supervised && row('update', 'system-update', t('web.settings.update.title'), { value: update.version ?? undefined, dot: !!update.latest })}
-          {update?.supervised && row('remove', 'delete-outline', t('web.settings.remove.title'))}
-        </RowGroup>
+        <RowGroup>{row('startup', 'computer', t('web.settings.groups.computer'), { dot: !!(update?.supervised && update.latest) })}</RowGroup>
         <RowGroup title={t('settings.groupHelp')}>
           <ExternalRow icon="help-outline" title={t('preferences.faq')} href={`${SITE}/faq`} />
-          <ExternalRow icon="forum" title={t('support.askReddit')} value={t('web.settings.help.reddit')} href="https://www.reddit.com/r/meranews/" />
+          <ExternalRow icon="forum" title={t('support.askReddit')} href="https://www.reddit.com/r/meranews/" />
           <ExternalRow icon="bug-report" title={t('preferences.reportBug')} href={reportUrl(version, status.data?.problems ?? [])} />
           <Row icon="ios-share" title={t('settings.shareApp')} onClick={() => void share()} />
           {row('guides', 'school', t('tutorials.entryRow'))}

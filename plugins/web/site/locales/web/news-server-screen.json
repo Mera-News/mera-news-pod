@@ -130,17 +130,12 @@
           "onOpen": "asked when you open a page",
           "everyHour": "every hour"
         },
-        "fetching": "Fetching",
         "expected": "Expected",
-        "new24": "{{formatted}} new articles in 24 hours",
-        "new24_one": "{{formatted}} new article in 24 hours",
         "chart": "New articles in each of the last 24 hours. Use the arrow keys to read them.",
         "hour": "Hour",
         "newArticles": "New articles",
         "hourLine": "{{hour}}, {{count}} new articles",
         "hourLine_one": "{{hour}}, {{count}} new article",
-        "lastFetch": "Last fetch",
-        "took": "{{ago}}, took {{took}}",
         "nextFetch": "Next fetch",
         "runningNow": "Running now",
         "fetches": "Fetches",
@@ -148,7 +143,7 @@
         "fetchCuts": "It ends the fetch that is running.",
         "fetchesNow": "Fetches {{every}} now",
         "serverRestarts": "The news server restarts.",
-        "startWith": "Start with this computer",
+        "startWith": "Start when my computer starts",
         "est": {
           "firstNews": "First news",
           "firstAll": "All of it",
@@ -236,7 +231,8 @@
           "saving": "Saving, {{done}} of {{total}}",
           "stop": "Stop",
           "chooseFirst": "Choose at least one publication."
-        }
+        },
+        "chartNow": "now"
       }
     }
   }

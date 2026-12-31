@@ -4,7 +4,6 @@ import { PaneHint } from '@/components/glyphs/empty-scene';
 import { PublicationPane } from '@/components/publication/pane';
 import { useAddress } from '@/lib/address';
 import { t } from '@/lib/i18n';
-import { InReader } from '@/components/article/actions';
 import { ReaderArticle } from './article';
 
 /**
@@ -18,15 +17,9 @@ export function ReaderPane({ preview, onBack }: { preview?: { id: string } | nul
   const id = picked ?? preview?.id;
   if (get('publication') || get('name'))
     return (
-      <InReader value>
-        {/* Back to what the pane showed under it; with nothing there, the pane's own arrow leaves. */}
-        <PublicationPane onBack={id || onBack ? () => go({ publication: null, name: null, country: null, pub: null }) : undefined} />
-      </InReader>
+      // Back to what the pane showed under it; with nothing there, the pane's own arrow leaves.
+      <PublicationPane onBack={id || onBack ? () => go({ publication: null, name: null, country: null, pub: null }) : undefined} />
     );
   if (!id) return <PaneHint>{t('web.article.pickHint')}</PaneHint>;
-  return (
-    <InReader value>
-      <ReaderArticle key={id} id={id} picked={!!picked} from={get('from')} onBack={onBack} />
-    </InReader>
-  );
+  return <ReaderArticle key={id} id={id} picked={!!picked} from={get('from')} onBack={onBack} />;
 }

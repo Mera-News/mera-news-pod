@@ -9,7 +9,18 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export function Failed({ error, onRetry }: { error: ApiError; onRetry(): void }) {
-  return <Empty scene="failed" title={t('errors.somethingWentWrong')} body={`${error.message} ${error.next}`} action={<Button onClick={onRetry}>{t('common.retry')}</Button>} />;
+  return (
+    <Empty
+      scene="failed"
+      title={t('errors.somethingWentWrong')}
+      body={`${error.message} ${error.next}`}
+      action={
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {t('common.retry')}
+        </Button>
+      }
+    />
+  );
 }
 
 export const countryLabel = (alpha3: string) => (alpha3 === 'GLOBAL' ? t('articleDetail.sourceCountryGlobal') : countryName(alpha3));
@@ -28,11 +39,11 @@ export function Flag({ alpha3, className }: { alpha3: string | null; className?:
 /** A thin bar, `share` of its width. */
 export function Bar({ share, strong = true }: { share: number; strong?: boolean }) {
   return (
-    <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-raised">
+    <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-line">
       <span className={cn('block h-full rounded-full bg-mark', !strong && 'opacity-55')} style={{ width: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }} />
     </span>
   );
 }
 
 /** A row or card that is one button. */
-export const TILE = 'block w-full cursor-pointer rounded-card border border-line bg-surface p-3.5 text-start hover:border-ink-3 active:opacity-85';
+export const TILE = 'flex flex-col w-full cursor-pointer rounded-card border border-line bg-surface p-3.5 text-start hover:border-ink-3 active:opacity-85';

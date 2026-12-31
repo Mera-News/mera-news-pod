@@ -22,7 +22,7 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { IntervalMenu } from './interval';
 import { ActError, ArrowLine, Problems, State, useAct, type ProblemAction } from './screen-parts';
-import { ago, clock, duration, every, problemText, size, took } from './screen-words';
+import { ago, clock, duration, every, problemText, size } from './screen-words';
 
 const S = 'web.newsServer.screen';
 const SLOW_START_MS = 40_000;
@@ -49,16 +49,17 @@ function DayChart({ day }: { day: { from: string; articles: number }[] }) {
           setAt((i) => Math.max(0, Math.min(day.length - 1, (i ?? day.length) + step)));
         }}
         dir="ltr"
-        className="flex h-[73px] items-end gap-0.5 border-b border-line"
+        className="flex h-10 items-end gap-1 border-b border-line"
       >
         {day.map((h, i) => (
           <span key={h.from} aria-hidden onPointerEnter={() => setAt(i)} className="flex h-full min-w-0 flex-1 items-end">
-            <span className={cn('w-full', i === at || i === day.length - 1 ? 'bg-ink' : 'bg-ink-3')} style={{ height: `${(100 * h.articles) / most}%` }} />
+            <span className={cn('w-full rounded-t-[2px]', i === at ? 'bg-ink' : 'bg-line')} style={{ height: `${(100 * h.articles) / most}%` }} />
           </span>
         ))}
       </div>
       <div aria-hidden dir="ltr" className="flex justify-between pt-1 text-caption text-ink-3 tabular-nums">
-        {day.filter((_, i) => i % 6 === 0).map((h) => <span key={h.from}>{clock(h.from)}</span>)}
+        {day[0] && <span>{clock(day[0].from)}</span>}
+        <span>{t(`${S}.chartNow`)}</span>
       </div>
       <p aria-live="polite" className="min-h-5 text-caption text-ink-2 tabular-nums">
         {at !== null && line(day[at]!)}
@@ -243,6 +244,7 @@ export function OwnScreen({ health, server, sources, reload }: { health: NewsHea
       break;
     case 'noNews':
     case 'unreachable':
+      if (state === 'noNews') mark = <EmptyScene kind="failed" size={96} />;
       lines = [stops ? problemText(health, stops) : null];
       buttons = stops && actionsFor(stops).map((a) => <Button key={a.label} busy={act.busy === stops.code} onClick={(e) => a.run!(e.currentTarget)}>{a.label}</Button>);
       break;
@@ -251,11 +253,13 @@ export function OwnScreen({ health, server, sources, reload }: { health: NewsHea
       break;
     case 'late': {
       const within = t(`${S}.time.within`, { time: duration(everyMinutes ?? 30) });
+      mark = <LightSwitch on={false} />;
       lines = [t(`${S}.line.late`, { ago: ago(late), within }), Date.now() - Date.parse(late) > 86_400_000 && t(`${S}.line.gap`)];
       buttons = fetchButton;
       break;
     }
     case 'notReading':
+      mark = <LightSwitch on={false} />;
       if (health.read?.paused) {
         lines = [t('web.newsServer.sign.paused')];
         buttons = main(t('web.newsServer.sign.openReading'), () => go({ page: 'reading', view: null }));
@@ -321,6 +325,7 @@ export function OwnScreen({ health, server, sources, reload }: { health: NewsHea
         <ActError act={act} id={stops && state === 'noNews' ? ['main', stops.code] : 'main'} />
         {sources && (
           <ArrowLine
+            working={state === 'fetching'}
             nodes={[t(`${S}.arrow.publications`), t(`${S}.arrow.server`), t(`${S}.arrow.app`)]}
             links={[
               ingest
@@ -351,45 +356,36 @@ export function OwnScreen({ health, server, sources, reload }: { health: NewsHea
           <ActError act={act} id="keep" />
         </RowGroup>
       ) : (
-        <section className="flex flex-col gap-3">
+        <RowGroup>
           {own && own.new24h !== null && (
-            <>
-              <h3 className="px-4 text-small text-ink-3">{t(`${S}.fetching`)}</h3>
-              <p className="px-4 text-body tabular-nums">{t(`${S}.new24`, { count: own.new24h, formatted: number(own.new24h) })}</p>
+            <div>
+              <Row title={t(`${S}.new24Row`)} value={<span className="tabular-nums">{number(own.new24h)}</span>} />
               {own.day && (
-                <div className="px-4">
+                <div className="px-3">
                   <DayChart day={own.day} />
                 </div>
               )}
-            </>
+            </div>
           )}
-          <RowGroup>
-            {own?.lastFetch && (
-              <Row
-                title={t(`${S}.lastFetch`)}
-                value={own.lastFetch.seconds === null ? ago(own.lastFetch.endedAt) : t(`${S}.took`, { ago: ago(own.lastFetch.endedAt), took: took(own.lastFetch.seconds) })}
-              />
-            )}
-            {own?.lastFetch && (
-              <Row
-                title={t(`${S}.nextFetch`)}
-                value={
-                  fetching
-                    ? t(`${S}.runningNow`)
-                    : own.nextFetchAt
-                      ? t(`${S}.time.in`, { time: duration(Math.max(1, (Date.parse(own.nextFetchAt) - Date.now()) / 60_000)) })
-                      : everyMinutes === null
-                        ? every(null)
-                        : t(`${S}.time.within`, { time: duration(everyMinutes) })
-                }
-              />
-            )}
-            {interval}
-            <ActError act={act} id="every" />
-            {startWith}
-            <ActError act={act} id="keep" />
-          </RowGroup>
-        </section>
+          {own?.lastFetch && (
+            <Row
+              title={t(`${S}.nextFetch`)}
+              value={
+                fetching
+                  ? t(`${S}.runningNow`)
+                  : own.nextFetchAt
+                    ? t(`${S}.time.in`, { time: duration(Math.max(1, (Date.parse(own.nextFetchAt) - Date.now()) / 60_000)) })
+                    : everyMinutes === null
+                      ? every(null)
+                      : t(`${S}.time.within`, { time: duration(everyMinutes) })
+              }
+            />
+          )}
+          {interval}
+          <ActError act={act} id="every" />
+          {startWith}
+          <ActError act={act} id="keep" />
+        </RowGroup>
       )}
 
       <RowGroup title={t(`${S}.onComputer`)}>

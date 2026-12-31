@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import type { Reads, RestartReply, SourceCheck } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { KEY_PAGE } from '@/lib/key-request';
-import { asError, ExtLink, Footer, Problem, Screen, SecretField, SELF_HOST } from './setup-parts';
+import { asError, Back, ExtLink, Footer, Problem, Screen, SecretField, SELF_HOST } from './setup-parts';
 
 const k = 'web.newsServer.key';
 const c = 'web.newsServer.connect';
@@ -59,12 +59,6 @@ function Checking({ label }: { label: string }) {
     </p>
   );
 }
-
-const back = (onBack: () => void) => (
-  <Button variant="text" onClick={onBack}>
-    {t('common.back')}
-  </Button>
-);
 
 /** Midnight UTC in the reader's own time: the server counts per UTC day. */
 const midnight = () => new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -130,7 +124,7 @@ export function KeyScreen({ change = false, source, ask, onBack, finish, onDone,
   );
 
   return (
-    <Screen title={t(saved ? `${k}.savedTitle` : `${k}.title`)} width="max-w-[480px]">
+    <Screen short title={t(saved ? `${k}.savedTitle` : `${k}.title`)} width="max-w-[480px]">
       {saved ? (
         !done && (
           <div className="flex flex-wrap gap-2">
@@ -164,7 +158,7 @@ export function KeyScreen({ change = false, source, ask, onBack, finish, onDone,
       {busy && <Checking label={t(`${k}.checking`)} />}
       {problem}
       {done}
-      <Footer start={!outcome && back(onBack)}>
+      <Footer start={!outcome && <Back onClick={onBack} />}>
         {!saved && !outcome && error?.code !== 'key_from_app' && (
           <Button busy={busy} disabled={!key} onClick={() => send(key)}>
             {t(AGAIN.includes(error?.code ?? '') ? 'common.tryAgain' : `${k}.check`)}
@@ -218,7 +212,7 @@ export function ConnectScreen({ source, ask, onBack, finish, onDone }: Omit<KeyP
   const fresh = () => send({ url: url.trim(), apiKey: key.trim() });
 
   return (
-    <Screen title={before ? t(`${c}.savedTitle`, { host: before.host }) : t(`${c}.title`)} width="max-w-[480px]">
+    <Screen short title={before ? t(`${c}.savedTitle`, { host: before.host }) : t(`${c}.title`)} width="max-w-[480px]">
       {before ? (
         !outcome && (
           <div className="flex flex-wrap gap-2">
@@ -263,7 +257,7 @@ export function ConnectScreen({ source, ask, onBack, finish, onDone }: Omit<KeyP
           )}
         </>
       )}
-      <Footer start={!outcome && back(onBack)}>
+      <Footer start={!outcome && <Back onClick={onBack} />}>
         {!before && !outcome && error?.code !== 'key_from_app' && (
           <Button busy={busy} disabled={!url.trim()} onClick={fresh}>
             {t(AGAIN.includes(error?.code ?? '') ? 'common.tryAgain' : `${c}.check`)}

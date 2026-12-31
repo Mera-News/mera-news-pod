@@ -14,13 +14,13 @@ function Layer({ size, className, children, ...rest }: SVGProps<SVGSVGElement> &
   );
 }
 
-/** The highlighted card, the point and the frame: what never moves. */
-function Frame() {
+/** The highlighted card, the point and the frame: what never moves. `bold`: drawn so small that thin lines would blur. */
+function Frame({ bold }: { bold: boolean }) {
   return (
     <>
-      <rect className="mm-s" x="490" y="465" width="150" height="110" rx="14" strokeWidth="16" />
+      <rect className="mm-s" x="490" y="465" width="150" height="110" rx="14" strokeWidth={bold ? 32 : 16} />
       <circle className="mm-pt" cx="512" cy="748" r="20" />
-      <use href="#mm-hex" className="mm-s" strokeWidth="24" />
+      <use href="#mm-hex" className="mm-s" strokeWidth={bold ? 40 : 24} />
     </>
   );
 }
@@ -36,6 +36,7 @@ export function MeraMark({ size, state = 'still', className }: MeraMarkProps): R
   // The interior of the frame, where the cards run.
   const k = size / 732;
   const run = state === 'work';
+  const bold = size < 28;
   return (
     // Stacked layers, so a moving light or card row is composited and never drawn again.
     <span ref={ref} aria-hidden className={cn('m relative inline-block shrink-0', state !== 'still' && `mm-${state}`, className)} style={{ width: size, height: size }}>
@@ -50,12 +51,12 @@ export function MeraMark({ size, state = 'still', className }: MeraMarkProps): R
         </span>
       )}
       <Layer size={size} className="absolute inset-0">
-        {!run && (
+        {!run && !bold && (
           <g clipPath="url(#mm-in)">
             <use href="#mm-cards" className="mm-ghost" />
           </g>
         )}
-        <Frame />
+        <Frame bold={bold} />
       </Layer>
       <Layer size={size} className="mm-light absolute inset-0">
         <use href="#mm-cone" fill="currentColor" opacity=".3" />

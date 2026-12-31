@@ -55,7 +55,7 @@ export function KeepChoice({ storyId, value, onChanged, className }: KeepChoiceP
   return (
     <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', className)} aria-busy={busy || undefined}>
       <Icon name="computer" size={18} className="shrink-0 text-ink-2" />
-      <span className="text-body font-semibold text-ink-2">{label}</span>
+      <span className="text-small text-ink-2">{label}</span>
       <ChipMenu<StoryKeepFor>
         label={label}
         value={asking ?? stored}

@@ -30,8 +30,10 @@ export interface ProfileListProps {
   onOpen: (id: string) => void;
   onView: (view: 'publications' | 'changes') => void;
   onRemoved: (id: string) => void;
+  /** "What should Mera know?" is open in the next pane. */
+  stepBeside: boolean;
 }
-export function ProfileList({ facts, picked, shown, view, onAdd, onOpen, onView, onRemoved }: ProfileListProps): ReactNode {
+export function ProfileList({ facts, picked, shown, view, stepBeside, onAdd, onOpen, onView, onRemoved }: ProfileListProps): ReactNode {
   const { go } = useAddress();
   const setup = useSetup();
   const connection = useConnection();
@@ -73,12 +75,15 @@ export function ProfileList({ facts, picked, shown, view, onAdd, onOpen, onView,
         title={t('feed.forYouTitle')}
         end={<ForYouSwitch value="profile" />}
       />
-      <div className="flex w-full max-w-[720px] flex-col gap-3 px-5 pt-2">
-        <SetupArea name="profile.add">
-          <Button icon="add" className="w-full" onClick={onAdd}>
-            {t('facts.addFact')}
-          </Button>
-        </SetupArea>
+      <div className="flex w-full max-w-[720px] flex-col gap-3 px-4 pt-2 md:px-5">
+        {/* The open step asks the same: with no fact yet the button would only repeat it. */}
+        {(setup.on || !stepBeside || !!cards?.length) && (
+          <SetupArea name="profile.add">
+            <Button icon="add" className="w-full" onClick={onAdd}>
+              {t('facts.addFact')}
+            </Button>
+          </SetupArea>
+        )}
         {/* Nothing until the facts are read, so the empty words never flash. */}
         {!cards && facts.error && <Empty icon="error-outline" title={facts.error.message} body={facts.error.next} action={<Button onClick={() => void facts.reload()}>{t('common.retry')}</Button>} />}
         {cards && (
@@ -109,7 +114,7 @@ export function ProfileList({ facts, picked, shown, view, onAdd, onOpen, onView,
                 {t('interests.learnAbout')}
               </Button>
             )}
-            {ai && !setup.on && <ExampleLine onClick={() => openChat({ page: 'profile' })} />}
+            {ai && !setup.on && !stepBeside && <ExampleLine onClick={() => openChat({ page: 'profile' })} />}
           </div>
         )}
         {!setup.on && <ProfileConfig view={view} onView={onView} />}

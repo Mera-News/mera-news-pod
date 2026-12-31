@@ -19,7 +19,7 @@ import { activityPage, calendar, CARD_VIEW, type CardId, type Detail } from './l
 import { Bar, Failed, Flag, TILE } from './parts';
 import { ShareDialog } from './share-dialog';
 
-export const HEAT = ['bg-raised', 'bg-mark/30', 'bg-mark/50', 'bg-mark/75', 'bg-mark'];
+export const HEAT = ['bg-line', 'bg-mark/30', 'bg-mark/50', 'bg-mark/75', 'bg-mark'];
 
 const Figure = ({ value, words }: { value: string; words: string }) => (
   <span className="flex flex-wrap items-baseline gap-x-2">
@@ -106,10 +106,10 @@ function Body({ id, f }: { id: CardId; f: ActivityFigures }): ReactNode {
     }
     case 'now':
       return (
-        <>
+        <span className="flex flex-col @min-[480px]:flex-row @min-[480px]:gap-6">
           {f.now.saved > 0 && <Figure value={number(f.now.saved)} words={t('library.stats.savedLine', { count: f.now.saved })} />}
           {f.now.following > 0 && <Figure value={number(f.now.following)} words={t('library.stats.followedLine', { count: f.now.following })} />}
-        </>
+        </span>
       );
     case 'top': {
       const rows = f.publications.slice(0, 3);
@@ -144,6 +144,10 @@ const Head = ({ label, end }: { label: string; end?: ReactNode }) => (
   </span>
 );
 
+/** The card whose page is open beside: the rule of an open row, on the raised ground. */
+const SHOWN = 'relative border-ink bg-raised';
+const ShownRule = () => <span aria-hidden className="pointer-events-none absolute inset-y-3 start-0 w-0.5 bg-ink" />;
+
 export function ActivityCards({ read, shown, back }: { read: Read<ActivityFigures>; shown: Detail | null; back?: () => void }) {
   const { go } = useAddress();
   const [picked, setPicked] = useState<CardId[] | null>(null);
@@ -172,11 +176,13 @@ export function ActivityCards({ read, shown, back }: { read: Read<ActivityFigure
 
   const tile = (id: CardId) => {
     const view = CARD_VIEW[id];
-    const wide = id === 'top' && '@min-[480px]:col-span-2';
+    const wide = (id === 'top' || id === 'now') && '@min-[480px]:col-span-2';
+    // Two short cards stand beside the calendar.
+    const tall = id === 'days' && '@min-[480px]:row-span-2';
     if (picked) {
       const on = picked.includes(id);
       return (
-        <button key={id} type="button" role="checkbox" aria-checked={on} aria-label={cardLabel(id)} onClick={() => setPicked(on ? picked.filter((p) => p !== id) : [...picked, id])} className={cn(TILE, wide, on && 'border-mark')}>
+        <button key={id} type="button" role="checkbox" aria-checked={on} aria-label={cardLabel(id)} onClick={() => setPicked(on ? picked.filter((p) => p !== id) : [...picked, id])} className={cn(TILE, wide, tall, on && 'border-mark')}>
           <Head label={cardLabel(id)} end={<span className={cn('grid size-5 place-items-center rounded-sm border', on ? 'border-mark bg-mark text-white' : 'border-ink-3')}>{on && <Icon name="check" size={16} />}</span>} />
           <Body id={id} f={figures!} />
         </button>
@@ -184,37 +190,32 @@ export function ActivityCards({ read, shown, back }: { read: Read<ActivityFigure
     }
     if (id === 'now' || !view)
       return (
-        <section key={id} aria-label={cardLabel(id)} className="rounded-card border border-line bg-surface p-3.5">
+        <section key={id} aria-label={cardLabel(id)} className={cn('rounded-card border border-line bg-surface p-3.5', wide)}>
           <Head label={cardLabel(id)} />
-          {figures!.now.saved > 0 && (
-            <button type="button" onClick={() => go({ page: null, ...toCards })} className="flex min-h-14 w-full cursor-pointer items-center gap-2 rounded-chip text-start hover:bg-raised">
-              <span className="min-w-0 flex-1">
-                <Figure value={number(figures!.now.saved)} words={t('library.stats.savedLine', { count: figures!.now.saved })} />
-              </span>
-              <Icon name="chevron-right" size={20} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
-            </button>
-          )}
-          {figures!.now.following > 0 && (
-            <button type="button" onClick={() => go({}, { path: '/stories/' })} className="flex min-h-14 w-full cursor-pointer items-center gap-2 rounded-chip text-start hover:bg-raised">
-              <span className="min-w-0 flex-1">
-                <Figure value={number(figures!.now.following)} words={t('library.stats.followedLine', { count: figures!.now.following })} />
-              </span>
-              <Icon name="chevron-right" size={20} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
-            </button>
-          )}
+          <div className="@min-[480px]:flex @min-[480px]:gap-3">
+            {figures!.now.saved > 0 && (
+              <button type="button" onClick={() => go({ page: null, ...toCards })} className="flex min-h-14 w-full cursor-pointer items-center gap-2 rounded-chip text-start hover:bg-raised">
+                <span className="min-w-0 flex-1">
+                  <Figure value={number(figures!.now.saved)} words={t('library.stats.savedLine', { count: figures!.now.saved })} />
+                </span>
+                <Icon name="chevron-right" size={20} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
+              </button>
+            )}
+            {figures!.now.following > 0 && (
+              <button type="button" onClick={() => go({}, { path: '/stories/' })} className="flex min-h-14 w-full cursor-pointer items-center gap-2 rounded-chip text-start hover:bg-raised">
+                <span className="min-w-0 flex-1">
+                  <Figure value={number(figures!.now.following)} words={t('library.stats.followedLine', { count: figures!.now.following })} />
+                </span>
+                <Icon name="chevron-right" size={20} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
+              </button>
+            )}
+          </div>
         </section>
       );
     return (
-      <button key={id} type="button" onClick={() => open(view)} aria-current={shown === view || undefined} className={cn(TILE, wide, shown === view && 'border-ink')}>
-        <Head
-          label={cardLabel(id)}
-          end={
-            <>
-              {id === 'top' && <span className="font-semibold text-info">{t('publicationPage.history')}</span>}
-              <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
-            </>
-          }
-        />
+      <button key={id} type="button" onClick={() => open(view)} aria-current={shown === view || undefined} className={cn(TILE, wide, tall, shown === view && SHOWN)}>
+        {shown === view && <ShownRule />}
+        <Head label={cardLabel(id)} end={<Icon name="chevron-right" size={18} className="shrink-0 text-ink-3 rtl:-scale-x-100" />} />
         <Body id={id} f={figures!} />
       </button>
     );
@@ -227,14 +228,21 @@ export function ActivityCards({ read, shown, back }: { read: Read<ActivityFigure
         title={t('library.stats.title')}
         end={
           !empty &&
-          !picked && (
+          (picked ? (
+            <>
+              <IconButton icon="close" label={t('common.cancel')} onClick={stop} />
+              <Button size="sm" icon="visibility" disabled={!picked.length} onClick={() => setPreview(cards.filter((id) => picked.includes(id)))}>
+                {t('shareStats.preview.title')}
+              </Button>
+            </>
+          ) : (
             <Button variant="outline" size="sm" icon="ios-share" onClick={() => setPicked(cards)}>
               {t('library.stats.share')}
             </Button>
-          )
+          ))
         }
       />
-      <div className={cn('@container flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4', empty && 'mx-auto')}>
+      <div className={cn('@container flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 md:px-5', empty && 'mx-auto')}>
         {!figures ? (
           read.error ? (
             <Failed error={read.error} onRetry={() => void read.reload()} />
@@ -248,7 +256,7 @@ export function ActivityCards({ read, shown, back }: { read: Read<ActivityFigure
             body={t('library.stats.emptyBody')}
             action={
               <Button variant="outline" onClick={() => go({ page: 'guides', guide: 'library' }, { path: '/settings/' })}>
-                {t('library.stats.learn')}
+                {t('web.library.learnActivity')}
               </Button>
             }
           />
@@ -256,21 +264,14 @@ export function ActivityCards({ read, shown, back }: { read: Read<ActivityFigure
           <>
             <p className="text-small text-ink-3">{t('library.stats.counted')}</p>
             {historyRow && !picked && (
-              <button type="button" onClick={() => open('history')} className={cn(TILE, 'flex items-center gap-3')}>
+              <button type="button" onClick={() => open('history')} aria-current={shown === 'history' || undefined} className={cn(TILE, 'flex-row items-center gap-3', shown === 'history' && SHOWN)}>
+                {shown === 'history' && <ShownRule />}
                 <Icon name="history" size={20} className="shrink-0 text-ink-2" />
                 <span className="flex-1 text-body font-semibold">{t('publicationPage.history')}</span>
                 <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
               </button>
             )}
-            <div className="grid grid-cols-1 items-start gap-3 @min-[480px]:grid-cols-2">{cards.map(tile)}</div>
-            {picked && (
-              <div className="sticky bottom-4 z-10 flex justify-center gap-2 py-2">
-                <IconButton icon="close" label={t('common.cancel')} onClick={stop} className="border border-line bg-base" />
-                <Button size="sm" icon="visibility" disabled={!picked.length} onClick={() => setPreview(cards.filter((id) => picked.includes(id)))}>
-                  {t('shareStats.preview.title')}
-                </Button>
-              </div>
-            )}
+            <div className="grid grid-cols-1 gap-3 @min-[480px]:grid-cols-2">{cards.map(tile)}</div>
           </>
         )}
       </div>

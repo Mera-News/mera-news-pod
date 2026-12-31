@@ -28,6 +28,8 @@ export interface SampleOptions {
   news?: NewsScene;
   /** What "Fetches" was last set to, for a news server on this computer. */
   every?: number | null;
+  /** The publications that server fetches, by their row in the list. */
+  rows?: number[];
   /** The picture addresses the articles share between them. */
   pictures?: string[];
 }
@@ -516,7 +518,7 @@ export function samples(options: SampleOptions = {}, w: World = newWorld(options
   const { long = false } = options;
   const { kind, now } = w;
   const ai = kind === 'ai';
-  const news = newsScene(options.news ?? 'mera', { ai, long, every: options.every });
+  const news = newsScene(options.news ?? 'mera', { ai, long, every: options.every, rows: options.rows });
   const ago = (ms: number) => new Date(now - ms).toISOString();
   const day = (days: number) => dayFrom(now, days);
   const some = <T,>(list: T[]): T[] => (w.opened.size ? list : []);

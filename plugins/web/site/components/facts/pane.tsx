@@ -83,11 +83,11 @@ export function FactPane({ id, read, sort, onSort, three, tab, preview, onRemove
           </Menu>
         }
       />
-      <div ref={root} className="flex w-full max-w-[720px] flex-col gap-3 px-5">
+      <div ref={root} className="flex w-full max-w-[720px] flex-col gap-3 px-4 md:px-5">
         {three ? (
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="me-auto text-title">
-              {t('common.articles')} <span className="tabular-nums">{number(page.articles.length)}</span>
+              {t('common.articles')} {page.articles.length > 0 && <span className="tabular-nums">{number(page.articles.length)}</span>}
             </h3>
             {(['topics', 'config'] as const).map((id) => (
               <button
@@ -97,7 +97,7 @@ export function FactPane({ id, read, sort, onSort, three, tab, preview, onRemove
                 onClick={() => show(tab === id ? null : id)}
                 className={cn('min-h-9 cursor-pointer rounded-full border px-3.5 text-body font-semibold', tab === id ? 'border-ink bg-ink text-on-accent' : 'border-line hover:border-ink-3')}
               >
-                {id === 'topics' ? `${t('facts.page.topicsTab')} ${number(topics.length)}` : t('nav.page.config')}
+                {id === 'topics' ? [t('facts.page.topicsTab'), topics.length > 0 && number(topics.length)].filter(Boolean).join(' ') : t('nav.page.config')}
               </button>
             ))}
           </div>
@@ -107,8 +107,8 @@ export function FactPane({ id, read, sort, onSort, three, tab, preview, onRemove
             label={t('facts.page.title')}
             value={tab ?? 'articles'}
             options={[
-              { value: 'articles', label: t('common.articles'), count: page.articles.length },
-              { value: 'topics', label: t('facts.page.topicsTab'), count: topics.length },
+              { value: 'articles', label: t('common.articles'), count: page.articles.length || undefined },
+              { value: 'topics', label: t('facts.page.topicsTab'), count: topics.length || undefined },
               { value: 'config', label: t('nav.page.config') },
             ]}
             onChange={(v) => show(v === 'articles' ? null : v)}

@@ -128,33 +128,37 @@ function Publication({ id, name, country, onBack }: { id: string | null; name: s
           </div>
           <div className="min-w-0 max-w-[720px] border-t border-line pt-4 @min-[880px]:border-0 @min-[880px]:pt-0">
             <PillSwitch<Pill> label={page.shownName} value={pill} options={options} onChange={(next) => go({ pub: next === 'latest' ? null : next }, { replace: true })} />
-            {pill === 'history' ? (
-              <>
-                <p className="pt-3 text-small text-ink-3">{t('publicationPage.visitsLabel')}</p>
-                {history.error && !history.data ? (
-                  <Retry title={t('publicationPage.newsLoadError')} onRetry={() => void history.reload()} />
-                ) : !history.data ? (
-                  <Spinner label={t('common.loading')} className="p-6" />
-                ) : !history.data.visits.length ? (
-                  <p className="py-6 text-body text-ink-3">{t('publicationPage.historyEmpty')}</p>
-                ) : (
-                  history.data.visits.map((v) => (
-                    <ArticleRow key={`${v.article.id} ${v.at}`} a={v.article} surface="explore" publicationOpens={false} label={openedOn(v.at)} selected={article === v.article.id} onOpen={() => open(v.article)} />
-                  ))
-                )}
-              </>
-            ) : !list.page ? (
-              list.error ? <Retry title={t('publicationPage.newsLoadError')} onRetry={() => void list.reload()} /> : <RowSkeleton count={5} />
-            ) : !list.page.items.length ? (
-              <Empty icon="article" title={t(pill === 'headlines' ? 'publicationPage.noTopHeadlines' : 'publicationPage.noLatest')} />
-            ) : (
-              <>
-                {list.page.items.map((a) => (
-                  <ArticleRow key={a.id} a={a} surface="explore" publicationOpens={false} selected={article === a.id} onOpen={() => open(a)} />
-                ))}
-                {list.page.cursor && <More loading={list.moreBusy} failed={list.moreFailed} onMore={list.more} />}
-              </>
-            )}
+            <div className="mt-3">
+              {pill === 'history' ? (
+                <>
+                  <p className="text-small text-ink-3">{t('publicationPage.visitsLabel')}</p>
+                  {history.error && !history.data ? (
+                    <Retry title={t('publicationPage.newsLoadError')} onRetry={() => void history.reload()} />
+                  ) : !history.data ? (
+                    <Spinner label={t('common.loading')} className="p-6" />
+                  ) : !history.data.visits.length ? (
+                    <p className="py-6 text-body text-ink-3">{t('publicationPage.historyEmpty')}</p>
+                  ) : (
+                    <div className="-mx-3">
+                      {history.data.visits.map((v) => (
+                        <ArticleRow key={`${v.article.id} ${v.at}`} a={v.article} surface="explore" showPublication={false} label={openedOn(v.at)} selected={article === v.article.id} onOpen={() => open(v.article)} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : !list.page ? (
+                list.error ? <Retry title={t('publicationPage.newsLoadError')} onRetry={() => void list.reload()} /> : <RowSkeleton count={5} />
+              ) : !list.page.items.length ? (
+                <Empty icon="article" title={t(pill === 'headlines' ? 'publicationPage.noTopHeadlines' : 'publicationPage.noLatest')} />
+              ) : (
+                <div className="-mx-3">
+                  {list.page.items.map((a) => (
+                    <ArticleRow key={a.id} a={a} surface="explore" showPublication={false} selected={article === a.id} onOpen={() => open(a)} />
+                  ))}
+                  {list.page.cursor && <More loading={list.moreBusy} failed={list.moreFailed} onMore={list.more} />}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

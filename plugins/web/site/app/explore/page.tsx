@@ -26,6 +26,7 @@ import { t } from '@/lib/i18n';
 import { useLayout } from '@/lib/layout';
 import { useSetup } from '@/lib/setup';
 import { toast } from '@/lib/toast';
+import { cn } from '@/lib/utils';
 
 /** Nothing open in the last pane. */
 const CLOSED = { article: null, from: null, publication: null, name: null, country: null, pub: null };
@@ -171,7 +172,7 @@ export default function ExplorePage() {
       />
     </SetupArea>
   );
-  const sides = (icons: boolean) => (
+  const sides = (
     <SetupArea name="other" className="min-w-0 flex-1">
       <PillSwitch<Side>
         label={t('tabs.exploreTitle')}
@@ -179,17 +180,18 @@ export default function ExplorePage() {
         onChange={turn}
         fill
         options={[
-          { value: 'places', label: t('explore.sides.places'), icon: icons ? 'place' : undefined },
-          { value: 'publications', label: t('explore.sides.publications'), icon: icons ? 'newspaper' : undefined },
+          { value: 'places', label: t('explore.sides.places') },
+          { value: 'publications', label: t('explore.sides.publications') },
         ]}
-        className="min-w-0 flex-1"
+        // A large text size must not cut a side's name on a narrow window.
+        className="min-w-0 flex-1 max-md:[&_[role=tab]]:text-[length:min(0.9375rem,16px)]"
       />
     </SetupArea>
   );
   const search = () => go({}, { path: '/search/' });
   const failedTabs = (
     <Empty
-      icon="error-outline"
+      scene="failed"
       title={t('explore.serverUnavailable')}
       action={
         <Button variant="outline" size="sm" onClick={() => void load()}>
@@ -210,20 +212,25 @@ export default function ExplorePage() {
   );
   const reload = <IconButton icon="refresh" label={t('floatingChat.requestUnblock.refreshButton')} onClick={refresh} disabled={!tab || list.busy} />;
 
+  const about = !!tab?.publisherId && get('publication') === tab.publisherId;
   const headlines = (
     <>
       {tab?.kind === 'publication' && tab.publisherId && (
-        <button
-          type="button"
-          onClick={() => {
-            if (!setup.blocked('publication')) go({ ...CLOSED, publication: tab.publisherId! });
-          }}
-          className="flex min-h-12 w-full shrink-0 cursor-pointer items-center gap-3 border-b border-line px-3 text-start text-body hover:bg-raised"
-        >
-          <Icon name="info-outline" size={20} className="shrink-0 text-ink-2" />
-          <span className="min-w-0 flex-1">{t('publicationPage.aboutSourceA11y', { source: tab.label })}</span>
-          <Icon name="chevron-right" size={18} className="shrink-0 rtl:-scale-x-100" />
-        </button>
+        <div className="shrink-0 px-1 md:px-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (!setup.blocked('publication')) go({ ...CLOSED, publication: tab.publisherId! });
+            }}
+            aria-current={about || undefined}
+            className={cn('relative flex min-h-12 w-full cursor-pointer items-center gap-3 border-b border-line px-3 text-start text-body hover:bg-raised', about && 'bg-raised')}
+          >
+            {about && <span aria-hidden className="pointer-events-none absolute inset-y-3 start-0 w-0.5 bg-ink" />}
+            <Icon name="info-outline" size={20} className="shrink-0 text-ink-2" />
+            <span className="min-w-0 flex-1">{t('publicationPage.aboutSourceA11y', { source: tab.label })}</span>
+            <Icon name="chevron-right" size={18} className="shrink-0 rtl:-scale-x-100" />
+          </button>
+        </div>
       )}
       <SetupArea name="explore.list">
         {tab ? (
@@ -231,7 +238,7 @@ export default function ExplorePage() {
         ) : !tabs ? (
           failed ? null : <RowSkeleton count={5} />
         ) : (
-          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
             <EmptyScene kind="publication" />
             <p className="text-title">{t('explore.noPublications')}</p>
             {!adding && (
@@ -249,7 +256,8 @@ export default function ExplorePage() {
     id: 'reader',
     label: t('web.article.pane'),
     node: <ReaderPane preview={preview ? { id: preview } : null} />,
-    empty: !reading && !preview && !(shows && !!tab && !list.page && !list.error),
+    // The third pane keeps its place while the tabs and the first list load.
+    empty: !reading && !preview && !(shows && ((!tabs && !failed) || (!!tab && !list.page && !list.error))),
     parent: () => go(CLOSED),
   };
 
@@ -261,48 +269,42 @@ export default function ExplorePage() {
             <div className="flex w-full min-w-0 flex-col gap-2">
               <div className="flex min-h-11 items-center gap-2">
                 {adding ? (
-                  // The matches lie under the chips.
+                  // The matches lie under the chips, when there are any.
                   <SetupArea name="explore.add" className="w-full" light={false}>
-                    {addField({ panelClassName: 'mt-14' })}
+                    {addField({ panelClassName: own.length ? 'mt-14' : undefined })}
                   </SetupArea>
                 ) : (
                   <>
                     <SetupArea name="other">
                       <IconButton icon="search" label={t('world.search.placeholder')} onClick={search} />
                     </SetupArea>
-                    {sides(true)}
+                    {sides}
                     {addButton}
                   </>
                 )}
               </div>
               {own.length > 0 && (
-                <SetupArea name="explore.tabs">
-                  <ChipRow
-                    label={t(`explore.sides.${side}`)}
-                    value={tab?.id ?? null}
-                    chips={own.map((x) => ({ id: x.id, label: x.label, removable: x.removable, ...tabMark(x) }))}
-                    onPick={(id) => pick(own.findIndex((x) => x.id === id))}
-                    onRemove={(id) => void remove(own.find((x) => x.id === id)!)}
-                    onMove={move}
-                  />
-                </SetupArea>
+                <div className="flex items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    <SetupArea name="explore.tabs">
+                      <ChipRow
+                        label={t(`explore.sides.${side}`)}
+                        value={tab?.id ?? null}
+                        chips={own.map((x) => ({ id: x.id, label: x.label, removable: x.removable, ...tabMark(x) }))}
+                        onPick={(id) => pick(own.findIndex((x) => x.id === id))}
+                        onRemove={(id) => void remove(own.find((x) => x.id === id)!)}
+                        onMove={move}
+                      />
+                    </SetupArea>
+                  </div>
+                  {sortMenu}
+                  {reload}
+                </div>
               )}
             </div>
           }
         />
-        {failed && !tabs ? (
-          failedTabs
-        ) : (
-          <>
-            {tab && (
-              <div className="flex min-h-9 shrink-0 items-center justify-between px-3">
-                <span>{sortMenu}</span>
-                {reload}
-              </div>
-            )}
-            {headlines}
-          </>
-        )}
+        {failed && !tabs ? failedTabs : headlines}
       </>
     );
     return <Panes depth={reading ? 1 : 0} levels={[{ id: 'explore', label: t('tabs.exploreTitle'), node: main }, reader]} />;
@@ -310,51 +312,67 @@ export default function ExplorePage() {
 
   // In setup the field and its matches are the second pane.
   const asked = setup.on && adding;
+  // One field at a time: search is away while something is being added.
   const menu = (
     <>
-      <PaneHeader
-        start={
-          <div className="flex w-full min-w-0 items-center gap-2">
-            {adding && !asked ? (
-              addField({})
-            ) : (
-              <>
-                {sides(false)}
-                {addButton}
-              </>
-            )}
-          </div>
-        }
-      />
-      <SetupArea name="other">
-        <button type="button" onClick={search} className="mx-4 mb-2 flex min-h-10 w-[calc(100%-2rem)] shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-start text-body text-ink-3 hover:border-ink-3">
-          <Icon name="search" size={18} />
-          <span className="min-w-0 truncate">{t('world.search.placeholder')}</span>
-        </button>
-      </SetupArea>
+      <PaneHeader start={<div className="flex w-full min-w-0">{sides}</div>} />
+      {!asked && (
+        <div className="flex shrink-0 items-center justify-end gap-2 px-5 pb-2">
+          {adding ? (
+            addField({})
+          ) : (
+            <>
+              <div className="min-w-0 flex-1">
+                <SetupArea name="other">
+                  <button type="button" onClick={search} className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-start text-body text-ink-3 hover:border-ink-3">
+                    <Icon name="search" size={18} />
+                    <span className="min-w-0 truncate">{t('world.search.placeholder')}</span>
+                  </button>
+                </SetupArea>
+              </div>
+              {addButton}
+            </>
+          )}
+        </div>
+      )}
       {tabs ? (
         <SetupArea name="explore.tabs">
           <TabList label={t(`explore.sides.${side}`)} tabs={own} open={at} onPick={pick} onRemove={(x) => void remove(x)} onMove={move} />
         </SetupArea>
-      ) : failed ? (
-        failedTabs
       ) : (
-        <RowSkeleton count={4} />
+        !failed && <RowSkeleton count={4} />
       )}
     </>
   );
   const second = asked ? (
-    <SetupArea name="explore.add" light={false}>
-      <div className="p-4">{addField({ inline: true })}</div>
-    </SetupArea>
+    <>
+      <SetupArea name="explore.add" light={false}>
+        <div className="p-4">{addField({ inline: side !== 'places' })}</div>
+      </SetupArea>
+      {/* World's news stands under the first question, as on the phone. */}
+      {side === 'places' && headlines}
+    </>
+  ) : failed && !tabs ? (
+    failedTabs
   ) : (
     <>
-      <PaneHeader title={tab?.label} start={sortMenu} end={tab && reload} />
+      <PaneHeader
+        title={tab?.label}
+        end={
+          tab && (
+            <>
+              {sortMenu}
+              {reload}
+            </>
+          )
+        }
+      />
       {headlines}
     </>
   );
   return (
     <Panes
+      template="explore"
       depth={reading ? 2 : get('tab') !== null || asked ? 1 : 0}
       levels={[
         { id: 'tabs', label: t(`explore.sides.${side}`), node: menu },

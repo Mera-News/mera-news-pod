@@ -38,7 +38,7 @@ export function PillSwitch<T extends string>({ label, value, options, onChange, 
             aria-selected={o.value === value}
             tabIndex={o.value === value ? 0 : -1}
             onClick={() => onChange(o.value)}
-            className={cn('relative flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-body font-semibold active:opacity-85', !fill && 'md:min-w-30', o.value === value ? 'text-on-accent' : 'text-ink-2')}
+            className={cn('relative flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-1 text-body font-semibold active:opacity-85', !fill && 'md:min-w-30', o.value === value ? 'text-on-accent' : 'text-ink-2')}
           >
             {o.icon && <Icon name={o.icon} size={18} />}
             <span className="truncate">{o.label}</span>

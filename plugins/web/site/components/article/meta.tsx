@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import type { ArticleView } from '@/lib/api';
 import { age, flag, languageName, useNow } from '@/lib/format';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import { useOpenPublication } from './actions';
 
 /** The publication's name: a button to its page inside the site, or plain text. */
@@ -29,27 +30,30 @@ export function PublicationName({ a, plain, info }: { a: ArticleView; plain?: bo
 
 function Place({ a }: { a: ArticleView }) {
   return (
-    <span className="@container flex min-w-0 items-center justify-end gap-1">
-      {/* The place gives all its room before the language gives any, and goes when only a letter would be left. */}
-      {a.place && <span className="hidden shrink-[9999] truncate @min-[100px]:block">{a.place}</span>}
+    <span className="flex items-center justify-end gap-1">
+      {/* The publication's name comes first: a narrow card has the flag alone. */}
+      {a.place && <span className="hidden max-w-40 truncate @min-[420px]:block">{a.place}</span>}
       {a.country && <span aria-hidden className="shrink-0">{flag(a.country)}</span>}
-      {a.lang !== 'und' && <span className="max-w-24 truncate">{languageName(a.lang)}</span>}
+      {a.lang !== 'und' && <span className={cn('max-w-24 truncate', a.country && 'sr-only @min-[340px]:not-sr-only')}>{languageName(a.lang)}</span>}
     </span>
   );
 }
 
-/** Three slots: the publication (or a chip), the age, and where it is from. */
+/** Three slots: the publication (or a chip), the age, and where it is from. `chip` false: no publication, and the age stands first. */
 export function MetaRow({ a, chip, plain, info, badge }: { a: ArticleView; chip?: ReactNode; plain?: boolean; info?: boolean; badge?: 'new' }) {
   useNow(); // ticks the age
   const old = age(a.publishedAt);
+  const when = (
+    <span className="flex items-center gap-1 whitespace-nowrap">
+      {old && !badge && <Icon name="schedule" size={16} />}
+      {old}
+      {badge === 'new' && <span className="rounded-full bg-positive px-2 text-chip text-on-accent">{t('feed.newBadge')}</span>}
+    </span>
+  );
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-caption font-medium text-ink-3">
-      <span className="flex min-w-0 items-center">{chip ?? <PublicationName a={a} plain={plain} info={info} />}</span>
-      <span className="flex items-center gap-1 whitespace-nowrap">
-        {old && <Icon name="schedule" size={16} />}
-        {old}
-        {badge === 'new' && <span className="rounded-full bg-positive px-2 text-chip text-on-accent">{t('feed.newBadge')}</span>}
-      </span>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 text-caption font-medium text-ink-3">
+      <span className="flex min-w-0 items-center">{chip === false ? when : (chip ?? <PublicationName a={a} plain={plain} info={info} />)}</span>
+      {chip === false ? <span /> : when}
       <Place a={a} />
     </div>
   );

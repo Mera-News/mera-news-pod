@@ -161,7 +161,8 @@ function Menu({ tab, archive, dot, open }: { tab: Tab; archive: boolean; dot: bo
       <PaneHeader title={t('tabs.library')} />
       <div className="px-2">
         <RowGroup>
-          <Row icon="bookmark-border" title={t('nav.page.saved')} onClick={() => open('saved')} end={<></>} />
+          {/* The heading of the two rows under it, which are what open. */}
+          <Row icon="bookmark-border" title={t('nav.page.saved')} />
           <Row title={t('library.saved.readLater')} current={inSaved && !archive} onClick={() => open('saved')} end={<></>} className="ps-11" />
           <Row title={t('library.saved.archive')} current={archive} onClick={() => open('saved', { view: 'archive' })} end={<></>} className="ps-11" />
           <Row icon="insights" title={t('nav.page.stats')} current={tab === 'activity'} onClick={() => open('activity')} end={<></>} />

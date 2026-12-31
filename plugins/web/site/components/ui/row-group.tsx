@@ -49,19 +49,22 @@ export interface RowProps {
   dot?: boolean;
   end?: ReactNode;
   danger?: boolean;
+  /** False: the row's page stands beside it, so no arrow. */
+  chevron?: boolean;
   className?: string;
 }
-export function Row({ icon, title, caption, value, href, onClick, current, dot, end, danger, className }: RowProps): ReactNode {
-  const cls = cn(ROW, (href || onClick) && PRESSABLE, current && 'border-s-2 border-s-ink bg-raised', className);
+export function Row({ icon, title, caption, value, href, onClick, current, dot, end, danger, chevron = true, className }: RowProps): ReactNode {
+  const cls = cn(ROW, (href || onClick) && PRESSABLE, current && 'relative bg-raised', className);
   const inner = (
     <>
+      {current && <span aria-hidden className="pointer-events-none absolute inset-y-2.5 start-0 w-0.5 bg-ink" />}
       <Line icon={icon} title={title} caption={caption} danger={danger}>
         {value !== undefined && <span className="text-body text-ink-2">{value}</span>}
         {end}
       </Line>
       {/* Amber: a row's dot says something needs the reader. */}
       {dot && <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />}
-      {(href || onClick) && !end && <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3 rtl:-scale-x-100" />}
+      {chevron && (href || onClick) && !end && <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3 rtl:-scale-x-100" />}
     </>
   );
   if (href)

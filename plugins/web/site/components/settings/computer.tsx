@@ -1,11 +1,11 @@
 'use client';
 
-// This computer: starting with it, updating, and removing Mera News.
+// This computer: starting with it, updating, and removing Mera News, on one screen.
 import { useRef, useState, type ReactNode } from 'react';
 import { Command, Problem } from '@/components/settings/ai-form';
 import { useRestarting } from '@/components/session';
 import { Button } from '@/components/ui/button';
-import { RowGroup, SwitchRow } from '@/components/ui/row-group';
+import { Row, RowGroup, SwitchRow } from '@/components/ui/row-group';
 import { Sheet } from '@/components/ui/sheet';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { useRead, useWrite, type Reads } from '@/lib/api';
@@ -17,13 +17,18 @@ const K = 'web.settings.startup';
 
 const link = 'font-semibold text-ink underline underline-offset-2';
 
-export function StartupScreen(): ReactNode {
+/** `onDone`: Mera News is gone, and so is the pod behind this page. */
+export function ComputerScreen({ onDone }: { onDone: () => void }): ReactNode {
   const read = useRead<Reads['/api/keep-running/']>('/api/keep-running/');
+  const update = useRead<Reads['/api/update/']>('/api/update/');
   const write = useWrite();
   const act = useAct();
+  const updating = useAct();
+  const restarting = useRestarting();
   const [wanted, setWanted] = useState<boolean | null>(null);
+  const [removing, setRemoving] = useState(false);
   const state = read.data;
-  const title = t(state && !state.app ? `${K}.keep` : `${K}.title`);
+  const info = update.data;
   const set = async (on: boolean) => {
     setWanted(on);
     await act.run(async () => {
@@ -32,20 +37,24 @@ export function StartupScreen(): ReactNode {
     });
     setWanted(null);
   };
+  const install = () =>
+    void updating.run(async () => {
+      await write('/api/update/', {});
+      restarting();
+    });
   const line = (text: ReactNode) => <p className="text-body text-pretty">{text}</p>;
-  const toggle = state && (
-    <RowGroup>
-      <SwitchRow title={title} on={wanted ?? state.on} disabled={act.busy} onChange={(on) => void set(on)} />
-    </RowGroup>
-  );
 
-  let body: ReactNode;
-  if (!state) body = read.error ? <Problem error={read.error} /> : <RowSkeleton count={1} />;
-  else if (state.app) body = state.available === 'yes' ? toggle : line(t(state.available === 'no_systemd' ? `${K}.noSystemd` : `${K}.otherName`));
-  else if (state.available === 'not_mac') body = line(t(`${K}.notMac`));
-  else if (state.available === 'other_agent') body = line(t(`${K}.otherAgent`));
+  // Whether the switch can be offered; else what stands in its way is said.
+  let offered = false;
+  let why: ReactNode = null;
+  if (!state) why = read.error ? <Problem error={read.error} /> : <RowSkeleton count={1} />;
+  else if (state.app) {
+    offered = state.available === 'yes';
+    if (!offered) why = line(t(state.available === 'no_systemd' ? `${K}.noSystemd` : `${K}.otherName`));
+  } else if (state.available === 'not_mac') why = line(t(`${K}.notMac`));
+  else if (state.available === 'other_agent') why = line(t(`${K}.otherAgent`));
   else if (state.available === 'not_bundled')
-    body = line(
+    why = line(
       <>
         {t(`${K}.ownPod`)}{' '}
         <a href={GUIDE} target="_blank" rel="noopener noreferrer" className={link}>
@@ -54,7 +63,7 @@ export function StartupScreen(): ReactNode {
       </>,
     );
   else if (!state.on && !state.node)
-    body = (
+    why = (
       <>
         {line(state.oldNode ? t(`${K}.oldNode`, { min: state.minNode, old: state.oldNode }) : t(`${K}.needsNode`, { min: state.minNode }))}
         {state.install ? (
@@ -72,60 +81,51 @@ export function StartupScreen(): ReactNode {
         </Button>
       </>
     );
-  else
-    body = (
-      <>
-        {toggle}
-        {state.on && state.broken && line(t(`${K}.broken`))}
-        {state.on && state.broken && state.node && (
-          <Button size="sm" className="self-start" busy={act.busy} onClick={() => void set(true)}>
-            {t(`${K}.startWith`, { version: state.node.version })}
-          </Button>
-        )}
-        {state.on && state.log && (
-          <p className="text-small break-all text-ink-2">
-            {t(`${K}.log`)} {state.log}
-          </p>
-        )}
-        {!state.on && state.copiesKey && line(t(`${K}.copiesKey`))}
-      </>
-    );
+  else offered = true;
 
   return (
-    <Screen title={title}>
-      {body}
-      <Problem error={act.error} />
-    </Screen>
-  );
-}
-
-export function UpdateScreen(): ReactNode {
-  const read = useRead<Reads['/api/update/']>('/api/update/');
-  const write = useWrite();
-  const act = useAct();
-  const restarting = useRestarting();
-  const info = read.data;
-  const update = () =>
-    void act.run(async () => {
-      await write('/api/update/', {});
-      restarting();
-    });
-  return (
-    <Screen title={t('web.settings.update.title')}>
-      {!info ? (
-        read.error ? <Problem error={read.error} /> : <RowSkeleton count={1} />
-      ) : (
+    <Screen title={t('web.settings.groups.computer')}>
+      {why}
+      {(offered || info?.supervised) && (
+        <RowGroup>
+          {offered && state && <SwitchRow title={t(state.app ? `${K}.title` : `${K}.keep`)} on={wanted ?? state.on} disabled={act.busy} onChange={(on) => void set(on)} />}
+          {info?.supervised && (
+            <>
+              <Row
+                title={info.version ? t('web.settings.update.app', { version: info.version }) : t('web.start.ai.news')}
+                caption={info.latest ? t('web.settings.update.ready') : undefined}
+                value={info.latest ? undefined : !info.version ? t('web.settings.update.unknown') : info.failed ? undefined : t('web.settings.update.current')}
+                end={
+                  info.latest ? (
+                    <Button size="sm" busy={updating.busy} onClick={install}>
+                      {t('web.settings.update.action')}
+                    </Button>
+                  ) : undefined
+                }
+              />
+              <Row danger title={t('web.settings.remove.title')} onClick={() => setRemoving(true)} />
+            </>
+          )}
+        </RowGroup>
+      )}
+      {offered && state && !state.app && (
         <>
-          <p className="text-body">{info.version ? t('web.settings.update.version', { version: info.version }) : t('web.settings.update.unknown')}</p>
-          {info.latest && <p className="text-body font-semibold">{t('web.settings.update.ready')}</p>}
-          {info.latest && (
-            <Button size="sm" className="self-start" busy={act.busy} onClick={update}>
-              {t('web.settings.update.action')}
+          {state.on && state.broken && line(t(`${K}.broken`))}
+          {state.on && state.broken && state.node && (
+            <Button size="sm" className="self-start" busy={act.busy} onClick={() => void set(true)}>
+              {t(`${K}.startWith`, { version: state.node.version })}
             </Button>
           )}
-          <Problem error={act.error ?? (info.failed ? { message: info.failed, next: '' } : null)} />
+          {state.on && state.log && (
+            <p className="text-small break-all text-ink-2">
+              {t(`${K}.log`)} {state.log}
+            </p>
+          )}
+          {!state.on && state.copiesKey && line(t(`${K}.copiesKey`))}
         </>
       )}
+      <Problem error={act.error ?? updating.error ?? update.error ?? (info?.failed ? { message: info.failed, next: '' } : null)} />
+      {removing && <RemoveSheet onClose={() => setRemoving(false)} onDone={onDone} />}
     </Screen>
   );
 }
@@ -133,11 +133,10 @@ export function UpdateScreen(): ReactNode {
 /** The step's button comes in under the pointer: a double click must not delete a profile. */
 const SURE_AFTER_MS = 600;
 
-/** Two steps before anything is deleted. `onDone`: Mera News is gone, and so is the pod behind this page. */
-export function RemoveScreen({ onDone }: { onDone: () => void }): ReactNode {
+/** Two steps before anything is deleted. Mounted when asked for, so it starts from keeping the data. */
+function RemoveSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const write = useWrite();
   const act = useAct();
-  const [open, setOpen] = useState(false);
   const [data, setData] = useState<'keep' | 'delete'>('keep');
   const [sure, setSure] = useState(false);
   const sureAt = useRef(0);
@@ -146,66 +145,56 @@ export function RemoveScreen({ onDone }: { onDone: () => void }): ReactNode {
     if (data === 'delete' && Date.now() - sureAt.current < SURE_AFTER_MS) return;
     void act.run(async () => {
       await write('/api/remove/', { deleteData: data === 'delete' });
-      setOpen(false);
+      onClose();
       onDone();
     });
   };
-  const start = () => {
-    setData('keep');
-    setSure(false);
-    setOpen(true);
-  };
   return (
-    <Screen title={t(`${R}.title`)}>
-      <Button variant="danger" size="sm" className="self-start" onClick={start}>
-        {t(`${R}.title`)}
-      </Button>
-      <Sheet
-        open={open}
-        size="small"
-        title={t(`${R}.title`)}
-        onClose={() => !act.busy && setOpen(false)}
-        footer={
-          <>
-            <Button variant="outline" disabled={act.busy} onClick={() => setOpen(false)}>
-              {t('common.cancel')}
+    <Sheet
+      open
+      size="small"
+      title={t(`${R}.title`)}
+      onClose={() => !act.busy && onClose()}
+      footer={
+        <>
+          <Button variant="outline" disabled={act.busy} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          {data === 'keep' ? (
+            <Button busy={act.busy} onClick={remove}>
+              {t(`${R}.action`)}
             </Button>
-            {data === 'keep' ? (
-              <Button busy={act.busy} onClick={remove}>
-                {t(`${R}.action`)}
-              </Button>
-            ) : sure ? (
-              <Button key="sure" variant="danger" busy={act.busy} onClick={remove}>
-                {t(`${R}.deleteAction`)}
-              </Button>
-            ) : (
-              <Button key="step" variant="danger" onClick={() => {
-                sureAt.current = Date.now();
-                setSure(true);
-              }}>
-                {t(`${R}.deleteStep`)}
-              </Button>
-            )}
-          </>
-        }
-      >
-        <Radios
-          list
-          disabled={act.busy}
-          label={t(`${R}.title`)}
-          value={data}
-          options={[
-            { value: 'keep', label: t(`${R}.keep`) },
-            { value: 'delete', label: t(`${R}.delete`) },
-          ]}
-          onChange={(v: 'keep' | 'delete') => {
-            setData(v);
-            setSure(false);
-          }}
-        />
-        {data === 'keep' && <p className="px-3 pt-2 text-small text-ink-2">{t(`${R}.keepHint`)}</p>}
-        <Problem error={act.error} />
-      </Sheet>
-    </Screen>
+          ) : sure ? (
+            <Button key="sure" variant="danger" busy={act.busy} onClick={remove}>
+              {t(`${R}.deleteAction`)}
+            </Button>
+          ) : (
+            <Button key="step" variant="danger" onClick={() => {
+              sureAt.current = Date.now();
+              setSure(true);
+            }}>
+              {t(`${R}.deleteStep`)}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <Radios
+        list
+        disabled={act.busy}
+        label={t(`${R}.title`)}
+        value={data}
+        options={[
+          { value: 'keep', label: t(`${R}.keep`) },
+          { value: 'delete', label: t(`${R}.delete`) },
+        ]}
+        onChange={(v: 'keep' | 'delete') => {
+          setData(v);
+          setSure(false);
+        }}
+      />
+      {data === 'keep' && <p className="px-3 pt-2 text-small text-ink-2">{t(`${R}.keepHint`)}</p>}
+      <Problem error={act.error} />
+    </Sheet>
   );
 }

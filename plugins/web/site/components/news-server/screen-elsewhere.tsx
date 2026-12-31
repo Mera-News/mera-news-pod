@@ -2,7 +2,8 @@
 
 // The News server screen of the Mera News server, and of any other one: only what is known of it.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MeraMark, OfflineMark } from '@/components/glyphs/mera-mark';
+import { EmptyScene } from '@/components/glyphs/empty-scene';
+import { LightSwitch, MeraMark, OfflineMark } from '@/components/glyphs/mera-mark';
 import { HexRing } from '@/components/motion/hex-ring';
 import { useConnection } from '@/components/session';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -75,7 +76,7 @@ export function ElsewhereScreen({ health, server, source, reload }: { health: Ne
   let buttons: ReactNode = null;
   if (state === 'checking') mark = <HexRing size={40} label="" />;
   else if (state === 'unreachable' || state === 'noNews') {
-    if (state === 'unreachable') mark = <OfflineMark size={96} />;
+    mark = state === 'unreachable' ? <OfflineMark size={96} /> : <EmptyScene kind="failed" size={96} />;
     lines = [stops ? problemText(health, stops) : null];
     buttons =
       stops &&
@@ -92,9 +93,11 @@ export function ElsewhereScreen({ health, server, source, reload }: { health: Ne
         ),
       );
   } else if (state === 'stale') {
+    mark = <LightSwitch on={false} />;
     lines = [t(`${S}.line.stale`, { ago: ago(String(problem('stale')?.vars.at)) }), !mera && t(`${S}.line.stillFetching`)];
     buttons = checkAgain('main');
   } else if (state === 'notReading') {
+    mark = <LightSwitch on={false} />;
     const at = String(problem('not_read')?.vars.at ?? '');
     lines = [health.read?.paused ? t('web.newsServer.sign.paused') : at ? t(`${S}.line.notRead`, { ago: ago(at) }) : t('web.newsServer.sign.notReadYet')];
     buttons = health.read?.paused ? button(t('web.newsServer.sign.openReading'), toReading) : readNow;
@@ -105,7 +108,8 @@ export function ElsewhereScreen({ health, server, source, reload }: { health: Ne
     lines = [at ? t(`${S}.line.newest`, { name, ago: ago(at) }) : t(`${S}.line.server`, { name })];
     buttons = (
       <>
-        {readNow}
+        {/* The status card beside this one reads Mera News already. */}
+        {!mera && readNow}
         {checkAgain('text')}
       </>
     );

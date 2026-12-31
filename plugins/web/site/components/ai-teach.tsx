@@ -19,8 +19,8 @@ const k = 'web.start.ai';
 const CARD = 'rounded-group bg-surface p-4';
 const PICK = `${CARD} cursor-pointer text-start text-title hover:bg-raised`;
 
-/** Teaches the person what an AI service is for and how to get one, in plain words. `onConnected`: an AI agent was connected, and it picks. */
-export function AiTeach({ onDone, onSkip, onConnected }: { onDone: () => void; onSkip: () => void; onConnected: () => void }) {
+/** Teaches the person what an AI service is for and how to get one, in plain words. `onSkip`: the first run's way on without one. `onConnected`: an AI agent was connected, and it picks. */
+export function AiTeach({ onDone, onSkip, onConnected }: { onDone: () => void; onSkip?: () => void; onConnected: () => void }) {
   const [step, setStep] = useState<'found' | 'ask' | 'yes' | 'no' | 'local' | 'provider'>('found');
   // Left by the reader, not because nothing was found: then there is a list to go back to.
   const [left, setLeft] = useState(false);
@@ -28,20 +28,27 @@ export function AiTeach({ onDone, onSkip, onConnected }: { onDone: () => void; o
     setLeft(byReader);
     setStep('ask');
   }, []);
+  // In the first run this is half of the page; in Settings the pane has its own title.
+  const heading = onSkip ? 'text-page' : 'text-title';
+  const without = onSkip && (
+    <Button variant="text" onClick={onSkip}>
+      {t(`${k}.without`)}
+    </Button>
+  );
   return (
-    <div className="flex max-w-[60ch] flex-col gap-4">
-      {step === 'found' && <Found onDone={onDone} onSkip={onSkip} onConnected={onConnected} onOther={ask} />}
+    <div className="flex flex-col gap-4 min-[1024px]:max-w-[60ch]">
+      {step === 'found' && <Found heading={heading} onDone={onDone} onSkip={onSkip} onConnected={onConnected} onOther={ask} />}
       {step === 'ask' && (
         <>
-          <p className="text-title">{t(`${k}.question`)}</p>
+          <p className={heading}>{t(`${k}.question`)}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => setStep('yes')}>{t(`${k}.yes`)}</Button>
             <Button variant="outline" onClick={() => setStep('no')}>
               {t(`${k}.no`)}
             </Button>
-            <Button variant="text" onClick={onSkip}>
-              {t(`${k}.without`)}
-            </Button>
+          </div>
+          <div className="-ms-4 flex flex-wrap items-center gap-2">
+            {without}
             {left && (
               <Button variant="text" onClick={() => setStep('found')}>
                 {t('common.back')}
@@ -59,10 +66,8 @@ export function AiTeach({ onDone, onSkip, onConnected }: { onDone: () => void; o
           <button type="button" onClick={() => setStep('provider')} className={PICK}>
             {t(`${k}.provider`)}
           </button>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="text" onClick={onSkip}>
-              {t(`${k}.without`)}
-            </Button>
+          <div className="-ms-4 flex flex-wrap items-center gap-2">
+            {without}
             <Button variant="text" onClick={() => setStep('ask')}>
               {t('common.back')}
             </Button>
@@ -134,7 +139,7 @@ function useLocal(onDone: () => void) {
 }
 
 /** What is already on this computer, each connected with one click. With nothing found it goes on to the question. */
-function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; onSkip: () => void; onConnected: () => void; onOther: (byReader: boolean) => void }) {
+function Found({ heading, onDone, onSkip, onConnected, onOther }: { heading: string; onDone: () => void; onSkip?: () => void; onConnected: () => void; onOther: (byReader: boolean) => void }) {
   const get = useApi();
   const post = usePost();
   const { detect, providers, error, busy, use } = useLocal(onDone);
@@ -167,26 +172,27 @@ function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; o
   const card = `${CARD} flex flex-wrap items-center justify-between gap-4`;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-title">{t(`${k}.found`)}</p>
+      <p className={heading}>{t(`${k}.found`)}</p>
       <ul className="flex flex-col gap-3">
-        {apps.map((id) => (
+        {apps.map((id, i) => (
           <li key={id} className={card}>
             <div className="min-w-0 flex-1 basis-48">
               <p className="text-title">{CONNECTABLE[id]}</p>
               <p className="text-small text-ink-2">{t(`${k}.agentLine`)}</p>
             </div>
-            <Button disabled={off} aria-label={t(`${k}.connectNamed`, { name: CONNECTABLE[id] })} onClick={() => void connect(id)}>
+            {/* One filled button: the first one found. */}
+            <Button variant={i ? 'outline' : 'main'} disabled={off} aria-label={t(`${k}.connectNamed`, { name: CONNECTABLE[id] })} onClick={() => void connect(id)}>
               {t(connecting === id ? `${k}.connecting` : `${k}.connect`)}
             </Button>
           </li>
         ))}
-        {locals.map((l) => (
+        {locals.map((l, i) => (
           <li key={l.id} className={card}>
             <div className="min-w-0 flex-1 basis-48">
               <p className="text-title">{l.name}</p>
               <p className="text-small text-ink-2">{t(`${k}.localLine`)}</p>
             </div>
-            <Button disabled={off || providers.length === 0} aria-label={t(`${k}.connectNamed`, { name: l.name })} onClick={() => void use(l.id, l.name, l.models)}>
+            <Button variant={i || apps.length ? 'outline' : 'main'} disabled={off || providers.length === 0} aria-label={t(`${k}.connectNamed`, { name: l.name })} onClick={() => void use(l.id, l.name, l.models)}>
               {t(busy ? `${k}.testing` : `${k}.connect`)}
             </Button>
           </li>
@@ -197,9 +203,11 @@ function Found({ onDone, onSkip, onConnected, onOther }: { onDone: () => void; o
         <Button variant="outline" disabled={off} onClick={() => onOther(true)}>
           {t(`${k}.other`)}
         </Button>
-        <Button variant="text" disabled={off} onClick={onSkip}>
-          {t(`${k}.without`)}
-        </Button>
+        {onSkip && (
+          <Button variant="text" disabled={off} onClick={onSkip}>
+            {t(`${k}.without`)}
+          </Button>
+        )}
       </div>
     </div>
   );

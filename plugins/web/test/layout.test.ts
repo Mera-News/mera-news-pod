@@ -42,9 +42,13 @@ test('an empty level is not drawn, and the one before it takes its room', () => 
   assert.deepEqual(visibleLevels([false, false, true], 2, 2), [0, 1]);
   assert.deepEqual(visibleLevels([false, true, true], 0, 3), [0]);
   assert.deepEqual(visibleLevels([false, true], 1, 1), [0]);
-  assert.equal(columnsFor('settings', 1), 'minmax(0,1fr)');
-  assert.equal(columnsFor('settings', 2), '280px minmax(0,1fr)');
-  assert.deepEqual([2, 3].map((n) => columnsFor('menu', n).split(' ')[0]), ['200px', '200px']);
+  assert.equal(columnsFor('settings', [1], 1), 'minmax(0,1fr)');
+  assert.equal(columnsFor('settings', [0, 1], 2), '280px minmax(0,1fr)');
+  // A list and its own page, the menu out of sight: 280 px would squeeze the list.
+  assert.equal(columnsFor('settings', [1, 2], 2), columnsFor('default', [1, 2], 2));
+  // Explore's list keeps its width when the third pane has nothing to show.
+  assert.equal(columnsFor('explore', [0, 1], 3).split(' ')[0], columnsFor('explore', [0, 1, 2], 3).split(' ')[0]);
+  assert.deepEqual([[0, 1], [0, 1, 2]].map((shown) => columnsFor('menu', shown, 3).split(' ')[0]), ['200px', '200px']);
 });
 
 test('before first paint the page is dark unless the reader chose, and stands still when asked', () => {

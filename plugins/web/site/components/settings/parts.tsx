@@ -1,7 +1,7 @@
 'use client';
 
 // The small shared pieces of the Settings screens.
-import { createContext, useContext, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { asError } from '@/components/settings/ai-form';
 import { ApiError } from '@/components/session';
 import { PaneHeader } from '@/components/shell/panes';
@@ -69,13 +69,17 @@ export function Radios<T extends string | number>({
   onChange,
   list,
   disabled,
+  under,
 }: {
   label: string;
   value: T | null;
-  options: { value: T; label: string; glyph?: ReactNode }[];
+  /** `note`: said at the end of a list's row. */
+  options: { value: T; label: string; glyph?: ReactNode; note?: string }[];
   onChange: (value: T) => void;
   list?: boolean;
   disabled?: boolean;
+  /** Stands under the chosen row of a list. */
+  under?: ReactNode;
 }) {
   const name = useId();
   return (
@@ -83,22 +87,25 @@ export function Radios<T extends string | number>({
       <legend className="sr-only">{label}</legend>
       <div className={list ? 'flex flex-col' : 'flex flex-wrap gap-1.5'}>
         {options.map((o) => (
-          <label
-            key={o.value}
-            className={cn(
-              'flex cursor-pointer items-center gap-2 border has-focus-visible:outline-2 has-focus-visible:outline-ink',
-              list
-                ? 'min-h-12 rounded-chip border-transparent px-3 text-body hover:border-ink-3 hover:bg-raised'
-                : 'min-h-11 flex-1 basis-24 flex-col justify-center gap-0.5 rounded-group border-line px-3 py-1.5 text-center text-body font-semibold hover:border-ink-3 has-checked:border-ink has-checked:bg-ink has-checked:text-on-accent',
-              // Two and two on a phone, never three and one.
-              !list && options.length === 4 && 'max-md:basis-[40%]',
-            )}
-          >
-            <input type="radio" className="sr-only" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
-            {o.glyph}
-            <span className={list ? 'min-w-0 flex-1' : 'min-w-0 break-words'}>{o.label}</span>
-            {list && o.value === value && <Icon name="check" size={18} className="shrink-0" />}
-          </label>
+          <Fragment key={o.value}>
+            <label
+              className={cn(
+                'flex cursor-pointer items-center gap-2 border has-focus-visible:outline-2 has-focus-visible:outline-ink',
+                list
+                  ? 'min-h-12 rounded-chip border-transparent px-3 text-body hover:border-ink-3 hover:bg-raised'
+                  : 'min-h-11 flex-1 basis-24 flex-col justify-center gap-0.5 rounded-group border-line px-3 py-1.5 text-center text-body font-semibold hover:border-ink-3 has-checked:border-ink has-checked:bg-ink has-checked:text-on-accent',
+                // Two and two on a phone, never three and one.
+                !list && options.length === 4 && 'max-md:basis-[40%]',
+              )}
+            >
+              <input type="radio" className="sr-only" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
+              {o.glyph}
+              <span className={list ? 'min-w-0 flex-1' : 'min-w-0 break-words'}>{o.label}</span>
+              {o.note && <span className="text-small text-ink-2">{o.note}</span>}
+              {list && o.value === value && <Icon name="check" size={18} className="shrink-0" />}
+            </label>
+          {under && o.value === value && <div className="flex min-w-0 flex-col gap-3 px-3 pt-1 pb-3">{under}</div>}
+          </Fragment>
         ))}
       </div>
     </fieldset>

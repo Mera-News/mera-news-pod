@@ -94,17 +94,17 @@ export function Shot({ src, className }: { src: string | null; className: string
 /** The 2 px rule of the row whose article is open, or shown unasked, in the pane beside. */
 function Rule({ selected }: { selected?: boolean | 'preview' }) {
   if (!selected) return null;
-  return <span aria-hidden className={cn('pointer-events-none absolute inset-y-3 start-0 w-0.5', selected === 'preview' ? 'bg-ink-3' : 'bg-ink')} />;
+  return <span aria-hidden className={cn('pointer-events-none absolute inset-y-3 start-0 z-10 w-0.5', selected === 'preview' ? 'bg-ink-3' : 'bg-ink')} />;
 }
 
-function MoreReports({ count }: { count: number | null | undefined }) {
+function MoreReports({ count, className }: { count: number | null | undefined; className?: string }) {
   if (count === null || count === undefined) return null;
   return (
-    // Its height stays at 0, so a report that arrives moves nothing.
-    <p className={cn('flex items-center justify-end gap-1 text-caption text-ink-3', !count && 'invisible')}>
-      <Icon name="layers" size={16} />
+    // Its room stays at 0, so a report that arrives moves nothing.
+    <span className={cn('flex items-center gap-1 text-caption text-ink-3', !count && 'invisible', className)}>
+      <Icon name="layers" size={16} className="shrink-0" />
       {t('feed.moreReports', { count })}
-    </p>
+    </span>
   );
 }
 
@@ -131,7 +131,7 @@ function Frame({
   return (
     <article
       onContextMenu={onMenu}
-      className={cn('@container relative has-[>.open:focus-visible]:outline-2 has-[>.open:focus-visible]:outline-solid has-[>.open:focus-visible]:outline-info', className, dimmed && 'opacity-55')}
+      className={cn('@container relative isolate has-[>.open:focus-visible]:outline-2 has-[>.open:focus-visible]:outline-solid has-[>.open:focus-visible]:outline-info', className, dimmed && 'opacity-55')}
     >
       <button type="button" className="open absolute inset-0 rounded-[inherit] outline-none" aria-label={label} aria-current={selected === true || undefined} onClick={onOpen} />
       <Rule selected={selected} />
@@ -145,6 +145,8 @@ const atPointer = (open: ArticleActions['openMenu']) => (e: MouseEvent) => {
   open({ x: e.clientX, y: e.clientY });
 };
 
+const CARD = 'overflow-hidden rounded-card border border-line bg-surface hover:border-ink-3';
+
 function Large(props: ArticleCardProps) {
   const { surface, selected, badge, reserveNote, moreReports, showPublication = true, sources } = props;
   const actions = useArticleActions(props.a, surface, { extra: props.extraMenu });
@@ -153,7 +155,7 @@ function Large(props: ArticleCardProps) {
   return (
     <>
       <Frame
-        className="overflow-hidden rounded-card border border-line bg-surface hover:border-ink-3"
+        className={cn(CARD, selected === true && 'border-ink hover:border-ink')}
         label={spokenLabel(a, { note: true, moreReports, badge })}
         selected={selected}
         dimmed={props.dimmed ?? (surface === 'feed' && a.feedback)}
@@ -162,17 +164,17 @@ function Large(props: ArticleCardProps) {
       >
         <Shot src={a.image} className="h-48 w-full object-cover" />
         <div className="flex flex-col gap-2 p-4">
-          <MetaRow a={a} badge={badge} chip={showPublication ? undefined : <span />} />
+          <MetaRow a={a} badge={badge} chip={showPublication ? undefined : false} />
           <h3 dir="auto" className="text-headline text-pretty text-ink">
             {headline(a)}
           </h3>
           {pick?.filtered && <p className="text-small text-warning">{t('notInterested.cardExemptLabel', { filter: pick.filtered })}</p>}
-          {pick && <Reason note={pick.note} level={pick.level} lines={surface === 'feed' || reserveNote ? 4 : undefined} />}
+          {pick && <Reason note={pick.note} level={pick.level} lines={reserveNote ? 2 : undefined} />}
           <div className="flex items-center justify-evenly">
             <ActionButtons actions={actions} />
           </div>
           <Sources count={sources} />
-          <MoreReports count={moreReports} />
+          <MoreReports count={moreReports} className="justify-end" />
         </div>
       </Frame>
       {actions.element}
@@ -186,41 +188,52 @@ function Small(props: ArticleCardProps & { framed: boolean; publicationOpens?: b
   const a = { ...props.a, ...actions.article };
   const level = isPick(a) ? a.level : null;
   const filtered = isPick(a) ? a.filtered : null;
+  const says = (level && showPublication) || !!label || !!sources || typeof moreReports === 'number';
+  // As in the app, a search result has no menu.
+  const more = surface !== 'search' && (
+    <ActionButton label={t('articleMenu.openA11y')} onClick={(el) => actions.openMenu(el)}>
+      <Icon name="more-horiz" size={16} />
+    </ActionButton>
+  );
+  // The headline's own line takes the menu when no picture stands there and the foot would say nothing.
+  const foot = says || (!!a.image && !!more);
   return (
     <>
       <Frame
         // The third ink turns second on a raised row: it is too faint there.
-        className={framed ? 'overflow-hidden rounded-card border border-line bg-surface hover:border-ink-3' : cn('border-b border-line hover:bg-raised', selected === true && 'bg-raised [&_.text-ink-3]:text-ink-2')}
+        className={framed ? cn(CARD, selected === true && 'border-ink hover:border-ink') : cn('border-b border-line last-of-type:border-b-0 hover:bg-raised', selected === true && 'bg-raised [&_.text-ink-3]:text-ink-2')}
         label={spokenLabel(a, { moreReports, badge, label })}
         selected={selected}
         dimmed={props.dimmed ?? (surface === 'feed' && a.feedback)}
         onOpen={props.onOpen}
-        // As in the app, a search result has no menu.
         onMenu={surface === 'search' ? undefined : atPointer(actions.openMenu)}
       >
         <div className="flex flex-col gap-2 p-3">
-          <MetaRow a={a} badge={badge} plain={!publicationOpens} chip={level ? <LevelChip level={level} /> : showPublication ? undefined : <span />} />
-          <div className="flex items-start gap-3">
-            <h3 dir="auto" className="line-clamp-4 min-w-0 flex-1 text-body font-semibold text-pretty text-ink @min-[408px]:line-clamp-3 @min-[408px]:text-title">
-              {headline(a)}
-            </h3>
+          <MetaRow a={a} badge={badge} plain={!publicationOpens} chip={level ? <LevelChip level={level} /> : showPublication ? undefined : false} />
+          <div className="flex gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex items-start gap-2">
+                <h3 dir="auto" className="line-clamp-4 min-w-0 flex-1 text-body font-semibold text-pretty text-ink @min-[408px]:line-clamp-3 @min-[408px]:text-title">
+                  {headline(a)}
+                </h3>
+                {!foot && more && <span className="-my-1.5 -me-1.5">{more}</span>}
+              </div>
+              {filtered && <p className="text-small text-warning">{t('notInterested.cardExemptLabel', { filter: filtered })}</p>}
+              {foot && (
+                <div className="mt-auto flex min-h-6 items-center justify-between gap-2 text-caption text-ink-3">
+                  {/* The publication stands here when the chip took its place above. */}
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    {level && showPublication && <PublicationName a={a} plain={!publicationOpens} />}
+                    {label && <span>{label}</span>}
+                    <Sources count={sources} />
+                    <MoreReports count={moreReports} />
+                  </span>
+                  {more && <span className="-my-1.5">{more}</span>}
+                </div>
+              )}
+            </div>
             <Shot src={a.image} className="size-20 shrink-0 rounded-group object-cover @min-[408px]:size-[105px]" />
           </div>
-          {filtered && <p className="text-small text-warning">{t('notInterested.cardExemptLabel', { filter: filtered })}</p>}
-          <div className="flex min-h-6 items-center justify-between gap-2 text-caption text-ink-3">
-            {/* The publication stands here when the chip took its place above. */}
-            <span className="flex min-w-0 items-center gap-2">
-              {level && showPublication && <PublicationName a={a} plain={!publicationOpens} />}
-              {label && <span className="shrink-0">{label}</span>}
-              <Sources count={sources} />
-            </span>
-            {surface !== 'search' && (
-              <ActionButton label={t('articleMenu.openA11y')} onClick={(el) => actions.openMenu(el)}>
-                <Icon name="more-horiz" size={16} />
-              </ActionButton>
-            )}
-          </div>
-          <MoreReports count={moreReports} />
         </div>
       </Frame>
       {actions.element}

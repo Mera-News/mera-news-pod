@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { EmptyScene } from '@/components/glyphs/empty-scene';
 import { LightSwitch } from '@/components/glyphs/mera-mark';
+import { StateGlyph } from '@/components/glyphs/state-glyph';
 import { DownloadRing } from '@/components/motion/download-ring';
 import { FeedWall } from '@/components/motion/feed-wall';
 import { HexRing } from '@/components/motion/hex-ring';
@@ -19,6 +20,7 @@ import { number } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { megabytes } from '@/lib/news-cost';
 import { nextMove, saveDraft, type Draft, type Move } from '@/lib/news-setup';
+import { cn } from '@/lib/utils';
 import { LONG_LIST } from './screen-data';
 import { asError, Footer, Problem, Screen } from './setup-parts';
 
@@ -64,37 +66,33 @@ interface Stage {
   picture: ReactNode;
   title: string;
   line?: string;
+  /** Work with nothing to count: a small ring turns before the title. */
+  spin?: boolean;
 }
 
-const ring = (done: number | null, of: number | null) => (of && done !== null && done < of ? <DownloadRing value={done / of} /> : <Full />);
-function Full() {
-  return (
-    <span className="relative inline-flex">
-      <DownloadRing value={1} />
-      <HexRing size={16} label="" className="absolute -right-1 -bottom-1" />
-    </span>
-  );
-}
+const PICTURE = 132;
+const full = <DownloadRing size={PICTURE} value={1} />;
+const ring = (done: number | null, of: number | null) => (of && done !== null && done < of ? { picture: <DownloadRing size={PICTURE} value={done / of} /> } : { picture: full, spin: true });
 const ofMb = (a: number, b: number) => t(`${k}.of`, { a: number(megabytes(a)), b: number(megabytes(b)) });
 
 function stageOf(server: NewsServerView | null, sources: SourcesReply | null, adding: { done: number; total: number } | null, now: number): Stage {
   if (!server || server.state === 'not_downloaded' || server.state === 'downloading') {
     const done = server?.doneBytes ?? 0;
-    return { picture: <DownloadRing value={server?.bytes ? done / server.bytes : 0} />, title: t(`${k}.downloading`), line: server?.bytes ? ofMb(done, server.bytes) : undefined };
+    return { picture: <DownloadRing size={PICTURE} value={server?.bytes ? done / server.bytes : 0} />, title: t(`${k}.downloading`), line: server?.bytes ? ofMb(done, server.bytes) : undefined };
   }
-  if (server.state !== 'downloaded') return { picture: <Full />, title: t(`${k}.installing`) };
+  if (server.state !== 'downloaded') return { picture: full, spin: true, title: t(`${k}.installing`) };
   if (adding)
     return {
-      picture: <LightSwitch on />,
+      picture: <LightSwitch size={PICTURE} on />,
       title: t(`${k}.adding`),
       line: adding.total > CHUNK ? t(`${k}.addingOf`, { a: number(adding.done), b: number(adding.total) }) : undefined,
     };
-  if (server.running !== 'ready' || !sources) return { picture: <LightSwitch on play />, title: t(`${k}.starting`) };
+  if (server.running !== 'ready' || !sources) return { picture: <LightSwitch size={PICTURE} on play />, title: t(`${k}.starting`) };
   const { model, ingest } = sources.status;
   if (model.state !== 'ready' && !ingest?.feedsDone) {
     if (model.state === 'downloading')
-      return { picture: ring(model.doneBytes, model.totalBytes), title: t(`${k}.model`), line: model.doneBytes !== null && model.totalBytes !== null ? ofMb(model.doneBytes, model.totalBytes) : undefined };
-    return { picture: <Full />, title: t(`${k}.loading`) };
+      return { ...ring(model.doneBytes, model.totalBytes), title: t(`${k}.model`), line: model.doneBytes !== null && model.totalBytes !== null ? ofMb(model.doneBytes, model.totalBytes) : undefined };
+    return { picture: full, spin: true, title: t(`${k}.loading`) };
   }
   const feeds = sources.feeds.map((f) => {
     const fresh = !ingest || (f.lastFetchAt ?? '') >= ingest.startedAt;
@@ -109,16 +107,17 @@ function stageOf(server: NewsServerView | null, sources: SourcesReply | null, ad
       line = `${line}, ${t(`${k}.left`, { count: left, n: left })}`;
     }
   }
-  return { picture: <FeedWall feeds={feeds} />, title: t(`${k}.fetching`), line };
+  return { picture: <FeedWall feeds={feeds} className="mx-auto max-w-[400px]" />, title: t(`${k}.fetching`), line };
 }
 
 type RowState = 'done' | 'now' | 'waiting';
 function StepRow({ label, state, size, end }: { label: string; state: RowState; size?: number | null; end?: ReactNode }) {
   return (
-    <li className="flex min-h-10 items-center gap-3">
+    <li className={cn('flex min-h-10 items-center gap-3', state === 'waiting' && 'text-ink-3')}>
       <span className="inline-flex w-5 justify-center">
         {state === 'done' && <Icon name="check" size={18} className="text-positive" />}
-        {state === 'now' && <span aria-hidden className="size-2 rounded-full bg-ink" />}
+        {state === 'now' && <StateGlyph kind="tray" size={20} moving />}
+        {state === 'waiting' && <span aria-hidden className="size-2 rounded-full border border-ink-3" />}
       </span>
       <span className="min-w-0 flex-1">
         {label}
@@ -191,6 +190,19 @@ export function ProgressScreen({ draft, onNote, list, source, server, reload, on
     setAdding(null);
   };
 
+  const sendAddresses = async (addresses: string[]) => {
+    setAdding({ done: 0, total: addresses.length });
+    const failed = [...(draft.failed ?? [])];
+    for (const address of addresses) {
+      try {
+        await post('/api/sources/add/', { address, first: true });
+      } catch (e) {
+        failed.push({ address, message: asError(e).message });
+      }
+    }
+    onNote({ failed, sent: [...(draft.sent ?? []), ...addresses] });
+  };
+
   const switchSource = async () => {
     const r = await post<RestartReply>('/api/news-source/', { kind: 'own' });
     if (r.restart === 'manual') throw new ApiError(t('web.newsServer.key.manual'), '');
@@ -209,20 +221,12 @@ export function ProgressScreen({ draft, onNote, list, source, server, reload, on
           setAdding({ done: at, total: rows.length });
           await post<Writes['/api/sources/change/'][1]>('/api/sources/change/', { list: list.id!, add: rows.slice(at, at + CHUNK) });
         }
+        const pasted = draft.selection.way === 'myself' ? draft.selection.addresses.filter((a) => !draft.sent?.includes(a) && !sources?.feeds.some((f) => f.url === a)) : [];
+        if (pasted.length) await sendAddresses(pasted);
+        // One pass only: a server that keeps an address in another form must not be sent it for ever.
+        onNote({ loaded: true });
       });
-    else if (move.do === 'addresses')
-      void run(move.do, async () => {
-        setAdding({ done: 0, total: move.addresses.length });
-        const failed = [...(draft.failed ?? [])];
-        for (const address of move.addresses) {
-          try {
-            await post('/api/sources/add/', { address, first: true });
-          } catch (e) {
-            failed.push({ address, message: asError(e).message });
-          }
-        }
-        onNote({ failed, sent: [...(draft.sent ?? []), ...move.addresses] });
-      });
+    else if (move.do === 'addresses') void run(move.do, () => sendAddresses(move.addresses));
     else if (move.do === 'fetch')
       void run(move.do, async () => {
         await post('/api/sources/fetch/', { first: true });
@@ -334,7 +338,7 @@ export function ProgressScreen({ draft, onNote, list, source, server, reload, on
   const state = (ready: boolean | undefined, current: boolean): RowState => (ready ? 'done' : current ? 'now' : 'waiting');
 
   return (
-    <Screen title="" width="max-w-[640px]">
+    <Screen short title="" width="max-w-[640px]">
       <p role="status" className="sr-only">
         {done ? t(`${k}.ready`) : spoken}
       </p>
@@ -360,7 +364,10 @@ export function ProgressScreen({ draft, onNote, list, source, server, reload, on
         ) : (
           <>
             {stage.picture}
-            <h3 className="text-title">{stage.title}</h3>
+            <h3 className="flex items-center justify-center gap-2 text-page">
+              {stage.spin && <HexRing size={16} label="" />}
+              {stage.title}
+            </h3>
             {stage.line && <p className="text-ink-2 tabular-nums">{stage.line}</p>}
             {slow && (
               <div className="flex flex-wrap items-center justify-center gap-2">
@@ -374,7 +381,7 @@ export function ProgressScreen({ draft, onNote, list, source, server, reload, on
         )}
       </div>
       {!done && (
-        <ul className="border-t border-line pt-2">
+        <ul className="pt-2">
           <StepRow
             label={t(`${k}.rowServer`)}
             state={state(serverDone, true)}
@@ -425,13 +432,17 @@ export function ProgressScreen({ draft, onNote, list, source, server, reload, on
         </ul>
       )}
       <Problem error={mayGoOn ? null : read.error} />
-      {mayGoOn || done ? (
-        <Footer above={!done && <p className="text-small text-ink-2">{t(`${k}.goesOn`)}</p>}>
+      {done ? (
+        <Button className="mt-auto self-center md:mt-6" onClick={onContinue}>
+          {t('web.newsServer.continue')}
+        </Button>
+      ) : mayGoOn ? (
+        <Footer above={<p className="text-small text-ink-2">{t(`${k}.goesOn`)}</p>}>
           <Button onClick={onContinue}>{t('web.newsServer.continue')}</Button>
         </Footer>
       ) : (
         !fault && (
-          <div className="mt-auto flex flex-col gap-1 py-4 text-small text-ink-2">
+          <div className="mt-auto flex flex-col gap-1 py-4 text-small text-ink-2 md:mt-0">
             <p>{t(`${k}.restartOnce`)}</p>
             <p className="break-words">{t(`${k}.close`, { address: typeof location === 'undefined' ? '' : location.host })}</p>
           </div>

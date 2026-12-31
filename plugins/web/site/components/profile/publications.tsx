@@ -158,7 +158,6 @@ function Mine() {
                 ))}
               </ul>
             )}
-            <p className="text-small text-ink-3">{t('you.sources.footnote')}</p>
           </>
         )}
       </div>

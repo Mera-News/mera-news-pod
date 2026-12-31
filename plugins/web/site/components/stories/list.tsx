@@ -36,7 +36,7 @@ function StoryCard({ story, selected, onOpen, onStopped }: { story: FollowedStor
         e.preventDefault();
         setAt({ x: e.clientX, y: e.clientY });
       }}
-      className={cn('relative rounded-card border border-line bg-surface hover:border-ink-3', selected === true && 'bg-raised')}
+      className={cn('relative rounded-card border bg-surface', selected === true ? 'border-ink bg-raised' : 'border-line hover:border-ink-3')}
     >
       <button type="button" aria-label={label} aria-current={selected === true || undefined} onClick={onOpen} className="absolute inset-0 cursor-pointer rounded-[inherit]" />
       {selected && <span aria-hidden className={cn('pointer-events-none absolute inset-y-3 start-0 w-0.5', selected === 'preview' ? 'bg-ink-3' : 'bg-ink')} />}

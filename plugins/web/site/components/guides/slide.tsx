@@ -3,7 +3,7 @@
 // One card of a guide: its picture, its words and its exercise.
 import { useState, type ReactNode } from 'react';
 import { EmptyScene, type EmptySceneKind } from '@/components/glyphs/empty-scene';
-import { MeraMark } from '@/components/glyphs/mera-mark';
+import { LightSwitch, MeraMark } from '@/components/glyphs/mera-mark';
 import { LockMark } from '@/components/glyphs/small-marks';
 import { Land } from '@/components/motion/pane-in';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 
 /** Icons the app already has a drawing for. */
 const SCENES: Partial<Record<IconName, EmptySceneKind>> = {
+  article: 'profile',
   bookmark: 'saved',
   'check-circle': 'quiet',
   insights: 'activity',
@@ -32,7 +33,8 @@ const disc = (name: IconName) => (
 function Picture({ visual, at }: { visual: Placeholder; at: string }): ReactNode {
   if (visual.kind === 'steps')
     return (
-      <ol className="flex w-full flex-col gap-2">
+      // As tall as the other pictures, so the title under it stays where it is.
+      <ol className="flex min-h-56 w-full flex-col justify-center gap-2">
         {Array.from({ length: visual.count }, (_, i) => (
           <li key={i} className="flex items-center gap-3 rounded-chip bg-surface p-3">
             <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full border border-line text-small font-bold tabular-nums">
@@ -60,19 +62,24 @@ function Picture({ visual, at }: { visual: Placeholder; at: string }): ReactNode
     art = (
       <span className="relative grid size-32 place-items-center">
         <span className="absolute inset-0 rounded-full border border-line" />
-        {['start-1/2 -top-1.5 -ms-1.5', 'start-1 bottom-5', 'end-1 bottom-5'].map((spot) => (
-          <span key={spot} className={cn('absolute size-3 rounded-full bg-ink-3', spot)} />
-        ))}
+        {/* Once round. */}
+        <span className="absolute inset-0 animate-spin [animation-duration:1.6s] [animation-iteration-count:1] motion-reduce:animate-none [[data-motion=off]_&]:animate-none">
+          {['start-1/2 -top-1.5 -ms-1.5', 'start-1 bottom-5', 'end-1 bottom-5'].map((spot) => (
+            <span key={spot} className={cn('absolute size-3 rounded-full bg-ink-3', spot)} />
+          ))}
+        </span>
         {disc(visual.name)}
       </span>
     );
   else if (visual.name === 'lock') art = <LockMark size={96} play />;
+  else if (visual.name === 'forum') art = <MeraMark size={96} state="work" />;
+  else if (visual.name === 'computer') art = <LightSwitch size={96} on />;
   else {
     const scene = SCENES[visual.name];
     art = scene ? <EmptyScene kind={scene} size={96} /> : disc(visual.name);
   }
   return (
-    <div aria-hidden className="grid min-h-44 place-items-center rounded-group bg-surface p-4">
+    <div aria-hidden className="grid h-56 place-items-center rounded-group bg-surface p-4">
       {art}
     </div>
   );
@@ -247,7 +254,7 @@ export function Slide({ guide, slide, onDone }: { guide: Guide; slide: Card; onD
   return (
     <Land className="@container flex flex-col gap-4">
       <Picture visual={slide.visual} at={at} />
-      <h3 className="text-headline text-balance">{t(`${at}.headline`)}</h3>
+      <h3 className="text-page text-balance">{t(`${at}.headline`)}</h3>
       {/* One sorting card's text is the same line as the hint under it. */}
       {body !== t('tutorials.hintSort') && <p className="text-body text-pretty text-ink-2">{body}</p>}
       {x && (

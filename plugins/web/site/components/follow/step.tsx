@@ -3,12 +3,12 @@
 // "I want to follow ___": the app's Follow a story sheet, its article sheet (`article`) and its trending
 // sheet (`preset`). Only Done keeps a story this step followed: any other way out unfollows it.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FollowMark } from '@/components/glyphs/action-marks';
 import { StateGlyph } from '@/components/glyphs/state-glyph';
 import { KeepChoice } from '@/components/stories/keep-choice';
 import { asksFor, followable, followRows, isShort, MAX_FOLLOW, type FollowRow } from '@/components/stories/logic';
 import { BlankSentence } from '@/components/ui/blank-field';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { useRead, useWrite, type ArticleView, type OnboardingGroup, type Reads, type StoryIdea, type Writes } from '@/lib/api';
 import { headline, secureUrl } from '@/lib/article';
 import { age } from '@/lib/format';
@@ -32,7 +32,7 @@ export const keepFollow = (id: string) => void kept.add(id);
 /** The pod's limits: typed words, and the headline of an article. */
 const cut = (s: string, from?: string) => s.slice(0, from ? 500 : MAX_FOLLOW).trim();
 
-export function FollowStep({ article, preset, onClose, onFollowed }: FollowStepProps): ReactNode {
+export function FollowStep({ host, article, preset, onClose, onFollowed }: FollowStepProps): ReactNode {
   const post = useWrite();
   const setup = useSetup().on;
   const [free, setFree] = useState(!article);
@@ -44,6 +44,9 @@ export function FollowStep({ article, preset, onClose, onFollowed }: FollowStepP
   const alive = useRef(true);
   const root = useRef<HTMLDivElement>(null);
   const field = () => root.current?.querySelector('textarea')?.focus();
+
+  // Beside the list nothing else takes the focus; a dialog gives it to the field itself.
+  useEffect(() => void (host === 'pane' && requestAnimationFrame(field)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unfollow = (id: string) => void post('/api/followed/unfollow/', { id }).catch(() => toast({ tone: 'error', title: t('errors.somethingWentWrong'), body: t('trackedStories.deleteFailed') }));
   useEffect(() => {
@@ -105,7 +108,7 @@ export function FollowStep({ article, preset, onClose, onFollowed }: FollowStepP
         ) : (
           <>
             <div className="flex items-start gap-2">
-              <Icon name="check" size={24} className="mt-2.5 shrink-0 text-ink-2" />
+              <FollowMark following play className="mt-2.5 size-[24px] shrink-0 text-ink-2" />
               <h3 ref={focusOnce} tabIndex={-1} className="min-w-0 flex-1 text-sentence text-pretty outline-none">
                 {t('sheets.following', { story: chosen.label })}
               </h3>
@@ -117,9 +120,11 @@ export function FollowStep({ article, preset, onClose, onFollowed }: FollowStepP
           <div className="sticky bottom-0 flex flex-col gap-3 bg-base py-3">
             {result.state === 'followed' && <KeepChoice storyId={result.id} />}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="text" icon={preset ? undefined : 'arrow-back'} onClick={cancel}>
-                {t('common.cancel')}
-              </Button>
+              {result.state === 'followed' && (
+                <Button variant="text" onClick={cancel}>
+                  {t('trackedStories.stopFollowing')}
+                </Button>
+              )}
               <Button onClick={done}>{t('common.done')}</Button>
             </div>
           </div>
@@ -137,7 +142,7 @@ export function FollowStep({ article, preset, onClose, onFollowed }: FollowStepP
         }}
       />
     );
-  else body = <Typed typed={typed} onType={setTyped} onPick={(idea) => void follow(idea)} />;
+  else body = <Typed typed={typed} lit={setup} onType={setTyped} onPick={(idea) => void follow(idea)} />;
 
   return (
     <div ref={root} className="flex w-full max-w-[720px] flex-col gap-4.5">
@@ -202,7 +207,7 @@ function News({ storyId, onSettled }: { storyId: string; onSettled(): void }) {
   }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!settled) return <Fetching />;
   const cards = data?.groups.find((g) => g.kind === 'follow' && g.storyId === storyId)?.cards ?? [];
-  if (!cards.length) return <p className="py-6 text-center text-body text-ink-2">{t('onboarding.v2.news.watchingStory')}</p>;
+  if (!cards.length) return <p className="py-6 text-body text-ink-2">{t('onboarding.v2.news.watchingStory')}</p>;
   return (
     <div className="flex flex-col gap-2">
       {cards.map((c) => (
@@ -246,7 +251,7 @@ function PickList({ line, lineHidden, rows, loading, onPick }: { line?: string; 
 }
 
 /** The free blank: suggestions while it is empty, matches once there are words. */
-function Typed({ typed, onType, onPick }: { typed: string; onType(v: string): void; onPick(idea: StoryIdea): void }) {
+function Typed({ typed, lit, onType, onPick }: { typed: string; lit: boolean; onType(v: string): void; onPick(idea: StoryIdea): void }) {
   const text = typed.trim();
   // Return: a short text asks only then; a longer one stops waiting, and a single match follows.
   const [handed, setHanded] = useState<string | null>(null);
@@ -269,6 +274,7 @@ function Typed({ typed, onType, onPick }: { typed: string; onType(v: string): vo
   return (
     <>
       <BlankSentence
+        lit={lit && !text}
         sentence={t('onboarding.v2.follow.sentence')}
         name={t('onboarding.v2.follow.field')}
         value={typed}

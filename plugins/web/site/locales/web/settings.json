@@ -56,7 +56,6 @@
         "stays": "What you write to Mera stays on this computer.",
         "using": "{{model}} on {{host}}",
         "change": "Change",
-        "steps": "Set up an AI step by step",
         "connected": "Connected. Start a new session in your AI app and ask it for your news.",
         "saved": "Saved and working.",
         "remove": "Remove AI service",
@@ -122,11 +121,14 @@
         "addLabel": "A time to add",
         "add": "Add time",
         "remove": "Remove {{time}}",
-        "every": "Every so many minutes",
         "off": "Off",
-        "badEvery": "Use a whole number from 1 to 10080, or leave it empty.",
         "save": "Save schedule",
-        "saved": "Saved"
+        "saved": "Saved",
+        "repeat": "Repeat",
+        "hourly": "Every hour",
+        "threeHours": "Every 3 hours",
+        "everyStored_one": "Every {{count}} minute",
+        "everyStored_other": "Every {{count}} minutes"
       },
       "reading": {
         "title": "Reading",
@@ -190,11 +192,11 @@
         "copiesKey": "Your news key is saved in secrets.json in the Mera News folder, readable by you only."
       },
       "update": {
-        "title": "Update",
-        "version": "Version {{version}}",
         "unknown": "Version unknown",
         "ready": "A new version is ready",
-        "action": "Update"
+        "action": "Update",
+        "app": "Mera News {{version}}",
+        "current": "Up to date"
       },
       "remove": {
         "title": "Remove Mera News",
@@ -207,8 +209,7 @@
         "done": "Mera News was removed. You can close this tab."
       },
       "help": {
-        "copied": "Address copied",
-        "reddit": "r/meranews"
+        "copied": "Address copied"
       },
       "signOut": {
         "row": "Sign out every tab",

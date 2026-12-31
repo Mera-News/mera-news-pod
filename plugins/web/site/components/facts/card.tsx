@@ -20,25 +20,28 @@ export interface FactCardProps {
 export function FactCard({ card, onOpen, selected, onRetry, onRemove }: FactCardProps): ReactNode {
   const { words, glyph, chips, third, retry } = cardLines(card);
   return (
-    <div className={cn('relative rounded-card border bg-surface', selected === true ? 'border-ink bg-raised' : selected ? 'border-ink-3' : 'border-line hover:border-ink-3')}>
+    <div className={cn('relative rounded-card border bg-surface', selected === true ? 'border-ink bg-raised' : 'border-line hover:border-ink-3')}>
+      {selected && <span aria-hidden className={cn('pointer-events-none absolute inset-y-3 start-0 w-0.5', selected === 'preview' ? 'bg-ink-3' : 'bg-ink')} />}
       <button type="button" aria-current={selected === true || undefined} onClick={onOpen} className="block w-full cursor-pointer rounded-card p-3.5 text-start active:opacity-85">
         <span className={cn('line-clamp-2 text-body font-semibold break-words', onRemove && 'pe-9')}>{card.title}</span>
-        <span className="mt-1.5 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
-          {words && (
-            <span className="flex items-center gap-2 text-ink-2">
-              {glyph && <StateGlyph kind={glyph} size={16} moving={!!card.work || !!card.step} />}
-              {words}
-            </span>
-          )}
-          {chips.map((c) => (
-            <span key={c.level} className="flex items-center gap-1.5">
-              <span aria-hidden className={cn('size-2 rounded-full', DOT[c.level])} />
-              {c.text}
-            </span>
-          ))}
-        </span>
-        {/* Always two lines of room, so a card does not jump as its counts change. */}
-        <span className="mt-1 flex min-h-[2lh] flex-wrap content-start gap-x-1 text-small text-ink-3">
+        {(words || chips.length > 0) && (
+          <span className="mt-1.5 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
+            {words && (
+              <span className="flex items-center gap-2 text-ink-2">
+                {glyph && <StateGlyph kind={glyph} size={16} moving={!!card.work || !!card.step} />}
+                {words}
+              </span>
+            )}
+            {chips.map((c) => (
+              <span key={c.level} className="flex items-center gap-1.5">
+                <span aria-hidden className={cn('size-2 rounded-full', DOT[c.level])} />
+                {c.text}
+              </span>
+            ))}
+          </span>
+        )}
+        {/* One line of room, so a card does not jump as its counts change; two keep "Try again" clear of the words above it. */}
+        <span className={cn('mt-1 flex flex-wrap content-start gap-x-1 text-small text-ink-3', retry && onRetry ? 'min-h-[2lh]' : 'min-h-[1lh]')}>
           {third.map((part, i) => (
             <span key={part.text} className="inline-flex items-center gap-1 whitespace-nowrap">
               {part.glyph && <StateGlyph kind={part.glyph} size={16} moving />}

@@ -2,6 +2,7 @@
 
 // "Start Mera News when your computer starts?", then on to setup. Passes itself over where the question has no use.
 import { useEffect, useRef, useState } from 'react';
+import { LightSwitch } from '@/components/glyphs/mera-mark';
 import { asError, Problem } from '@/components/settings/ai-form';
 import type { ApiError } from '@/components/session';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,9 @@ export function LoginScreen({ failed, onNext }: { failed: boolean; onNext: () =>
   const [asks, setAsks] = useState<boolean | null>(null);
   if (asks === null && !keep.loading) setAsks(asksLogin(loginAsked(), keep.data));
   const passed = useRef(false);
+  // The picture answers "Yes": lit while it is pointed at, and drawn once when pressed.
+  const [lit, setLit] = useState(false);
+  const [pressed, setPressed] = useState(false);
   useEffect(() => {
     if (asks !== false || passed.current) return;
     passed.current = true;
@@ -42,22 +46,33 @@ export function LoginScreen({ failed, onNext }: { failed: boolean; onNext: () =>
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col gap-5 px-5 py-6">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-1 flex-col items-center gap-5 px-5 py-6 text-center md:flex-none">
       {asks ? (
         <>
-          <Title>{t('web.start.login.question')}</Title>
+          <LightSwitch size={132} on={lit || pressed} play={pressed} />
+          <Title className="md:whitespace-nowrap">{t('web.start.login.question')}</Title>
           <Problem error={error} />
-          <div className="mt-auto flex flex-wrap justify-end gap-2 md:mt-4 md:flex-row-reverse">
+          <div className="mt-auto flex flex-wrap justify-center gap-2 md:mt-4 md:flex-row-reverse">
             <Button variant="text" disabled={busy} onClick={() => void answer(false)}>
               {t('notificationCenter.update.notNow')}
             </Button>
-            <Button busy={busy} onClick={() => void answer(true)}>
+            <Button
+              busy={busy}
+              onPointerEnter={() => setLit(true)}
+              onPointerLeave={() => setLit(false)}
+              onFocus={() => setLit(true)}
+              onBlur={() => setLit(false)}
+              onClick={() => {
+                setPressed(true);
+                void answer(true);
+              }}
+            >
               {t('web.start.login.yes')}
             </Button>
           </div>
         </>
       ) : asks === false && failed ? (
-        <Button className="mt-auto self-end" onClick={onNext}>
+        <Button className="mt-auto" onClick={onNext}>
           {t('common.retry')}
         </Button>
       ) : (

@@ -1,7 +1,7 @@
 'use client';
 
 import { Dialog } from '@base-ui/react/dialog';
-import type { ReactNode, RefObject } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { t } from '@/lib/i18n';
 import { useSetup } from '@/lib/setup';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,9 @@ import { IconButton } from './icon-button';
 
 /** The frame's page area: in setup a dialog lies over it only, so the card stays free. */
 export const PAGE_AREA = 'page-area';
+
+/** `initialFocus` for a dialog whose one job is a field: the field, not the close button. A finger gets no keyboard unasked. */
+export const theField = (by: string) => (by !== 'touch' && document.querySelector<HTMLElement>('[data-overlay] textarea')) || true;
 
 export interface SheetProps {
   open: boolean;
@@ -20,7 +23,7 @@ export interface SheetProps {
   className?: string;
 }
 /** A dialog, or under 768 px a bottom sheet. Without `title`, put a `Dialog.Title` inside for its name. */
-export function Sheet({ open, onClose, title, size = 'normal', footer, children, className, initialFocus }: SheetProps & { initialFocus?: RefObject<HTMLElement | null> }): ReactNode {
+export function Sheet({ open, onClose, title, size = 'normal', footer, children, className, initialFocus }: SheetProps & { initialFocus?: ComponentProps<typeof Dialog.Popup>['initialFocus'] }): ReactNode {
   const setup = useSetup().on;
   const inArea = setup ? (globalThis.document?.getElementById(PAGE_AREA) ?? undefined) : undefined;
   const place = inArea ? 'absolute' : 'fixed';

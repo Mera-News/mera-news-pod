@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { Menu, MenuItem } from '@/components/ui/menu';
+import { FactSaved } from '@/components/motion/fact-saved';
 import { useAddress } from '@/lib/address';
 import type { FactPage } from '@/lib/api';
 import { age } from '@/lib/format';
@@ -41,16 +42,21 @@ export function useLastVisit(id: string, picked: boolean): number {
 }
 
 /** The first words for a story that is on its way, and after a while the honest ones. */
-function Finding() {
+function Finding({ statement, topics }: { statement: string; topics: string[] }) {
   const [long, setLong] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLong(true), 15_000);
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div role="status" className="flex flex-col items-center gap-3 py-10 text-center text-body text-ink-2">
-      <StateGlyph kind="tray" size={56} moving />
-      {t(long ? 'forYou.emptySection.awaiting' : 'interests.findingStories')}
+    <div className="flex flex-col gap-4 py-4">
+      <FactSaved state={topics.length ? 'found' : 'finding'} topics={topics} play>
+        {statement}
+      </FactSaved>
+      <div role="status" className="flex flex-col items-center gap-3 py-6 text-center text-body text-ink-2">
+        <StateGlyph kind="tray" size={56} moving />
+        {t(long ? 'forYou.emptySection.awaiting' : 'interests.findingStories')}
+      </div>
     </div>
   );
 }
@@ -76,10 +82,12 @@ export function FactArticles({ page, sort, onSort, three, preview, onNext, lastV
   const work = card.work && card.step !== 'empty' ? workLine(card.work.kind) : null;
   const coming = card.step === 'finding' || card.step === 'fetching';
   const updated = card.stats?.lastNewAt ? age(card.stats.lastNewAt) : '';
+  // The heading above already counts the articles; the discarded ones are counted nowhere else.
+  const line = [discardedOn && t('trackedStories.articlesCount', { count: shown.length }), updated && t('trackedStories.updatedAgo', { time: updated.charAt(0).toLowerCase() + updated.slice(1) })].filter(Boolean).join(' · ');
   const status = work
     ? work.words
     : shown.length > 0
-      ? [t('trackedStories.articlesCount', { count: shown.length }), updated && t('trackedStories.updatedAgo', { time: updated.charAt(0).toLowerCase() + updated.slice(1) })].filter(Boolean).join(' · ')
+      ? line.charAt(0).toUpperCase() + line.slice(1)
       : card.startsAt
         ? t('you.fact.starts.on', { date: dayWords(card.startsAt) })
         : '';
@@ -127,7 +135,7 @@ export function FactArticles({ page, sort, onSort, three, preview, onNext, lastV
         (discardedOn ? (
           <p className="py-10 text-center text-body text-ink-2">{t('facts.page.discardedEmpty')}</p>
         ) : coming ? (
-          <Finding />
+          <Finding statement={card.statement} topics={page.topics.map((x) => x.text)} />
         ) : card.startsAt && !total ? null : (
           <div className="flex flex-col items-center gap-3 py-8 text-center text-body text-ink-2">
             <EmptyScene kind="quiet" />

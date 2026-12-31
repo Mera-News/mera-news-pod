@@ -1,7 +1,7 @@
 'use client';
 
 // The app's share preview: the pictures as they will be saved, dark or light, then Download.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { PillSwitch } from '@/components/ui/pill-switch';
@@ -10,6 +10,20 @@ import type { ActivityFigures } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { download, drawImages, type ShareTheme } from '@/lib/share-cards';
 import type { CardId } from './logic';
+
+/** Painted, not an `img`: the page's policy shows no picture from a `data:` address. */
+function Picture({ src }: { src: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let live = true;
+    const bytes = Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    void createImageBitmap(new Blob([bytes], { type: 'image/png' })).then((picture) => {
+      if (live) canvas.current?.getContext('2d')?.drawImage(picture, 0, 0);
+    });
+    return () => void (live = false);
+  }, [src]);
+  return <canvas ref={canvas} width={1080} height={1920} role="img" aria-label={t('library.stats.title')} className="mx-auto aspect-[9/16] max-h-[52dvh] w-auto max-w-full rounded-chip border border-line" />;
+}
 
 export function ShareDialog({ figures, ids, onClose }: { figures: ActivityFigures; ids: CardId[]; onClose(): void }) {
   const [theme, setTheme] = useState<ShareTheme>('dark');
@@ -63,7 +77,7 @@ export function ShareDialog({ figures, ids, onClose }: { figures: ActivityFigure
           {t('shareStats.shareFailed')}
         </p>
       )}
-      {images[shown] && <img src={images[shown]} alt={t('library.stats.title')} className="mx-auto aspect-[9/16] max-h-[52dvh] w-auto max-w-full rounded-chip border border-line" />}
+      {images[shown] && <Picture src={images[shown]} />}
       {images.length > 1 && (
         <div className="mt-3 flex items-center justify-center gap-3">
           <IconButton icon="chevron-left" label={t('common.back')} disabled={shown === 0} onClick={() => setAt(shown - 1)} />

@@ -99,6 +99,7 @@ export function ProfilePage(): ReactNode {
               picked={picked}
               shown={factId}
               view={view}
+              stepBeside={adding && panes > 1}
               onAdd={() => (panes === 1 ? openSheet({ kind: 'addFact' }) : go({ ...CLOSED, add: '1' }))}
               onOpen={(id) => !setup.on && go({ ...CLOSED, fact: id })}
               onView={(next) => go({ ...CLOSED, view: next })}
@@ -143,7 +144,7 @@ export function ProfilePage(): ReactNode {
           node: aside ? (
             <>
               <PaneHeader title={t(tab === 'topics' ? 'facts.page.topicsTab' : 'nav.page.config')} />
-              <div className="flex w-full max-w-[720px] flex-col gap-3 px-5">
+              <div className="flex w-full max-w-[720px] flex-col gap-3 px-4 md:px-5">
                 {!fact.data ? (
                   <RowSkeleton count={4} />
                 ) : tab === 'topics' ? (

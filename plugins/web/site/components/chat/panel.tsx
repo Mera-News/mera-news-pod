@@ -2,7 +2,7 @@
 
 // The chat with Mera: docked beside the page from 768 px, the whole window under it. With no AI service
 // it says what a connected AI app can do, or how to add one.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { StickToBottom, type StickToBottomContext } from 'use-stick-to-bottom';
 import { MeraMark } from '@/components/glyphs/mera-mark';
 import { ChatSteps } from '@/components/motion/chat-steps';
@@ -186,7 +186,15 @@ function Talk({ request, chat, local }: { request: ChatRequest; chat: Chat; loca
   // What the reader sends is always in view, also when they had scrolled up.
   const scroll = useRef<StickToBottomContext>(null);
   const sentId = messages[lastUser]?.id;
-  useEffect(() => void (sentId && scroll.current?.scrollToBottom()), [sentId]);
+  // A conversation that has just arrived stands at its end at once: scrolling through all of it takes half a
+  // second. Before the paint, so the list's own smooth follow finds nothing left to do.
+  const arrived = !!view;
+  useLayoutEffect(() => void (arrived && scroll.current?.scrollToBottom('instant')), [arrived]);
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current && sentId) void scroll.current?.scrollToBottom();
+    landed.current = arrived;
+  }, [sentId, arrived]);
 
   return (
     <>
@@ -333,7 +341,7 @@ function Message({ message: m, running, phase, tools }: { message: ChatMessageVi
     );
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {steps.length > 0 && <Done steps={steps} />}
+      {(steps.length > 1 || steps.some((s) => s.state === 'failed')) && <Done steps={steps} />}
       {m.text && (
         <p dir="auto" className="text-body break-words whitespace-pre-wrap">
           {m.text}

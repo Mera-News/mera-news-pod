@@ -12,7 +12,7 @@ import { number } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { aboutMegabytes } from '@/lib/news-cost';
 import { cn } from '@/lib/utils';
-import { Footer, Problem, Screen } from './setup-parts';
+import { Back, Footer, Problem, Screen } from './setup-parts';
 import type { ApiError } from '@/components/session';
 
 const k = 'web.newsServer.choice';
@@ -49,7 +49,8 @@ function Card({ kind, chosen, disabled, moving, onPick, onHover, inUse, lines, n
       onPointerLeave={() => onHover(null)}
       onFocus={() => onHover(kind)}
       onBlur={() => onHover(null)}
-      className={cn('flex flex-col gap-3 rounded-group border-2 bg-surface p-4', chosen ? 'border-ink' : 'border-line', !disabled && 'cursor-pointer')}
+      // From 768 the two cards share their rows, so each line stands beside the other's.
+      className={cn('flex flex-col gap-3 rounded-group border-2 bg-surface p-4 md:row-span-full md:grid md:grid-rows-subgrid', chosen ? 'border-ink' : 'border-line', !disabled && 'cursor-pointer')}
     >
       <span className={cn('flex items-start gap-3', disabled && 'opacity-45')}>
         <input type="radio" name="news-server-kind" value={kind} checked={chosen} disabled={disabled} onChange={onPick} className="mt-1 size-5 shrink-0 accent-ink" />
@@ -63,17 +64,19 @@ function Card({ kind, chosen, disabled, moving, onPick, onHover, inUse, lines, n
         <SourcePicture kind={kind} moving={moving && !disabled} />
       </span>
       {lines && (
-        <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-body">
+        <dl className="flex flex-col gap-2 text-body md:row-span-6 md:grid md:grid-rows-subgrid">
           {lines.map(([label, value]) => (
-            <div key={label} className="contents">
+            <div key={label} className="grid grid-cols-[96px_1fr] gap-x-3">
               <dt className="text-ink-2">{t(`${k}.${label}`)}</dt>
               <dd>{value}</dd>
             </div>
           ))}
         </dl>
       )}
-      {note && <span className="text-small text-ink-2">{note}</span>}
-      {children}
+      <span className={cn('flex flex-col gap-3 empty:hidden', !lines && 'md:row-span-7')}>
+        {note && <span className="text-small text-ink-2">{note}</span>}
+        {children}
+      </span>
     </label>
   );
 }
@@ -106,7 +109,7 @@ export function ChoiceScreen({ source, server, settings, error, onContinue, onCa
   return (
     <Screen title={t(`${k}.title`)} width="max-w-[960px]">
       <p className="text-body text-ink-2">{t(`${k}.idea`)}</p>
-      <div role="radiogroup" aria-label={t(`${k}.title`)} className="grid gap-3 md:grid-cols-2">
+      <div role="radiogroup" aria-label={t(`${k}.title`)} className="grid gap-3 md:grid-cols-2 md:grid-rows-[auto_auto_repeat(6,auto)_auto]">
         <Card kind="mera" chosen={chosen === 'mera'} moving={hover === 'mera' || chosen === 'mera'} onPick={() => setPicked('mera')} onHover={setHover} inUse={used === 'mera'} lines={lines('mera')}>
           {source.keySaved && source.kind !== 'mera' && (
             <button type="button" className={link} onClick={() => onForget('mera')}>
@@ -145,7 +148,8 @@ export function ChoiceScreen({ source, server, settings, error, onContinue, onCa
       <Footer
         start={
           settings && (
-            <Button variant="text" onClick={onCancel}>
+            // Under 768 the header's arrow does the same, and the row is for Continue.
+            <Button variant="text" className="max-md:hidden" onClick={onCancel}>
               {t('common.cancel')}
             </Button>
           )
@@ -194,13 +198,7 @@ export function BeforeScreen({ dataBytes, download, error, busy, onUse, onOver, 
         </Button>
       </div>
       <Problem error={error} />
-      <Footer
-        start={
-          <Button variant="text" onClick={onBack}>
-            {t('common.back')}
-          </Button>
-        }
-      />
+      <Footer start={<Back onClick={onBack} />} />
     </Screen>
   );
 }

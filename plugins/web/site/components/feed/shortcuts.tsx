@@ -96,33 +96,35 @@ export function Shortcuts({ reading }: { reading: boolean }) {
     { href: `/explore/?side=places&tab=${Math.max(0, world)}`, title: t('tabs.world'), caption: caption('world'), icon: 'public' },
     country >= 0 && { href: `/explore/?side=places&tab=${country}`, title: places[country]!.label, caption: caption('country', { country: inSentence(places[country]!.label) }), flag: places[country]!.flag, icon: 'public' },
     !!saved.data?.total && { href: '/library/?page=saved', title: t('nav.page.saved'), caption: caption('saved'), icon: 'bookmark' },
-    (follows || firstOpen) && { href: '/stories/', title: t('nav.page.stories'), caption: follows ? caption('stories') : t('feedShortcuts.storiesInvite'), icon: 'auto-awesome' },
+    (follows || firstOpen) && { href: '/stories/', title: t('nav.page.stories'), caption: follows ? caption('stories') : t('feedShortcuts.storiesInvite'), icon: 'format-list-bulleted' },
     { href: '/settings/?page=guides', title: t('feedShortcuts.tutorials'), caption: t('feedShortcuts.tutorials1'), icon: 'school' },
   ];
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="@container flex flex-col gap-2.5">
       <FollowOffer />
       {reading && <h3 className="text-small font-bold text-ink-2">{t('feedShortcuts.header')}</h3>}
-      {rows.map(
-        (row) =>
-          row && (
-            <button
-              key={row.href}
-              type="button"
-              onClick={() => !blocked('tab') && router.push(row.href)}
-              className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 text-start hover:border-ink-3"
-            >
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink/16 text-title">
-                {row.flag || (row.icon && <Icon name={row.icon} size={20} />)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-caption font-bold">{row.title}</span>
-                <span className="line-clamp-2 text-body">{row.caption}</span>
-              </span>
-              <Icon name="chevron-right" size={20} className="shrink-0 text-ink-2 rtl:-scale-x-100" />
-            </button>
-          ),
-      )}
+      <div className="grid gap-2.5 @min-[600px]:grid-cols-2">
+        {rows.map(
+          (row) =>
+            row && (
+              <button
+                key={row.href}
+                type="button"
+                onClick={() => !blocked('tab') && router.push(row.href)}
+                className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-card border border-line bg-surface px-3 py-2 text-start hover:border-ink-3"
+              >
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink/16 text-title">
+                  {row.flag || (row.icon && <Icon name={row.icon} size={20} />)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-caption font-bold">{row.title}</span>
+                  <span className="line-clamp-2 text-body">{row.caption}</span>
+                </span>
+                <Icon name="chevron-right" size={20} className="shrink-0 text-ink-2 rtl:-scale-x-100" />
+              </button>
+            ),
+        )}
+      </div>
     </div>
   );
 }

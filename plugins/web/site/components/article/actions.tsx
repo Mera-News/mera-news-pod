@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { toast } from '@/lib/toast';
 import { useAddress } from '@/lib/address';
 import { useWrite, type ArticleSurface, type ArticleView, type SavedList, type Writes } from '@/lib/api';
@@ -8,9 +8,6 @@ import { archiveMove, shareMessage } from '@/lib/article';
 import { t } from '@/lib/i18n';
 import { FeedbackSheet } from './feedback';
 import { ArticleMenu, type ExtraRow, type MenuStart } from './menu';
-
-/** True inside the reader pane: a publication opened from there keeps the article to go back to. */
-export const InReader = createContext(false);
 
 export type Anchor = HTMLElement | { x: number; y: number };
 
@@ -52,16 +49,15 @@ export interface ArticleActions {
   element: ReactNode;
 }
 
+/** An open article stays in the address: the publication's page has it to go back to. */
 export function useOpenPublication(a: ArticleView): () => void {
   const { go } = useAddress();
-  const inReader = useContext(InReader);
   return () =>
     go({
       publication: a.publisherId,
       name: a.publisherId ? null : a.publisher,
       country: a.publisherId ? null : a.country,
       pub: null,
-      ...(!inReader && { article: null, from: null }),
     });
 }
 

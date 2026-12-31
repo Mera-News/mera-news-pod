@@ -15,8 +15,9 @@ test('each question lights one control at most and leaves the rest of the site o
   assert.deepEqual(at('ending'), {});
 });
 
-test('the light goes out after the first place and while the follow step is open, and the control still works', () => {
+test('the light goes out after the first place and while a step is open, and the control still works', () => {
   assert.equal(at('live', { ...NONE, live: 1 })['explore.add'], 'open');
   assert.equal(at('follow')['stories.follow'], 'next');
   assert.equal(at('follow', NONE, true)['stories.follow'], 'open');
+  assert.equal(at('facts', NONE, true)['profile.add'], 'open');
 });

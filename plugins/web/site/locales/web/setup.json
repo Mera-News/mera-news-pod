@@ -1,7 +1,8 @@
 {
   "web": {
     "setup": {
-      "factsAgent": "Your AI app finds topics for it and picks your news when you ask."
+      "factsAgent": "Your AI app finds topics for it and picks your news when you ask.",
+      "tryOnce": "Try these once"
     }
   }
 }

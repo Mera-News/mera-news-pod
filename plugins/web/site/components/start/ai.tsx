@@ -21,7 +21,7 @@ export function AiScreen({ ai, onNext }: { ai: StatusReply['ai']; onNext: () => 
   return (
     <div className="mx-auto grid w-full max-w-[960px] content-start gap-8 px-5 py-6 min-[1024px]:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-3">
-        <Title>{t('onboarding.v2.trial.title')}</Title>
+        <Title className="text-page">{t('onboarding.v2.trial.title')}</Title>
         {counts.loading ? (
           <LineSkeleton />
         ) : published ? (
@@ -33,9 +33,9 @@ export function AiScreen({ ai, onNext }: { ai: StatusReply['ai']; onNext: () => 
           <p className="text-body text-ink-2">{t('onboarding.v2.trial.publishedNoCount')}</p>
         )}
         <p className="text-headline">{t('onboarding.v2.trial.never')}</p>
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="mt-2 flex flex-col gap-4">
           {ROWS.map(([icon, title, line]) => (
-            <li key={title} className="flex gap-3 rounded-group bg-surface p-4">
+            <li key={title} className="flex gap-3">
               <Icon name={icon} className="mt-0.5 shrink-0 text-ink-2" />
               <span>
                 <span className="block text-title">{t(title)}</span>
@@ -48,7 +48,7 @@ export function AiScreen({ ai, onNext }: { ai: StatusReply['ai']; onNext: () => 
       <div className="flex min-w-0 flex-col gap-4">
         {ai ? (
           <>
-            <p className="text-headline break-words">{t('web.start.ai.yours', { model: ai.model, host: ai.host })}</p>
+            <p className="text-page break-words">{t('web.start.ai.yours', { model: ai.model, host: ai.host })}</p>
             <Button className="self-start" onClick={onNext}>
               {t('web.newsServer.continue')}
             </Button>

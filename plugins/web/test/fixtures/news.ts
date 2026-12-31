@@ -59,8 +59,8 @@ export function publicationList(): PublicationList {
   return (list = { id: '2cfd05eb763c', rows });
 }
 
-/** `ai`: an AI service is set, so Mera News reads by itself. `every`: what "Fetches" was last set to. */
-export function newsScene(scene: NewsScene, o: { ai: boolean; long?: boolean; every?: number | null }): NewsReplies {
+/** `ai`: an AI service is set, so Mera News reads by itself. `every`: what "Fetches" was last set to. `rows`: the publications chosen, by their row in the list; the first 20 by default. */
+export function newsScene(scene: NewsScene, o: { ai: boolean; long?: boolean; every?: number | null; rows?: number[] }): NewsReplies {
   const now = Date.now();
   const ago = (ms: number) => new Date(now - ms).toISOString();
   const own = scene.startsWith('own') || ['starting', 'model', 'model-failed', 'first-fetch'].includes(scene);
@@ -104,12 +104,13 @@ export function newsScene(scene: NewsScene, o: { ai: boolean; long?: boolean; ev
     ...(scene === 'own-update' && { update: { version: '0.6.0', bytes: 76_900_000, doneBytes: null } }),
   };
 
-  const loaded = scene === 'own-empty' || early ? 0 : 20;
   const done = fetching ? 12 : 20;
   const failedAll = scene === 'own-offline';
   const failed = (i: number) => failedAll || (scene === 'own-problems' ? i % 3 === 0 : i === 6 || i === 13);
-  const feeds: FeedView[] = publicationList()
-    .rows.slice(0, scene === 'model' || scene === 'model-failed' ? 20 : loaded)
+  const known = publicationList().rows;
+  const chosen = scene === 'own-empty' || scene === 'starting' ? [] : (o.rows ?? Array.from({ length: 20 }, (_, i) => i));
+  const feeds: FeedView[] = chosen
+    .map((row) => known[row]!)
     .map(([name, alpha3, language, url], i) => {
       const waiting = early || (scene === 'first-fetch' && i >= done);
       const bad = !waiting && failed(i);
@@ -134,10 +135,10 @@ export function newsScene(scene: NewsScene, o: { ai: boolean; long?: boolean; ev
     feeds,
     status: {
       articles,
-      lastIngestAt: early || scene === 'first-fetch' || !loaded ? null : ago(lastFetch - 5000),
+      lastIngestAt: early || scene === 'first-fetch' || !feeds.length ? null : ago(lastFetch - 5000),
       fetching,
       feeds: { total: feeds.length, ok: count('ok'), failed: count('failed'), notFetched: count('not_fetched') },
-      ingest: fetching ? { startedAt: ago(MIN), feedsTotal: 20, feedsDone: done, articlesNew: 340 } : null,
+      ingest: fetching ? { startedAt: ago(MIN), feedsTotal: feeds.length, feedsDone: Math.min(done, feeds.length), articlesNew: 340 } : null,
       model: {
         id: 'e5-small',
         state: scene === 'model' ? 'downloading' : scene === 'model-failed' ? 'failed' : 'ready',

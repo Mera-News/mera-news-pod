@@ -6,11 +6,13 @@ import { PaneHeader } from '@/components/shell/panes';
 import { Button } from '@/components/ui/button';
 import { Empty } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { useAddress } from '@/lib/address';
 import { useRead, type ActivityFigures, type Read, type Reads } from '@/lib/api';
 import { languageName, number } from '@/lib/format';
 import { t } from '@/lib/i18n';
+import { useLayout } from '@/lib/layout';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { HEAT } from './activity';
@@ -21,6 +23,8 @@ import { ShareDialog } from './share-dialog';
 const AT_PANE = { article: null, from: null, publication: null, name: null, country: null, pub: null };
 
 function ShareButton({ onClick }: { onClick(): void }) {
+  // One pane: beside a long title only the round button fits.
+  if (useLayout().panes === 1) return <IconButton icon="ios-share" label={t('library.stats.share')} onClick={onClick} />;
   return (
     <Button variant="outline" size="sm" icon="ios-share" onClick={onClick}>
       {t('library.stats.share')}
@@ -89,11 +93,13 @@ export function ActivityDetail({ view, figures }: DetailProps) {
   );
 }
 
-const Body = ({ children }: { children: React.ReactNode }) => <div className="flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4">{children}</div>;
+const Body = ({ children }: { children: React.ReactNode }) => <div className="flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 md:px-5">{children}</div>;
 const Waiting = ({ read }: { read: Read<unknown> }) => (read.error ? <Failed error={read.error} onRetry={() => void read.reload()} /> : <RowSkeleton count={5} />);
 
 function History({ figures }: { figures: Read<ActivityFigures> }) {
   const { get, go } = useAddress();
+  // Beside another pane the Activity page already says where this is kept.
+  const alone = useLayout().panes === 1;
   // The publication page uses `country` too, so the filter is read only while no publication is open.
   const country = get('publication') || get('name') ? null : get('country');
   const own = useRead<ActivityFigures>(country ? `/api/activity/?country=${encodeURIComponent(country)}` : null, { live: true });
@@ -133,7 +139,7 @@ function History({ figures }: { figures: Read<ActivityFigures> }) {
                 <p className="text-small text-ink-2">{t('library.activity.supportBody')}</p>
               </div>
             </div>
-            <p className="text-small text-ink-2">{t('library.history.intro')}</p>
+            {alone && <p className="text-small text-ink-2">{t('library.history.intro')}</p>}
             {country && (
               <p className="flex items-center gap-2 text-body font-semibold">
                 <Flag alpha3={country} />
@@ -156,7 +162,7 @@ function History({ figures }: { figures: Read<ActivityFigures> }) {
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <Flag alpha3={p.country} />
-                    <span dir="auto" className="truncate text-body font-semibold">
+                    <span dir="auto" className="line-clamp-2 min-w-0 text-body font-semibold break-words">
                       {p.name}
                     </span>
                   </span>
@@ -166,7 +172,7 @@ function History({ figures }: { figures: Read<ActivityFigures> }) {
                 </button>
               ))}
             </div>
-            <p className="text-caption text-ink-3">{t('library.history.footnote')}</p>
+            {alone && <p className="text-caption text-ink-3">{t('library.history.footnote')}</p>}
           </>
         )}
       </Body>
@@ -206,7 +212,7 @@ function Places({ figures, onShare }: { figures: Read<ActivityFigures>; onShare(
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Flag alpha3={c.alpha3} />
-                      <span className="truncate text-body font-semibold">{countryLabel(c.alpha3)}</span>
+                      <span className="line-clamp-2 min-w-0 text-body font-semibold break-words">{countryLabel(c.alpha3)}</span>
                     </span>
                     <span className="text-end text-small tabular-nums">{number(c.publications)}</span>
                     <span className="text-end text-small text-ink-2 tabular-nums">{number(c.articles)}</span>
@@ -255,6 +261,7 @@ const BANDS = ['hour', 'sixHours', 'day', 'threeDays', 'older'] as const;
 
 function Fresh({ figures, onShare }: { figures: Read<ActivityFigures>; onShare(): void }) {
   const fresh = figures.data?.fresh;
+  const alone = useLayout().panes === 1;
   return (
     <>
       <PaneHeader title={t('library.stats.fresh')} end={!!figures.data?.cards.includes('fresh') && <ShareButton onClick={onShare} />} />
@@ -275,9 +282,11 @@ function Fresh({ figures, onShare }: { figures: Read<ActivityFigures>; onShare()
                     <Bar share={(fresh.bands[i] ?? 0) / fresh.sampled} />
                   </div>
                 ))}
-                <p className="text-small text-ink-3">
-                  {fresh.total > fresh.sampled ? t('library.activity.freshNote', { sampled: fresh.sampled, count: fresh.total, missing: fresh.total - fresh.sampled }) : t('library.activity.freshNoteAll')}
-                </p>
+                {(fresh.total > fresh.sampled || alone) && (
+                  <p className="text-small text-ink-3">
+                    {fresh.total > fresh.sampled ? t('library.activity.freshNote', { sampled: fresh.sampled, count: fresh.total, missing: fresh.total - fresh.sampled }) : t('library.activity.freshNoteAll')}
+                  </p>
+                )}
               </>
             )}
           </>
@@ -343,7 +352,7 @@ function Opened({ figures }: { figures: Read<ActivityFigures> }) {
                     aria-pressed={day === c.day}
                     aria-label={`${midday(c.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${t('library.activity.articles', { count: c.count })}`}
                     onClick={() => setDay(day === c.day ? null : c.day)}
-                    className={cn('aspect-square cursor-pointer rounded-chip border-2 border-transparent text-small disabled:cursor-default disabled:text-ink-3', HEAT[c.level], day === c.day && 'border-ink font-bold')}
+                    className={cn('aspect-square cursor-pointer rounded-chip border-2 border-transparent text-small disabled:cursor-default disabled:text-ink-3', HEAT[c.level], c.level === 4 && 'text-white', c.level === 3 && 'dark:text-white', day === c.day && 'border-ink font-bold')}
                   >
                     {midday(c.day).getDate()}
                   </button>

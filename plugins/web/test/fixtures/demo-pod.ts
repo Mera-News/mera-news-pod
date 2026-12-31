@@ -3,7 +3,7 @@
 import type { ChatAction, ChatCardView, ChatMessageView, PublicationChoice, Side } from 'mera-news-pod/plugin-api';
 import type { Reads, Writes } from '../../src/reply-types';
 import { COUNTRIES, PUBLISHERS, type Publisher } from './catalog';
-import type { NewsScene } from './news';
+import { publicationList, type NewsScene } from './news';
 import {
   articleReply, countryTab, exploreList, exploreTabs, factFor, factPage, factTopics, feedbackView, feedPage, hasArticle, history, newWorld, publicationArticles, publicationPage,
   publicationRow, publicationTab, publisherOf, related, samples, savedPage, searchArticles, storyPage, topicArticles, townTab, view, visits, visitsOf,
@@ -592,7 +592,15 @@ export function demoPod(options: SampleOptions = {}, later: Later = (fn, ms) => 
       o.every = b.everyMinutes;
     },
     '/api/news-source/': (b) => moving('/api/news-source/', b.kind === 'own' ? ['starting', 'own-empty'] : [b.kind === 'other' ? 'other' : 'mera']),
-    '/api/sources/change/': () => (o.news === 'own-empty' ? moving('/api/sources/change/', ['model', 'first-fetch', 'own']) : undefined),
+    '/api/sources/change/': (b) => {
+      const known = publicationList().rows;
+      const had = all().get['/api/sources/'].feeds.map((f) => known.findIndex((row) => row[3] === f.url));
+      const kept = had.filter((i) => !b.remove?.includes(known[i]![3]));
+      const added = (b.add ?? []).filter((i) => !kept.includes(i));
+      if (o.news === 'own-empty') play(['model', 'first-fetch', 'own']);
+      o.rows = [...kept, ...added];
+      return { added: added.length, removed: had.length - kept.length };
+    },
     '/api/sources/fetch/': () => moving('/api/sources/fetch/', ['own-fetching', 'own']),
   };
   function moving<P extends keyof Writes>(route: P, scenes: NewsScene[]): Writes[P][1] {

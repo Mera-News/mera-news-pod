@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArticleCard } from '@/components/article/card';
-import { MeraMark } from '@/components/glyphs/mera-mark';
+import { EmptyScene } from '@/components/glyphs/empty-scene';
 import { AllRead } from '@/components/motion/all-read';
 import { NewPill } from '@/components/motion/new-pill';
 import { FirstFetchLine } from '@/components/news-server/sign';
@@ -94,7 +94,8 @@ export function FeedList({ feed, picked, preview, onOpen }: { feed: Feed; picked
         )
       ) : (
         <>
-          <FeedBar page={page} feed={feed} quiet={!rows.length && ai === 'ai' && !working} />
+          {/* With no one picking and nothing listed the line only repeats the words below; an unreachable news server still says so. */}
+          {(rows.length > 0 || ai === 'ai' || page.bar.line === 'news') && <FeedBar page={page} feed={feed} quiet={!rows.length && ai === 'ai' && !working} />}
           {/* Under the line of status at rest, under the header once the list has scrolled. */}
           {held > 0 && (
             <div className="pointer-events-none sticky top-14 z-10 flex h-0 justify-center">
@@ -103,7 +104,7 @@ export function FeedList({ feed, picked, preview, onOpen }: { feed: Feed; picked
           )}
           <div className="flex">
             {minimap && <Minimap rows={page.rows} shown={shown} onJump={jump} />}
-            <div className="min-w-0 flex-1 px-4 pt-3 md:px-5">
+            <div className={cn('min-w-0 flex-1 pt-3', minimap ? 'pe-4 md:pe-5' : 'px-4 md:px-5')}>
               <SetupArea name="feed.list">
                 <div ref={list} className="mx-auto flex w-full max-w-180 flex-col gap-3">
                   {working && <ProcessingCard progress={progress} />}
@@ -150,8 +151,8 @@ function Waiting({ ai }: { ai: AiCase }) {
   const { blocked } = useSetup();
   return (
     <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
-      <MeraMark size={56} />
-      <p className="max-w-[36ch] text-body text-pretty text-ink-2">{t(ai === 'agent' ? 'web.feed.agentAsk' : 'web.feed.addAiLine')}</p>
+      <EmptyScene kind="quiet" size={96} />
+      <p className="max-w-[36ch] text-title text-pretty text-ink">{t(ai === 'agent' ? 'web.feed.agentAsk' : 'web.feed.addAiLine')}</p>
       {ai === 'none' && <Button onClick={() => !blocked('tab') && address.go({ page: 'ai' }, { path: '/settings/' })}>{t('web.feed.addAi')}</Button>}
     </div>
   );

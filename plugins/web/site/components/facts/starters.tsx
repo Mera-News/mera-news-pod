@@ -22,7 +22,7 @@ function Words({ name, n }: { name: Starter; n: number }) {
   return (
     <>
       {head}
-      {name !== 'live' && <span className="text-ink-3">{t(`sheets.starterEnds.${name}.${ENDINGS[n % ENDINGS.length]}`)}</span>}
+      <span className="text-ink-3">{name === 'live' ? t('web.facts.liveExample') : t(`sheets.starterEnds.${name}.${ENDINGS[n % ENDINGS.length]}`)}</span>
       {tail}
     </>
   );

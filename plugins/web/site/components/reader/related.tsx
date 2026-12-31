@@ -86,16 +86,17 @@ export function Related({ id, moreReports, from }: { id: string; moreReports: Ar
       {subscribed && (
         <section>
           <h2 className="text-title text-ink">{t('articleDetail.relatedFromSubscriptions')}</h2>
-          <p className="text-small text-ink-2">{t('subscriptions.coversThisStory')}</p>
-          <ArticleRow a={subscribed} surface="story" onOpen={() => openRow(subscribed)} />
+          <div className="-mx-3">
+            <ArticleRow a={subscribed} surface="story" onOpen={() => openRow(subscribed)} />
+          </div>
         </section>
       )}
       {covered && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-small font-semibold text-ink-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="text-title text-ink">
               {t('articleDetail.relatedArticles')}
-              {!!count && <span className="ms-2 font-normal">{number(count)}</span>}
+              {!!count && <span className="ms-2 font-normal text-ink-3">{number(count)}</span>}
             </h2>
             <ChipMenu<RelatedSort>
               label={t('articleDetail.relatedArticles')}
@@ -108,7 +109,8 @@ export function Related({ id, moreReports, from }: { id: string; moreReports: Ar
               ]}
             />
           </div>
-          <div>
+          {/* The rows' words start where the heading does. */}
+          <div className="-mx-3">
             {rows.map((a) => (
               // The app records an open from related coverage as a detail open, which a story's surface is.
               <ArticleRow key={a.id} a={a} surface="story" label={a.id === from ? t('articleDetail.youCameFromHere') : opened.has(a.id) ? t('feed.opened') : undefined} onOpen={() => openRow(a)} />

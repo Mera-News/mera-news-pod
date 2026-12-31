@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
-import { LightSwitch } from '@/components/glyphs/mera-mark';
+import { LightSwitch, MeraMark } from '@/components/glyphs/mera-mark';
 import { HexRing } from '@/components/motion/hex-ring';
 import { useConnection } from '@/components/session';
 import { Button } from '@/components/ui/button';
@@ -56,14 +56,14 @@ export function Gate({ children }: { children: ReactNode }) {
       );
     case 'no-link':
       return (
-        <Screen title={t('web.shell.gate.noLink')}>
+        <Screen mark={<MeraMark size={96} state="here" />} title={t('web.shell.gate.noLink')}>
           <p>{ask}</p>
           <p>{tx('web.shell.gate.ownPod', {}, { code: (text) => <code>{text}</code> })}</p>
         </Screen>
       );
     case 'link-refused':
       return (
-        <Screen title={t('web.shell.gate.expired')}>
+        <Screen mark={<MeraMark size={96} state="here" />} title={t('web.shell.gate.expired')}>
           <p>
             {t('web.shell.gate.once')} {ask}
           </p>
@@ -71,7 +71,7 @@ export function Gate({ children }: { children: ReactNode }) {
       );
     case 'ended':
       return (
-        <Screen title={t('web.shell.gate.ended')}>
+        <Screen mark={<MeraMark size={96} state="here" />} title={t('web.shell.gate.ended')}>
           <p>
             {t('web.shell.gate.signedOut')} {ask}
           </p>

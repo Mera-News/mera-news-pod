@@ -6,12 +6,14 @@ import { StateGlyph } from '@/components/glyphs/state-glyph';
 import { useConnection } from '@/components/session';
 import { BlankSentence } from '@/components/ui/blank-field';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { PaneHeader } from '@/components/shell/panes';
 import { ApiError, useRead, useWrite, type FactCard as Fact, type FactReading } from '@/lib/api';
 import { STARTERS, starterKey, starterText, type Starter } from '@/lib/fact-starters';
 import { t } from '@/lib/i18n';
 import { useLayout } from '@/lib/layout';
 import { useSetup } from '@/lib/setup';
+import { cn } from '@/lib/utils';
 import { FactChoice, type FactChoiceProps } from './choice';
 import { FactStarters } from './starters';
 
@@ -116,14 +118,13 @@ export function AddFactStep({ host, onClose, onSaved }: AddFactStepProps): React
           // With one pane the header has its own way back, and with no fact yet there is nowhere to close to.
           end={
             panes > 1 && facts?.length !== 0 && (
-              <Button variant="text" size="sm" onClick={onClose}>
-                {t('floatingChat.close')}
-              </Button>
+              <IconButton icon="close" label={t('floatingChat.close')} onClick={onClose} />
             )
           }
         />
       )}
-      <div ref={root} className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-5 pb-6">
+      {/* A dialog has its own sides. */}
+      <div ref={root} className={cn('mx-auto flex w-full max-w-[720px] flex-col gap-4 pb-6', host === 'pane' && 'px-4 md:px-5')}>
         {saved ? (
           <>
             <p className="text-sentence break-words">{saved.statement}</p>
@@ -138,6 +139,7 @@ export function AddFactStep({ host, onClose, onSaved }: AddFactStepProps): React
         ) : (
           <>
             <BlankSentence
+              lit={setup.on && !words}
               sentence={t('onboarding.v2.facts.sentence')}
               name={t('onboarding.v2.facts.field')}
               value={text}

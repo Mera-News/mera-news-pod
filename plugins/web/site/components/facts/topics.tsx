@@ -174,8 +174,8 @@ export function FactTopics({ page, reload, onRemoved }: { page: FactPage; reload
           </Button>
         )}
       </div>
-      <section aria-label={t('facts.page.showLessOf')} className="flex flex-col gap-2 pt-2">
-        <h3 className="text-small text-ink-3">{t('facts.page.showLessOf')}</h3>
+      <section aria-label={t('facts.page.showLessOf')} className="flex flex-col gap-2 pt-8">
+        <h3 className="text-title text-ink">{t('facts.page.showLessOf')}</h3>
         {showLess.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {showLess.map((x) => (
@@ -216,7 +216,6 @@ export function FactTopics({ page, reload, onRemoved }: { page: FactPage; reload
           </>
         }
       >
-        <p className="pb-3 text-body text-ink-2">{t('configPanel.addTopicDescription')}</p>
         <Input
           aria-label={t('configPanel.addTopic')}
           placeholder={t('configPanel.addTopicPlaceholder')}

@@ -27,7 +27,9 @@
       "more": "Show more",
       "askMera": "Ask Mera",
       "needsAi": "This cleanup needs an AI service",
-      "addAi": "Add an AI"
+      "addAi": "Add an AI",
+      "addBack": "Add it back",
+      "learnActivity": "Learn about Activity"
     }
   }
 }

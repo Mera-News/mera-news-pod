@@ -16,7 +16,7 @@ import { Screen, useAct } from './parts';
 export function AiScreen({ status }: { status: Read<StatusReply> }): ReactNode {
   const write = useWrite();
   const act = useAct();
-  const [mode, setMode] = useState<'view' | 'edit' | 'teach'>('view');
+  const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [said, setSaid] = useState<string | null>(null);
   const [skipping, setSkipping] = useState<boolean | null>(null);
   const title = t('web.settings.ai.title');
@@ -58,17 +58,16 @@ export function AiScreen({ status }: { status: Read<StatusReply> }): ReactNode {
           {said}
         </p>
       )}
-      {mode === 'teach' ? (
-        <AiTeach onDone={() => done(t('web.settings.ai.saved'))} onSkip={() => setMode('view')} onConnected={() => done(t('web.settings.ai.connected'))} />
-      ) : mode === 'edit' || !ai ? (
-        <>
-          <AiForm ai={ai} onDone={() => done(t('web.settings.ai.saved'))} onCancel={mode === 'edit' && ai ? () => setMode('view') : undefined} />
-          {!ai && (
-            <Button variant="text" size="sm" className="self-start" onClick={() => setMode('teach')}>
-              {t('web.settings.ai.steps')}
-            </Button>
-          )}
-        </>
+      {status.data.agent && (
+        <RowGroup>
+          <Row icon="check-circle" title={t('web.settings.status.agent')} />
+        </RowGroup>
+      )}
+      {!ai ? (
+        // With no service, what is on this computer comes first; "Use another AI" leads to the form.
+        <AiTeach onDone={() => done(t('web.settings.ai.saved'))} onConnected={() => done(t('web.settings.ai.connected'))} />
+      ) : mode === 'edit' ? (
+        <AiForm ai={ai} onDone={() => done(t('web.settings.ai.saved'))} onCancel={() => setMode('view')} />
       ) : (
         <>
           <RowGroup>

@@ -143,7 +143,7 @@ export function Timeline({ id, read, picked, open, preview, onOpen, onArticleGon
           </>
         }
       />
-      <div className="w-full max-w-[720px] px-4">
+      <div className="w-full max-w-[720px] px-4 md:px-5">
         <p className="text-small text-ink-3">{meta}</p>
         {!grows && <p className="pt-1 text-small text-ink-2">{t('web.stories.needsAi')}</p>}
         <KeepChoice storyId={id} value={story.keepFor} onChanged={() => void read.reload()} className="pt-3" />
@@ -197,7 +197,7 @@ export function Timeline({ id, read, picked, open, preview, onOpen, onArticleGon
             <EmptyScene kind="stories" size={96} />
           </div>
         )}
-        {(rows.length > 0 || !total) && next}
+        {grows && (rows.length > 0 || !total) && next}
       </div>
       <Menu label={t('articleMenu.openA11y')} at={menu} onClose={() => setMenu(null)}>
         {total > 0 && <MenuItem icon="ios-share" label={t('storyExport.shareA11y')} onClick={() => openSheet({ kind: 'export', what: 'story', storyId: id, filter: storyFilter(filter) })} />}

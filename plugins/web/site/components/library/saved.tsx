@@ -6,7 +6,9 @@ import { PaneHeader } from '@/components/shell/panes';
 import { Button } from '@/components/ui/button';
 import { ChipMenu } from '@/components/ui/chip-menu';
 import { Empty } from '@/components/ui/empty';
+import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
+import { Menu, MenuItem } from '@/components/ui/menu';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { useAddress } from '@/lib/address';
 import { useWrite, type Read, type SavedGroupBy, type SavedPage } from '@/lib/api';
@@ -39,6 +41,12 @@ export function SavedList({ read, archive, open, preview, menu, onOpen }: SavedL
       () => toast({ tone: 'error', title: t('articleMenu.actionFailed') }),
     );
 
+  const groups = [
+    { value: 'newest', label: t('library.saved.groupNewest'), icon: 'schedule' },
+    { value: 'facts', label: t('you.profile.facts'), icon: 'person-outline' },
+    { value: 'priority', label: t('library.saved.groupPriority'), icon: 'outlined-flag' },
+  ] as const;
+
   return (
     <>
       <PaneHeader
@@ -46,24 +54,30 @@ export function SavedList({ read, archive, open, preview, menu, onOpen }: SavedL
         onBack={archive && !menu ? () => go({ view: null }) : undefined}
         end={
           <>
-            {rows && (
-              <ChipMenu
-                label={t('library.saved.groupTitle')}
-                value={data.groupBy}
-                options={[
-                  { value: 'newest', label: t('library.saved.groupNewest'), icon: 'schedule' },
-                  { value: 'facts', label: t('you.profile.facts'), icon: 'person-outline' },
-                  { value: 'priority', label: t('library.saved.groupPriority'), icon: 'outlined-flag' },
-                ]}
-                onChange={group}
-              />
-            )}
+            {rows &&
+              (menu ? (
+                <ChipMenu<SavedGroupBy> label={t('library.saved.groupTitle')} value={data.groupBy} options={[...groups]} onChange={group} />
+              ) : (
+                // The pill would push the other buttons to a second row.
+                <Menu
+                  label={t('library.saved.groupTitle')}
+                  trigger={
+                    <button type="button" aria-label={t('library.saved.groupTitle')} title={t('library.saved.groupTitle')} className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-surface">
+                      <Icon name="sort" size={20} />
+                    </button>
+                  }
+                >
+                  {groups.map((g) => (
+                    <MenuItem key={g.value} icon={g.icon} label={g.label} checked={g.value === data.groupBy} onClick={() => group(g.value)} />
+                  ))}
+                </Menu>
+              ))}
             {!menu && !archive && <IconButton icon="archive" label={t('library.saved.openArchive')} onClick={() => go({ view: 'archive' })} />}
             {rows && <IconButton icon="ios-share" label={t('savedExport.fabA11y')} onClick={() => openSheet({ kind: 'export', what: archive ? 'archive' : 'saved' })} />}
           </>
         }
       />
-      <div className={cn('flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4', !rows && data && 'mx-auto')}>
+      <div className={cn('flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 md:px-5', !rows && data && 'mx-auto')}>
         {!data ? (
           read.error ? (
             <Failed error={read.error} onRetry={() => void read.reload()} />

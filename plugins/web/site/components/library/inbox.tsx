@@ -81,7 +81,7 @@ export function Inbox({ read, unread, open, preview, onOpen, onRemove }: InboxPr
   return (
     <>
       <PaneHeader title={t('nav.page.inbox')} />
-      <div className={cn('flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4', data && !data.offers.length && !data.notes.length && 'mx-auto')} data-now={now}>
+      <div className={cn('flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 md:px-5', data && !data.offers.length && !data.notes.length && 'mx-auto')} data-now={now}>
         {!data ? (
           read.error ? (
             <Failed error={read.error} onRetry={() => void read.reload()} />
@@ -93,7 +93,7 @@ export function Inbox({ read, unread, open, preview, onOpen, onRemove }: InboxPr
             {data.offers.map((o) => (
               <OfferCard key={o.id} offer={o} onAnswered={read.reload} />
             ))}
-            {!data.offers.length && !data.notes.length && <Empty scene="inbox" title={t('notificationCenter.empty')} body={t('notificationCenter.emptyBody')} className="flex-none" />}
+            {!data.offers.length && !data.notes.length && <Empty scene="inbox" title={t('notificationCenter.empty')} body={t('notificationCenter.emptyBody')} />}
             {data.notes.length > 0 && (
               <ul className="[&>li+li]:border-t [&>li+li]:border-line">
                 {data.notes.map((n) => {

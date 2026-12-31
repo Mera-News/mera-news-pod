@@ -11,7 +11,7 @@ import type { PodServices, SourceCheck } from '../plugin-api';
 import { PodError } from './ledger';
 
 const MERA_BASE = 'https://api.mera.news';
-const OWN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
+export const OWN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
 
 export interface NewsSourceDeps {
   paths: Pick<PodPaths, 'configFile' | 'secretsFile'>;
@@ -49,7 +49,8 @@ function placed(url: string, data: string | null, mera: string | null, other: Ot
   if (kindOf(url) === 'mera') return { mera: data ?? mera, other };
   const parsed = urlOf(url);
   if (!parsed) return { mera, other };
-  if (isLoopback(parsed.hostname)) return { mera: mera ?? (other ? null : data), other };
+  // Only a Mera key is Mera's: a server on this computer may have a key of its own.
+  if (isLoopback(parsed.hostname) && (!data || data.startsWith('mera_dk_'))) return { mera: mera ?? (other ? null : data), other };
   // Without a key, what was saved for this address stays.
   return { mera, other: data ? { url, apiKey: data } : other?.url === url ? other : { url, apiKey: '' } };
 }

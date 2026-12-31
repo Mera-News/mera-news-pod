@@ -4,6 +4,7 @@ import type { LoadedConfig } from '../config';
 import type { Control } from '../control';
 import type { PodProblem, PodStatus, SuggestionsState } from '../plugin-api';
 import { client } from './client';
+import { OWN } from './news-source';
 
 type Fact = { id: string; topicsStatus: string | null };
 
@@ -224,7 +225,8 @@ export function buildStatus(cfg: LoadedConfig, control: Control, s: Snapshot, pi
     problems: [
       ...problemsOf(s),
       // With no AI service no fact is read, so a missing place does not matter.
-      ...(server.placesNotLoaded && cfg.ai
+      // The news server on this computer has no places to load, so there is nothing for the person to do.
+      ...(server.placesNotLoaded && cfg.ai && !OWN.test(new URL(cfg.dataServer.graphqlUrl).origin)
         ? [{ code: 'places_not_loaded', who: 'person' as const, fix: 'The data server has no places loaded, so a place in a fact is not looked up. The one-computer setup has none; on the server setup, load them with its seed-places command.' }]
         : []),
     ],

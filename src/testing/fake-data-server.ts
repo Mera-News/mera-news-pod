@@ -6,6 +6,8 @@ import {
   defaultFieldResolver,
   execute,
   GraphQLError,
+  isListType,
+  isNonNullType,
   Kind,
   parse,
   specifiedRules,
@@ -44,7 +46,12 @@ export interface FakeDataServerOptions {
   headlines?: string[];
   /** The places `placeSearch` finds. Unset or empty: the server says places are not loaded. */
   places?: FakePlace[];
+  /** As the news server on this computer: what it keeps no data for is refused with NOT_IN_LOCAL_MODE. */
+  oneComputer?: boolean;
 }
+
+/** The queries it answers with something when their type cannot be empty (its RESOLVERS). */
+const ONE_COMPUTER = new Set(['searchNews', 'searchNewsPage', 'articlesForTopicsByIds', 'articlesForStories', 'articlesForCountry', 'articlesForPublisher', 'articleById', 'publicationProfile', 'articleIdsForPersona', 'newsServerStatus', 'allCountries', 'recentArticleCount', 'publicationSourcesForNewsPublisher', 'searchPublishers', 'topHeadlinesForCountry']);
 
 /** One place as the server stores it. Only `city` and `countryCode` are required. */
 export interface FakePlace {
@@ -517,6 +524,11 @@ export async function startFakeDataServer(options: FakeDataServerOptions): Promi
   // A root field the schema has but this server does not answer is an error, never null data.
   const fieldResolver: typeof defaultFieldResolver = (source, args, context, info) => {
     const isRoot = info.parentType === schema.getQueryType() || info.parentType === schema.getMutationType();
+    // It answers an empty list or null where the type allows one, and refuses the rest.
+    const type = isNonNullType(info.returnType) ? info.returnType.ofType : null;
+    if (options.oneComputer && isRoot && type && !isListType(type) && !ONE_COMPUTER.has(info.fieldName)) {
+      throw new GraphQLError(`The one-computer setup does not answer ${info.fieldName}: it keeps no data for it.`, { extensions: { code: 'NOT_IN_LOCAL_MODE' } });
+    }
     if (isRoot && typeof (source as Record<string, unknown>)[info.fieldName] !== 'function') {
       throw new GraphQLError(`fake data server does not answer ${info.fieldName}`, { extensions: { code: 'NOT_IMPLEMENTED' } });
     }

@@ -91,7 +91,7 @@ test('tabs: the order each kind takes, one side reordered at a time, adds at onc
 });
 
 test('the store on this computer: newest lists, no town search, the add field and search by words', async () => {
-  const w = await world({ articles: ARTICLES, places: PLACES });
+  const w = await world({ articles: ARTICLES, places: PLACES, oneComputer: true });
   try {
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
@@ -111,7 +111,7 @@ test('the store on this computer: newest lists, no town search, the add field an
     await ok(pod, 'explore.add', KADEBLAD);
     assert.deepEqual((await ok(pod, 'explore.findPublications', '')).publications, [], 'a tab is not offered again');
     assert.deepEqual((await ok(pod, 'explore.findPublications', 'kade')).publications.map((p: any) => p.open), [0], 'typing still finds it');
-    assert.equal(w.data.requests.filter((r) => (r.body as { operationName?: string } | null)?.operationName === 'GetNewsPublishers').length, 1, 'the list of a country is asked for once');
+    assert.equal(w.data.requests.filter((r) => (r.body as { variables?: { query?: string } } | null)?.variables?.query === '').length, 1, 'the list of a country is asked for once');
     w.data.failNext('SearchPublishers', 'INTERNAL_SERVER_ERROR');
     const partly = await ok(pod, 'explore.findPublications', 'kade');
     assert.deepEqual([partly.failed, partly.publications.length], [true, 1], 'what the country has still shows, and says the search failed');
@@ -123,6 +123,11 @@ test('the store on this computer: newest lists, no town search, the add field an
     const failed = await call(pod, 'explore.search', 'quetzal words', null);
     assert.equal(failed.error?.code, 'search_failed');
     assert.doesNotMatch(failed.error!.message, /quetzal/);
+
+    // A town tab from before has nothing here: it is empty, not a news server that cannot be reached.
+    const town = (await ok(pod, 'explore.add', { kind: 'place', place: AMSTERDAM })).places.find((t: any) => t.kind === 'town');
+    const none = await ok(pod, 'explore.list', { id: town.id, sort: 'latest', after: null });
+    assert.deepEqual([none.state, none.items], ['ok', []]);
 
     w.data.failNext('GetArticlesForPublisher', 'INDEX_NOT_READY');
     const gathering = await ok(pod, 'explore.list', { id: 'pub:publisher-het-kadeblad', sort: 'latest', after: null });

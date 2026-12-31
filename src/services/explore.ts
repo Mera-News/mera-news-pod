@@ -21,7 +21,8 @@ import {
   type Place,
 } from './ported/explore-pages';
 import { followWithTab } from './ported/follow-publication';
-import { GET_NEWS_PUBLISHERS, SEARCH_PUBLISHERS } from './onboarding-docs';
+import { countryPublishers, type CountryPublisher } from './country-publishers';
+import { SEARCH_PUBLISHERS } from './onboarding-docs';
 import { applyPageOrder, parsePageOrder, withSideOrder } from './ported/page-order';
 import { idsAndNames, level, readTagged } from './ported/tagged-sources';
 import { readPref, writePref } from './prefs';
@@ -57,7 +58,7 @@ const articles = () =>
     };
   }>('article-service').ArticleService;
 
-const countryName = (alpha3: string | null | undefined) => (alpha3 ? countries().getCountryName(alpha3) : null);
+const countryName = (alpha3: string | null | undefined) => (alpha3 === 'GLOBAL' ? 'Worldwide' : alpha3 ? countries().getCountryName(alpha3) : null);
 const gone = () => new PodError('not_found', 'That tab is not there.', 'reload the page');
 const unreachable = () => new PodError('search_failed', 'Search is unavailable right now.', 'try again in a minute');
 const nextCursor = (p: Articles['pageInfo']) => (p.hasNextPage && p.endCursor ? p.endCursor : null);
@@ -138,12 +139,7 @@ const codes = (error: unknown): unknown[] => {
   return (e?.errors ?? e?.graphQLErrors ?? []).map((x) => x.extensions?.code);
 };
 
-interface Publisher {
-  _id: string;
-  name: string;
-  country_code?: string | null;
-  publicationSources?: { publication_name: string; publication_type?: string | null; detected_language_code?: string | null }[];
-}
+type Publisher = CountryPublisher;
 
 export function createExplore(deps: AreaDeps): { explore: PodServices['explore']; clear?(): void; stop?(): void } {
   const own = async () => (await deps.services.newsSource.get()).kind;
@@ -156,10 +152,10 @@ export function createExplore(deps: AreaDeps): { explore: PodServices['explore']
   async function publishersOf(country: string): Promise<Publisher[] | null> {
     const held = fills.get(country);
     if (held && Date.now() - held.at < FILL_MS) return held.list;
-    const got = await ask<{ newsPublishers: { newsPublishers: Publisher[] } }>(GET_NEWS_PUBLISHERS, 'GetNewsPublishers', { countryCode: country, first: FILL_PAGE });
+    const got = await countryPublishers(deps.services.news, country, FILL_PAGE);
     if (!got) return null;
-    fills.set(country, { at: Date.now(), list: got.newsPublishers.newsPublishers });
-    return got.newsPublishers.newsPublishers;
+    fills.set(country, { at: Date.now(), list: got.publishers });
+    return got.publishers;
   }
 
   async function list(q: { id: string; sort: 'headlines' | 'latest'; after: string | null }): Promise<ExploreList> {
@@ -215,6 +211,8 @@ export function createExplore(deps: AreaDeps): { explore: PodServices['explore']
       return { items, cursor: nextCursor(got.pageInfo), state: 'ok', sortable, hours: 24 };
     } catch (error) {
       if (error instanceof PodError) throw error;
+      // The news server on this computer keeps no town news: a town tab is empty there, not unreachable.
+      if (codes(error).includes('NOT_IN_LOCAL_MODE')) return { items: [], cursor: null, state: 'ok', sortable, hours: null };
       const gathering = codes(error).includes('INDEX_NOT_READY');
       if (!gathering) deps.log('warning', `an Explore list could not be read (${(error as Error)?.name})`);
       return { items: [], cursor: null, state: gathering ? 'gathering' : 'unreachable', sortable, hours: null };

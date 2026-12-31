@@ -113,3 +113,22 @@ test('history, a preferred country, search by name and the publishers of a count
     await w.close();
   }
 });
+
+test('the news server on this computer has no list by country: its search by no words gives it', async () => {
+  const many = Array.from({ length: 130 }, (_, i) => ({ _id: `m${i}`, title: `Item ${i}`, publication_name: `Paper ${String(i).padStart(3, '0')}`, country_code: i < 25 ? 'NLD' : 'GBR' }));
+  const w = await world({ articles: [...many, { _id: 'g1', title: 'Everywhere', publication_name: 'Zenith Wire', country_code: 'GLOBAL' }], oneComputer: true });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    const first = await ok(pod, 'publications.ofCountry', 'NLD', null);
+    assert.deepEqual([first.items.length, first.items[0].name], [20, 'Paper 000']);
+    const rest = await ok(pod, 'publications.ofCountry', 'NLD', first.cursor);
+    assert.deepEqual([rest.items.map((r: any) => r.name), rest.cursor], [['Paper 020', 'Paper 021', 'Paper 022', 'Paper 023', 'Paper 024'], null]);
+    // Past the server's page of 100.
+    assert.equal((await ok(pod, 'publications.ofCountry', 'GBR', null)).items[0].name, 'Paper 025');
+    assert.equal((await ok(pod, 'publications.find', 'zenith')).publications[0].countryName, 'Worldwide');
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});

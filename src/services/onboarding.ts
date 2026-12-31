@@ -6,7 +6,8 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import type { OnboardingCard, OnboardingCounts, OnboardingGroup, PodServices } from '../plugin-api';
 import { client } from './client';
 import { PodError } from './ledger';
-import { GET_NEWS_PUBLISHERS, PUBLICATION_PROFILE } from './onboarding-docs';
+import { countryPublishers } from './country-publishers';
+import { PUBLICATION_PROFILE } from './onboarding-docs';
 import { sentenceCase } from './ported/fact-page-model';
 import { BY_IDS, PERSONA } from './stories';
 
@@ -203,10 +204,22 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
     const key = `${alpha3 ?? 'GLOBAL'}:${lang}`;
     let page = pages.get(key);
     if (!page) {
-      const { ArticleService } = client<{ ArticleService: { getWorldHeadlines(c: string | null, o: { first: number; language: string }): Promise<{ headlines: { article: Article }[] }> } }>('article-service');
+      const { ArticleService } = client<{
+        ArticleService: {
+          getWorldHeadlines(c: string | null, o: { first: number; language: string }): Promise<{ headlines: { article: Article }[] }>;
+          getArticlesForCountry(c: string, o: { first: number; order: 'NEWEST' }): Promise<{ articles: Article[] }>;
+        };
+      }>('article-service');
       page = ArticleService.getWorldHeadlines(alpha3, { first: HEADLINES_PER_GROUP, language: lang }).then(
-        (p): Page => {
-          const articles = p.headlines.map((h) => h.article).slice(0, HEADLINES_PER_GROUP);
+        (p) => p.headlines.map((h) => h.article),
+        async (error: { errors?: { extensions?: { code?: string } }[] }) => {
+          if (!error.errors?.some((e) => e.extensions?.code === 'NOT_IN_LOCAL_MODE')) throw error;
+          // The news server on this computer builds no headlines: its newest stand in, as in Explore.
+          return (await ArticleService.getArticlesForCountry(alpha3 ?? 'GLOBAL', { first: HEADLINES_PER_GROUP, order: 'NEWEST' })).articles;
+        },
+      ).then(
+        (found): Page => {
+          const articles = found.slice(0, HEADLINES_PER_GROUP);
           return { status: articles.length ? 'ready' : 'empty', articles };
         },
         (): Page => {
@@ -604,7 +617,7 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
         const [all, code] = [await groups(), (await counts()).country];
         const alpha3 = code ? (alpha3Of(code) ?? code) : null;
         const fill = alpha3
-          ? ((await query<{ newsPublishers: { newsPublishers: Publisher[] } }>(GET_NEWS_PUBLISHERS, 'GetNewsPublishers', { countryCode: alpha3, first: FILL_PAGE }))?.newsPublishers.newsPublishers ?? [])
+          ? ((await countryPublishers(news, alpha3, FILL_PAGE))?.publishers ?? [])
           : [];
         for (const p of fill) sourceNames().rememberPublisherSourceNames(p._id, (p.publicationSources ?? []).map((s) => s.publication_name));
         const seeds = seedNames(all, base);

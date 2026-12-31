@@ -82,6 +82,22 @@ test('onboarding with no AI service: country, a follow and a fact are saved, the
   }
 });
 
+test('on the news server on this computer the country\'s publications are listed and the headlines are its newest', async () => {
+  const articles = [{ _id: 'a1', title: 'Harbour bridge opens to cyclists', publication_name: 'Het Kadeblad', country_code: 'NLD' }];
+  const w = await world({ config: { ai: undefined }, articles, oneComputer: true });
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    await ok(pod, 'onboarding.saveCountry', 'NL');
+    assert.deepEqual((await ok(pod, 'onboarding.outlets')).outlets.map((o: any) => o.name), ['Het Kadeblad']);
+    const news = await until(() => ok(pod, 'onboarding.news'), (n: any) => n.groups.every((g: any) => g.status !== 'loading'), 'the headlines');
+    assert.deepEqual(news.groups.map((g: any) => [g.kind, g.cards.length]).sort(), [['country', 1], ['world', 1]]);
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
 /** The fake data server has no worldHeadlines: answer it here with these headlines and pass the rest through. */
 async function withWorldHeadlines(home: string, upstream: string, titles: string[]): Promise<() => Promise<void>> {
   const now = new Date().toISOString();

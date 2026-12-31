@@ -1,6 +1,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { call, killAll, ok, startServicesPod, until, world } from './helpers';
+import fs from 'node:fs';
+import path from 'node:path';
 
 after(killAll);
 type Pod = Parameters<typeof ok>[0];
@@ -105,8 +107,23 @@ test('a fact that finished with no topics is retried too', async () => {
 });
 
 test('a home fact says local coverage is weaker only while the data server has no places loaded', async () => {
+  // The news server on this computer has none to load, so there is nothing to tell the person to do.
+  const own = await world();
+  try {
+    const pod = startServicesPod(own.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    assert.deepEqual((await ok(pod, 'reading.status')).problems.map((p: any) => p.code).filter((c: string) => c === 'places_not_loaded'), []);
+    assert.equal((await ok(pod, 'profile.addFacts', ['Lives in Utrecht'])).localCoverageWeaker, true);
+    await pod.ask('stop');
+  } finally {
+    await own.close();
+  }
+
   const w = await world();
   try {
+    // Only http://127.0.0.1 is read as the store on this computer.
+    const config = path.join(w.home, 'pod.json');
+    fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace('//127.0.0.1:', '//localhost:'));
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
     const status = await ok(pod, 'reading.status');

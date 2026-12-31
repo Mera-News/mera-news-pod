@@ -405,3 +405,15 @@ test('with the key set by the AI app, no key is saved and only the Mera News add
     s.close();
   }
 });
+
+test('a key of the reader\'s own server on this computer is never taken for a Mera key', async () => {
+  const s = await setup({ dataServer: { url: 'http://localhost:9' } });
+  try {
+    fs.writeFileSync(s.paths.secretsFile, JSON.stringify({ dataApiKey: 'key-of-my-own-server' }));
+    const got = await s.service.get();
+    assert.deepEqual([got.keySaved, got.other?.host], [false, 'localhost:9']);
+    await assert.rejects(s.service.set({ kind: 'mera' }), (e: any) => e.code === 'no_saved_key', 'it is not sent to Mera News');
+  } finally {
+    await s.close();
+  }
+});

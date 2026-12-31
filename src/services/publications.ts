@@ -5,7 +5,8 @@ import { viewContext, viewOfNews, type NewsRow } from './article-view';
 import { alpha2Of, type AreaDeps } from './area';
 import { client } from './client';
 import { PodError } from './ledger';
-import { PUBLICATION_PROFILE, GET_NEWS_PUBLISHERS, SEARCH_PUBLISHERS } from './onboarding-docs';
+import { countryPublishers } from './country-publishers';
+import { PUBLICATION_PROFILE, SEARCH_PUBLISHERS } from './onboarding-docs';
 import { ensurePublicationTabs } from './ported/explore-pages';
 import { allPrefNames, prefActions, writeFailed, type PrefResult } from './ported/follow-publication';
 import { level, prefRows, readTagged, subscriptionRows, type PrefRow, type SubscriptionRow } from './ported/tagged-sources';
@@ -62,7 +63,7 @@ const sources = () =>
   }>('database/services/publisher-source-names');
 const countries = () => client<{ getCountryName(alpha3: string): string; getFlagEmoji(alpha3: string): string }>('algorithms/country-utils');
 const language = () => client<{ useAppLanguageStore: { getState(): { appLanguage: string } } }>('stores/app-language-store').useAppLanguageStore.getState().appLanguage;
-const country = (alpha3: string) => ({ alpha3, name: countries().getCountryName(alpha3), flag: countries().getFlagEmoji(alpha3) });
+const country = (alpha3: string) => ({ alpha3, name: alpha3 === 'GLOBAL' ? 'Worldwide' : countries().getCountryName(alpha3), flag: countries().getFlagEmoji(alpha3) });
 
 const unreachable = () => new PodError('news_unavailable', 'The news server could not answer.', 'try again in a minute');
 const unknown = () => new PodError('unknown_publication', 'The news server does not know this publication.', 'choose it from a search');
@@ -289,13 +290,9 @@ export function createPublications(deps: AreaDeps): { publications: PodServices[
     },
 
     async ofCountry(alpha3, after) {
-      const got = await ask<{ newsPublishers: { newsPublishers: Publisher[]; pageInfo: { endCursor?: string | null; hasNextPage?: boolean } } }>(GET_NEWS_PUBLISHERS, 'GetNewsPublishers', {
-        countryCode: alpha3,
-        first: PAGE,
-        after,
-      });
-      const { newsPublishers, pageInfo } = got.newsPublishers;
-      return { items: await rowsOf(newsPublishers), cursor: pageInfo.hasNextPage ? (pageInfo.endCursor ?? null) : null };
+      const got = await countryPublishers(deps.services.news, alpha3, PAGE, after);
+      if (!got) throw unreachable();
+      return { items: await rowsOf(got.publishers), cursor: got.cursor };
     },
 
     set: (ref, choice) => serial('publication-choice', () => choose(ref, choice)),

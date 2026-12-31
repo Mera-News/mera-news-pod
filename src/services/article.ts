@@ -145,6 +145,8 @@ export function createArticle(deps: AreaDeps): { article: PodServices['article']
 
       async opened(id, surface) {
         const row = (await rowOf(id)) ?? undefined;
+        // An address can name anything: only an article that exists is marked.
+        if (!row) await findArticle(id);
         const c = await viewContext(deps.hasAi());
         await client<{ recordOpen(input: object): Promise<void> }>('database/services/story-impression-service').recordOpen({
           articleId: id,

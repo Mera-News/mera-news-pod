@@ -37,6 +37,11 @@ test('each answer writes what the app writes, and one undo takes back the change
     assert.ok(under(under(view.root, 'publication_issue'), 'not_factual').rows[0].confirm);
     assert.deepEqual(view.answers, []);
 
+    // The country stands in a sentence.
+    await p.ask('patchRow', { id: 'a', patch: { countryCode: 'GBR' } });
+    assert.equal(under((await ok(p, 'feedback.open', 'a')).root, 'wrong_place').note?.vars?.country, 'the United Kingdom');
+    assert.equal(await ok(p, 'feedback.close', 'a'), null);
+
     // A story with no fact keeps only what is about its publisher.
     assert.deepEqual(rows((await ok(p, 'feedback.open', 'b')).root), ['publication_issue', 'tell-mera']);
     assert.equal(await ok(p, 'feedback.close', 'b'), null);

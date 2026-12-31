@@ -190,6 +190,8 @@ export function createFacts(deps: AreaDeps): { facts: PodServices['facts']; clea
       // Without an AI service nothing makes topics, so a fact with none is not waiting for any.
       const none = !deps.hasAi() && !waiting && !hadStory && !hasTopics;
       if (none) step = 'noTopics';
+      // Nothing reads a fact's topics either, so there is no fetch to wait for.
+      else if (!deps.hasAi() && step === 'fetching') step = null;
       const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
       return {
         id: fact.id,

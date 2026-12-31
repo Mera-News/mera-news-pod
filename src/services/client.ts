@@ -26,6 +26,7 @@ const MODULES = {
   'chat-tools/proposal-handlers': () => require('mera-news-client/dist/lib/chat-tools/proposal-handlers'),
   'chat-tools/tool-handlers': () => require('mera-news-client/dist/lib/chat-tools/tool-handlers'),
   'config/feature-gates': () => require('mera-news-client/dist/lib/config/feature-gates'),
+  'home-statement': () => require('mera-news-client/dist/lib/home-statement'),
   'database/article-suggestion-status': () => require('mera-news-client/dist/lib/database/article-suggestion-status'),
   'database/index': () => require('mera-news-client/dist/lib/database/index'),
   'database/schema': () => require('mera-news-client/dist/lib/database/schema'),

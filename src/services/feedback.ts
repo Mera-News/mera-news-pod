@@ -122,9 +122,10 @@ async function placeLevel(subject: Subject): Promise<FeedbackLevel> {
   const fact = subject.context.fact!;
   const options = await placeOptions(fact.id, fact.statement);
   const site = subject.context.publicationName;
-  const country = subject.country
+  const name = subject.country
     ? client<{ getCountryName(code: string): string | null | undefined }>('algorithms/country-utils').getCountryName(subject.country)
     : null;
+  const country = name && client<{ takesThe(name: string): boolean }>('home-statement').takesThe(name) ? `the ${name}` : name;
   const rows: FeedbackRow[] = options.map((o) => ({
     id: o.place,
     icon: o.level === 'global' ? 'public' : 'location-on',

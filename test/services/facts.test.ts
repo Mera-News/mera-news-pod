@@ -78,6 +78,10 @@ test('a fact with no story says which step it is at', async () => {
     const bare = await b.fact('follows rowing');
     assert.equal((await card(b, bare.id)).step, 'noTopics');
     assert.equal((await ok(b.pod, 'facts.page', bare.id, 'priority')).canSuggest, false);
+    // Nothing reads without an AI service, so a fact with topics is not waiting for news either.
+    const made = await b.fact('follows sailing', { topics: [{ text: 'sailing' }] });
+    const shown = await card(b, made.id);
+    assert.deepEqual([shown.step, shown.work], [null, null]);
   } finally {
     await b.w.close();
   }

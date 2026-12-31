@@ -74,6 +74,13 @@ test('news-only: every matching story once per event, judged once, a pick become
     // A pick's reason the client cannot tie to the article is refused, and the story stays unjudged.
     const refused = await ok(pod, 'stories.judge', [{ id: 'h3', verdict: 'picked', level: 'medium', reason: 'Zzyzx quorble.' }]);
     assert.deepEqual(refused.refused.map((r: any) => r.code), ['reason_not_grounded']);
+    assert.equal(await pod.ask('rowStatus', 'h3'), 'unscored', 'a refused pick is left as it was, or the Feed shows it as picked');
+    const shelves = (await ok(pod, 'facts.cards')).facts;
+    assert.deepEqual(
+      [facts.a, facts.b].map((id) => shelves.find((f: any) => f.id === id).stats?.high ?? 0),
+      [1, 0],
+      'the pick is under the fact it matched',
+    );
 
     const picks = await ok(pod, 'suggestions.get', { since: 'all', limit: 10, peek: true });
     assert.deepEqual(

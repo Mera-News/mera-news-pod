@@ -76,11 +76,11 @@ async function rowsFor(deps: AreaDeps): Promise<Row[]> {
 }
 
 /** Rows of the last day Mera has read, those that passed, and those of them opened. */
-function dayCounts(rows: Row[], opened: ReadonlySet<string>) {
+function dayCounts(rows: Row[], opened: ReadonlySet<string>, reader: ReaderContext | null) {
   const { relevancePassesGate } = client<{ relevancePassesGate(row: Row): boolean }>('stores/fact-rows-selector');
   const since = Date.now() - DAY_MS;
   const analysed = rows.filter((r) => r.status !== 'unscored' && Date.parse(r.firstPubDate) >= since);
-  const relevant = analysed.filter(relevancePassesGate);
+  const relevant = analysed.filter((r) => relevancePassesGate(r) && !muted(r.publication_name, reader));
   return { analysed: analysed.length, relevant: relevant.length, read: relevant.filter((r) => opened.has(r.articleId)).length };
 }
 
@@ -290,7 +290,7 @@ export function createFeed(deps: AreaDeps): { feed: PodServices['feed']; clear?(
     s.renderedAfterPicks = layout.renderedAfterPicks;
 
     const line = run && !items.length ? 'updating' : problem.news ? 'news' : problem.ai ? 'ai' : 'count';
-    return { state: 'ready', session: s.id, reset, rows: out, total: items.length, picks, held, newAbove, progress: run, bar: { line, count: dayCounts(rows, c.opened).relevant } };
+    return { state: 'ready', session: s.id, reset, rows: out, total: items.length, picks, held, newAbove, progress: run, bar: { line, count: dayCounts(rows, c.opened, reader).relevant } };
   }
 
   return {
@@ -341,7 +341,7 @@ export function createFeed(deps: AreaDeps): { feed: PodServices['feed']; clear?(
         }
         return {
           published: published?.count ?? null,
-          ...dayCounts(rows, c.opened),
+          ...dayCounts(rows, c.opened, c.reader),
           lastRunAt: problem.lastRunAt,
           problem: problem.news ? { message: problem.news, page: 'server' } : problem.ai ? { message: problem.ai, page: 'ai' } : null,
         };

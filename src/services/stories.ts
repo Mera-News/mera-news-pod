@@ -517,10 +517,11 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
 
         if (toPick.length) {
           const { ArticleService } = client<{ ArticleService: { getArticlesForTopicsByIds(ids: string[]): Promise<{ articles: { _id: string }[] }> } }>('article-service');
-          const { persistAndLinkV2Suggestions } = client<{ persistAndLinkV2Suggestions(a: unknown[], topics: Map<string, string[]>): Promise<unknown> }>('database/services/article-suggestion-persist');
+          const { persistAndLinkV2Suggestions } = client<{ persistAndLinkV2Suggestions(a: unknown[], topics: Map<string, string[]>, meta: { matchedTopics: Map<string, { topicId: string; text: string }[]> }): Promise<unknown> }>('database/services/article-suggestion-persist');
           const { saveScoringResult } = client<{ saveScoringResult(id: string, p: { relevance: number; reason: string; reasonSkipped: boolean }): Promise<void> }>('database/services/article-suggestion-scoring-writes');
           const { DEFAULT_HARNESS_CONFIG } = client<{ DEFAULT_HARNESS_CONFIG: { articlePipeline: Record<string, number> } }>('news-harness/core/config');
-          const { default: database } = client<{ default: { get(t: string): { find(id: string): Promise<{ status: string; reason: string | null }> } } }>('database/index');
+          type Saved = { status: string; reason: string | null; relevance: number | null; scoredAt: number | null; update(change: (r: Saved) => void): Promise<unknown> };
+          const { default: database } = client<{ default: { get(t: string): { find(id: string): Promise<Saved> }; write(work: () => Promise<unknown>): Promise<unknown> } }>('database/index');
           // The value the client stores for each level, so the pick lands in that level's band.
           const score = (level: PickLevel) => DEFAULT_HARNESS_CONFIG.articlePipeline[`${level}PriorityScore`];
 
@@ -531,10 +532,16 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
             throw new PodError('news_unavailable', 'The news server could not answer, so no pick was saved.', 'try again in a minute');
           }
           const byId = new Map(found.map((a) => [a._id, a]));
-          // Topic texts link each new row to the facts they came from.
+          // The topics' ids put each new row under the facts they came from, in the Feed and in the profile.
+          const active = await client<{ getActive(): Promise<{ id: string; text: string }[]> }>('database/services/topic-service').getActive();
+          const matched = (story: Story) => {
+            const texts = new Set([...story.topics].map((t) => t.trim().toLowerCase()));
+            return active.filter((t) => texts.has(t.text.trim().toLowerCase())).map((t) => ({ topicId: t.id, text: t.text }));
+          };
           await persistAndLinkV2Suggestions(
             toPick.flatMap((p) => byId.get(p.item.id) ?? []),
             new Map(toPick.map((p) => [p.item.id, [...p.story.topics]])),
+            { matchedTopics: new Map(toPick.map((p) => [p.item.id, matched(p.story)])) },
           );
           for (const { item, story } of toPick) {
             if (!byId.has(item.id)) {
@@ -542,7 +549,8 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
               continue;
             }
             // The client never rescores a row the person muted or already read, so such a pick cannot be saved.
-            const was = (await database.get('article_suggestions').find(item.id)).status;
+            const before = await database.get('article_suggestions').find(item.id);
+            const { status: was, relevance, reason, scoredAt } = before;
             if (was === 'excluded' || was === 'already_read') {
               result.refused.push({ id: item.id, code: 'not_available', message: 'The person muted this publisher or already read this story, so it cannot be picked. Do not try again.' });
               continue;
@@ -551,6 +559,8 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
             const row = await database.get('article_suggestions').find(item.id);
             // The client keeps a reason only when it shares a word with the article; without one the row is no pick.
             if (row.status !== 'complete' || !row.reason) {
+              // Back as it was, or the Feed shows it at the level asked, with no reason.
+              await database.write(() => row.update((r) => Object.assign(r, { status: was, relevance, reason, scoredAt })));
               result.refused.push({ id: item.id, code: 'reason_not_grounded', message: 'The reason shares no word with the headline, so the pick was not saved. Write it again naming something the headline says.' });
               continue;
             }

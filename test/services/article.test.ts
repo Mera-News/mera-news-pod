@@ -46,6 +46,10 @@ test('an article by id: the pod’s pick, the server’s article, its related re
     assert.deepEqual(await ok(p, 'article.visits', 's1'), { publication: 'Paper One', count: 1 });
     assert.equal((await ok(p, 'article.get', 's1')).article.opened, false, 'going on to the publisher is a visit, not an open');
 
+    // The id comes from the address, which can name anything.
+    assert.equal((await call(p, 'article.opened', 'nope', 'feed')).error?.code, 'unknown_article');
+    assert.equal((await p.ask('internal', { file: 'card-state', fn: 'readCardStates' })).nope, undefined);
+
     await ok(p, 'article.opened', 'a', 'feed');
     assert.equal((await ok(p, 'article.get', 'a')).article.opened, true);
     const states = await p.ask('internal', { file: 'card-state', fn: 'readCardStates' });

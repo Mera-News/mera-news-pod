@@ -38,6 +38,20 @@ test('preferences are kept in the app’s own rows and formats', async () => {
   }
 });
 
+test('with nothing to fill the Feed an unchosen opening tab is Explore, and a chosen one stays', async () => {
+  const w = await world({ config: { ai: undefined } });
+  try {
+    const pod = await start(w.home);
+    assert.equal((await ok(pod, 'settings.prefs')).startupTab, 'explore');
+    assert.equal((await ok(pod, 'settings.prefs', { agent: true })).startupTab, 'feed', 'an AI app fills the Feed');
+    assert.equal((await ok(pod, 'settings.setPrefs', { startupTab: 'feed' })).startupTab, 'feed');
+    assert.equal((await ok(pod, 'settings.prefs')).startupTab, 'feed');
+    await pod.ask('stop');
+  } finally {
+    await w.close();
+  }
+});
+
 test('notifiers are saved in pod.json, https only, and no reply ever holds an address', async () => {
   const w = await world();
   const config = () => JSON.parse(fs.readFileSync(path.join(w.home, 'pod.json'), 'utf8'));

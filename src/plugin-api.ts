@@ -1178,7 +1178,8 @@ export interface PodServices {
     get(id: string, options?: { after?: string; limit?: number; markSeen?: boolean }): Promise<{ story: FollowedStoryView; entries: { head: FollowedArticle; copies: number }[]; cursor: string | null; more: boolean }>;
     /**
      * Follows a story by what to search for: `text` is 1 to 80 characters, kept as written. `label`
-     * (default `text`) is its title; `fromArticleId` seeds it with that article, and then both can be a
+     * is a title Mera News wrote (leave it out for the person's own words or the article's
+     * headline, and `text` is the title); `fromArticleId` seeds it with that article, and then both can be a
      * headline of up to 500 characters. Following the same
      * search again answers `already` with the story's id. The story grows only while the pod reads
      * the news, which needs an AI service; `hint` says so.
@@ -1317,8 +1318,9 @@ export interface PodServices {
   };
   /** Contract version 2 and later. */
   settings: {
-    prefs(): Promise<Prefs>;
-    setPrefs(change: Partial<Prefs>): Promise<Prefs>;
+    /** `agent`: an AI app picks, so an opening tab nobody chose is the Feed even without an AI service. */
+    prefs(o?: { agent?: boolean }): Promise<Prefs>;
+    setPrefs(change: Partial<Prefs>, o?: { agent?: boolean }): Promise<Prefs>;
     notify(): Promise<NotifyView>;
     /** Saved in pod.json; it applies at the next start. */
     setNotify(change: NotifyChange): Promise<{ set: true }>;

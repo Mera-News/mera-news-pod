@@ -39,7 +39,7 @@ test('followed stories: follow by text, grow with reads, fold copies, page, mark
     assert.equal(story.articles, 2, 'two reports of one story count once, as in the app');
     assert.deepEqual(
       { id: story.id, title: story.title, titleIsAi: story.titleIsAi, newCount: story.newCount, status: story.status, latest: story.latest?.id },
-      { id: followed.id, title: 'Utrecht tram line', titleIsAi: true, newCount: 1, status: 'active', latest: 't3' },
+      { id: followed.id, title: 'Utrecht tram line', titleIsAi: false, newCount: 1, status: 'active', latest: 't3' },
       'the search keeps its case and only the article published after the follow is new',
     );
     assert.equal(story.latest.url, 'https://example.com/t3', 'the list row links its latest article');
@@ -48,7 +48,13 @@ test('followed stories: follow by text, grow with reads, fold copies, page, mark
     const fromArticle = await ok(pod, 'followed.follow', { text: 'Nurse strikes', label: 'Nurses walk out', fromArticleId: 'n1' });
     assert.equal(fromArticle.state, 'followed');
     const nurses = (await ok(pod, 'followed.list')).stories.find((s: any) => s.id === fromArticle.id);
-    assert.deepEqual([nurses.title, nurses.articles, nurses.latest?.id], ['Nurses walk out', 1, 'n1']);
+    assert.deepEqual([nurses.title, nurses.titleIsAi, nurses.articles, nurses.latest?.id], ['Nurses walk out', true, 1, 'n1']);
+    // A title Mera wrote can be its own search text, as a trending row's is; the headline taken as it stands is the publisher's.
+    const trending = await ok(pod, 'followed.follow', { text: 'Heatwave in Spain', label: 'Heatwave in Spain' });
+    const plain = await ok(pod, 'followed.follow', { text: 'Hospital nurses walk out over pay', fromArticleId: 'n1' });
+    const titles = (await ok(pod, 'followed.list')).stories;
+    assert.deepEqual([trending, plain].map((f: any) => titles.find((s: any) => s.id === f.id)?.titleIsAi), [true, false]);
+    for (const f of [trending, plain]) await ok(pod, 'followed.unfollow', f.id);
     // A snapshot from before the original headline was kept has the English one only, so it is not labelled Dutch.
     await pod.ask('patchRow', { table: 'tracked_stories', id: fromArticle.id, raw: { member_snapshots_json: JSON.stringify([{ articleId: 'n1', title: 'Hospital nurses walk out over pay', pubDateMs: Date.now() - 60_000, languageCode: 'nl', publicationName: 'Pub n1' }]) } });
     const old = (await ok(pod, 'followed.list')).stories.find((s: any) => s.id === fromArticle.id).latest;

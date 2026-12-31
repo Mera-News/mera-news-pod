@@ -21,10 +21,11 @@ const bad = (message: string) => new PodError('bad_input', `${message} Nothing w
 
 const feedAlgo = async () => client<{ parseFeedAlgo(raw: string | null): { autoInsert: boolean } }>('feed-ordering/feed-algo').parseFeedAlgo(await readPref('feed_algo'));
 
-async function prefs(): Promise<Prefs> {
+/** `fills`: an AI service or AI app fills the Feed, so an opening tab nobody chose is the Feed. */
+async function prefs(fills: boolean): Promise<Prefs> {
   const [tab, algo, minimap, related] = await Promise.all([readPref('startup_tab'), feedAlgo(), readPref('feed_minimap'), readPref('related_articles_sort')]);
   return {
-    startupTab: TAB_OF[tab ?? ''] ?? 'feed',
+    startupTab: TAB_OF[tab ?? ''] ?? (fills ? 'feed' : 'explore'),
     autoInsert: algo.autoInsert,
     minimap: minimap === 'true',
     relatedSort: related === 'newest' || related === 'oldest' ? related : 'best',
@@ -130,9 +131,9 @@ export function createSettings(deps: SettingsDeps): { settings: PodServices['set
   const notifiers = (config: Record<string, unknown>) => (config.notify && typeof config.notify === 'object' ? (config.notify as Record<string, Notifier | undefined>) : {});
 
   const settings: PodServices['settings'] = {
-    prefs,
+    prefs: (o) => prefs(deps.hasAi() || !!o?.agent),
 
-    async setPrefs(change) {
+    async setPrefs(change, o) {
       const { startupTab, autoInsert, minimap, relatedSort } = change;
       if (startupTab !== undefined && !['feed', 'stories', 'explore', 'library'].includes(startupTab)) throw bad('That is not a tab Mera News can open on.');
       if ([autoInsert, minimap].some((v) => v !== undefined && typeof v !== 'boolean')) throw bad('A switch is on or off.');
@@ -141,7 +142,7 @@ export function createSettings(deps: SettingsDeps): { settings: PodServices['set
       if (autoInsert !== undefined) await serial('feed_algo', async () => writePref('feed_algo', JSON.stringify({ ...(await feedAlgo()), autoInsert })));
       if (minimap !== undefined) await writePref('feed_minimap', minimap ? 'true' : 'false');
       if (relatedSort !== undefined) await writePref('related_articles_sort', relatedSort === 'best' ? 'relevance' : relatedSort);
-      return prefs();
+      return prefs(deps.hasAi() || !!o?.agent);
     },
 
     async notify() {

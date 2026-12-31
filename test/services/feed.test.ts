@@ -127,7 +127,9 @@ test('a muted publication leaves and comes back on undo, seen never replaces ope
     assert.ok(view.root.rows.some((r) => r.id === 'publication_issue'));
     await ok(p, 'feedback.answer', 'm', { leaf: 'never_show', path: ['publication_issue', 'not_factual', 'never_show'] });
     const { undo } = await ok(p, 'feedback.close', 'm');
-    assert.deepEqual(keys(await open(p, first.session)), ['h']);
+    const muted = await open(p, first.session);
+    assert.deepEqual(keys(muted), ['h']);
+    assert.deepEqual([muted.bar.count, (await ok(p, 'feed.counts')).relevant], [1, 1], 'a muted publication is not counted');
     await ok(p, 'undo.run', undo);
     // Shown again, the client rates it anew, so until then it waits with the stories not read.
     assert.deepEqual(keys(await open(p, first.session)), ['h', '--1', 'm']);

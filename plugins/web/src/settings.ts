@@ -33,7 +33,7 @@ export function createSettings(services: PodServices, deps: { dataDir: string; f
   const reads: Routes<URLSearchParams> = {
     '/api/status/': async () => statusReply(await services.reading.status()),
     '/api/setup/': async () => services.setup.state({ agent: agent() }),
-    '/api/prefs/': async () => services.settings.prefs(),
+    '/api/prefs/': async () => services.settings.prefs({ agent: agent() }),
     '/api/notify/': async () => services.settings.notify(),
     '/api/data/': async () => services.settings.data(),
     '/api/data/table/': async (q) => services.settings.table(textOf(q.get('key'), 1, 60, 'A table'), cursorOf(q.get('after'))),
@@ -47,7 +47,7 @@ export function createSettings(services: PodServices, deps: { dataDir: string; f
       if (body.autoInsert !== undefined) change.autoInsert = boolOf(body.autoInsert, 'Say whether new stories join the Feed.');
       if (body.minimap !== undefined) change.minimap = boolOf(body.minimap, 'Say whether the Feed minimap shows.');
       if (body.relatedSort !== undefined) change.relatedSort = oneOf(body.relatedSort, ['best', 'newest', 'oldest'], 'order');
-      return services.settings.setPrefs(change);
+      return services.settings.setPrefs(change, { agent: agent() });
     },
     async '/api/reading/'(body) {
       const change: { paused?: boolean; everyMinutes?: number } = {};

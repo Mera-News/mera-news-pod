@@ -127,7 +127,8 @@ async function view(r: Row): Promise<FollowedStoryView> {
   return {
     id: r.id,
     title: (r.llmHeadline ?? r.topicText ?? r.fallbackTitle ?? '').slice(0, 300),
-    titleIsAi: !!(r.llmHeadline ?? r.topicText),
+    // A title that is the person's own words, or the article's headline, was written by no AI.
+    titleIsAi: !!r.llmHeadline && r.llmHeadline !== r.fallbackTitle?.replace(/\s+/g, ' ').trim(),
     newCount: r.unseenCount ?? 0,
     // Copies of one story count once, as on the app's row.
     articles: foldTimeline(buildTimeline(r.memberSnapshots ?? []), foldKeys, () => 0).length,
@@ -392,6 +393,8 @@ export function createFollowed(deps: { hasAi(): boolean }): PodServices['followe
           languageCode: a.language_code,
         };
       }
+      // A follow of the person's own words keeps them as its own headline too, which says nothing wrote the title.
+      if (!from && input.label === undefined) subject.title = label;
       const { outcome, id } = await serially(async () => ({
         outcome: await actions().trackStoryWithProposal(subject, { label, searchText: text }),
         id: await tracked().findActiveTrackedId({ stableClusterId: subject.stableClusterId, articleId: subject.articleId || null, searchText: text }),

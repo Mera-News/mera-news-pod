@@ -63,7 +63,7 @@ const there = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false }); // a 
 
 /**
  * A news server folder whose program is the fake store. With `ran`, each start notes which copy it was
- * and its arguments, and files beside `ran` make it start slowly (.slow), end at once saying the
+ * and its arguments, and files beside `ran` make it start only when the file is gone (.slow), end at once saying the
  * file's text (.crash), take 6 s to stop as with a fetch running (.fetching), or answer prune (.prune).
  */
 function program(dir: string, ran?: string) {
@@ -80,7 +80,7 @@ if (args[0] === 'serve') {
     process.stdout.write(fs.readFileSync(ran + '.crash', 'utf8'));
     process.exit(1);
   }
-  if (fs.existsSync(ran + '.slow')) await new Promise((r) => setTimeout(r, 2500));
+  while (fs.existsSync(ran + '.slow')) await new Promise((r) => setTimeout(r, 50));
   if (fs.existsSync(ran + '.fetching')) {
     const exit = process.exit;
     process.exit = (code) => setTimeout(() => exit(code), 6000);
@@ -1087,6 +1087,7 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     w.knob('slow');
     await w.start();
     assert.equal(await w.storeState(), 'starting', 'the pod did not wait for it');
+    w.drop('slow');
     await until('the news server', async () => (await w.storeState()) === 'ready');
     assert.match(w.output(), /did not answer in 0\.3 s/);
   });

@@ -1,4 +1,4 @@
-// The profile, the digest schedule and the AI service. Each
+// The digest schedule and the AI service. Each
 // reply carries named fields only, and nothing a person typed is ever logged or sent back beyond
 // what the page shows them.
 import fs from 'node:fs';
@@ -92,27 +92,6 @@ export function createYou(services: PodServices, dataDir: string) {
   const digestFile = path.join(mcpDir, 'digest.json');
   const digestView = (d: Digest) => ({ times: d.times, everyMinutes: d.everyMinutes ?? null, assistant: fs.existsSync(mcpDir) });
 
-  /** Every saved fact, every page, with only what the page shows. */
-  async function profile() {
-    const facts = [];
-    let offset: number | undefined = 0;
-    while (offset !== undefined) {
-      const page = await services.profile.get({ offset });
-      for (const f of page.facts) {
-        facts.push({
-          id: f.id,
-          statement: f.statement,
-          topicsStatus: f.topicsStatus,
-          needsReview: f.needsReview,
-          reviewed: !!f.reviewedAt,
-          topics: f.topics.map((t) => ({ id: t.id, text: t.text, source: t.source, reviewed: t.reviewed })),
-        });
-      }
-      offset = page.nextOffset;
-    }
-    return { facts };
-  }
-
   /** The models of a local AI program, given up on after a moment. */
   async function localModels(baseUrl: string) {
     let timer: NodeJS.Timeout | undefined;
@@ -124,7 +103,6 @@ export function createYou(services: PodServices, dataDir: string) {
   }
 
   const reads: Record<string, () => Promise<unknown>> = {
-    '/api/profile/': profile,
     '/api/digest/': async () => digestView(readDigest(digestFile)),
     '/api/ai/providers/': async () => ({
       providers: services.aiService.providers().map((p) => ({

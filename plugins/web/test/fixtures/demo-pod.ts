@@ -364,11 +364,6 @@ export function demoPod(options: SampleOptions = {}, later: Later = (fn, ms) => 
       return { changed: given.length, mistakes: 0, undo: undoable(() => void w.feedback.delete(b.id)) };
     },
 
-    '/api/facts/': (b) => {
-      const before = w.facts.length;
-      addFact(String(b.statement));
-      return { result: w.facts.length > before ? 'added' : 'already' };
-    },
     '/api/facts/remove/': (b) => ({ removed: removeFact(b.id) }),
     '/api/fact/add/': (b) => {
       const statement = readings.get(b.card)?.[b.option];
@@ -392,10 +387,6 @@ export function demoPod(options: SampleOptions = {}, later: Later = (fn, ms) => 
       if ('removePlace' in c) f.places = f.places.filter((p) => p.id !== c.removePlace);
       if ('anywhere' in c) Object.assign(f, { places: [], anywhere: true });
       return factPage(w, f);
-    },
-    '/api/topics/': (b) => {
-      const f = factOf(b.factId);
-      f.topics = f.topics.filter((t) => !b.remove.includes(t.id));
     },
     '/api/onboarding/topics/remove/': (b) => {
       const f = w.facts.find((x) => x.topics.some((t) => t.id === b.topicId));

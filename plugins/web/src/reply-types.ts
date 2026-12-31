@@ -232,9 +232,7 @@ export interface Writes {
   '/api/feedback/answer/': [{ id: string; leaf: string; path: string[]; value?: string }, Omit<FeedbackAnswer, 'leaf'>];
   '/api/feedback/close/': [{ id: string }, ({ changed: number; mistakes: number } & Undo) | null];
 
-  '/api/facts/': [{ statement: string }, { result: 'added' | 'already' | 'retried' | 'conflict'; conflictsWith?: string; localCoverageWeaker?: true }];
   '/api/facts/remove/': [{ id: string }, { removed: boolean }];
-  '/api/topics/': [{ factId: string; remove: string[] }, { saved: true; notRemoved: number }];
   '/api/fact/edit/': [{ id: string; change: FactEdit }, FactPage];
   '/api/fact/add/': [{ card: string; option: number; mode: 'replace-or-add' | 'keep-both'; startsAt?: string | null; endsAt?: string | null }, { outcome: 'added' | 'kept-both' | 'replaced'; factId: string; statement: string }];
   '/api/onboarding/topics/remove/': [{ topicId: string }, { removed: true }];

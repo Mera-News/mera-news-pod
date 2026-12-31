@@ -44,26 +44,6 @@ async function using<T>(r: Running, fn: () => Promise<T>) {
   }
 }
 
-test('the profile is every page of facts, with only the fields the page shows', async () => {
-  const pages: Record<number, ProfileView> = {
-    0: { facts: [fact('a', { reviewedAt: '2026-01-02T00:00:00.000Z' })], nextOffset: 1, setup: SETUP },
-    1: { facts: [fact('b', { topicsStatus: 'pending', topics: [] })], setup: SETUP },
-  };
-  const asked: unknown[] = [];
-  const { r, get } = await signedIn({ profile: { get: async (o) => (asked.push(o), pages[o?.offset ?? 0]) } as PodServices['profile'] });
-  await using(r, async () => {
-    const res = await get('/api/profile/');
-    assert.equal(res.status, 200);
-    assert.deepEqual(asked, [{ offset: 0 }, { offset: 1 }]);
-    assert.deepEqual(res.body, {
-      facts: [
-        { id: 'a', statement: 'Fact a', topicsStatus: 'done', needsReview: true, reviewed: true, topics: [{ id: 'a-t1', text: 'topic a', source: 'generated', reviewed: false }] },
-        { id: 'b', statement: 'Fact b', topicsStatus: 'pending', needsReview: true, reviewed: false, topics: [] },
-      ],
-    });
-  });
-});
-
 test('the digest schedule is the file the mcp plugin reads: times sorted once each, an interval or none, the last digest kept', async () => {
   const { r, get, post } = await signedIn({}, withMcp);
   await using(r, async () => {
@@ -226,18 +206,17 @@ test('every write needs this page: its session, its origin and JSON; a write rou
   const { r, post } = await signedIn({ aiService: { ...AI, set: count, models: count as never, setReasons: count } }, withMcp);
   await using(r, async () => {
     const body = { baseUrl: 'https://ai.example.org', model: 'm' };
-    for (const p of ['/api/facts/', '/api/facts/remove/', '/api/topics/', '/api/ai/', '/api/ai/models/', '/api/ai/reasons/']) {
+    for (const p of ['/api/facts/remove/', '/api/fact/read/', '/api/ai/', '/api/ai/models/', '/api/ai/reasons/']) {
       assert.equal((await post(p, body, { authorization: undefined })).status, 401, `${p} without a session`);
       assert.equal((await post(p, body, { authorization: 'Bearer wrong' })).status, 401, `${p} with a wrong session`);
       assert.equal((await post(p, body, { origin: 'http://evil.example' })).status, 403, `${p} from another origin`);
       assert.equal((await post(p, body, { origin: undefined })).status, 403, `${p} with no origin`);
       assert.equal((await post(p, body, { 'content-type': 'text/plain' })).status, 415, `${p} as text`);
-      // The one path with both: its GET lists the facts.
-      if (p !== '/api/facts/') assert.equal((await r.request({ path: p })).status, 405, `GET ${p}`);
+      assert.equal((await r.request({ path: p })).status, 405, `GET ${p}`);
       assert.equal((await post(p, '[1]')).status, 400, `${p} with a list`);
       assert.equal((await post(p, '{oops')).status, 400, `${p} with broken JSON`);
     }
-    assert.equal((await post('/api/profile/', {})).status, 405);
+    assert.equal((await post('/api/facts/', {})).status, 405);
     assert.equal((await post('/api/nothing/', {})).status, 404);
     assert.equal(calls, 0, 'nothing refused reached the pod');
   });
@@ -250,18 +229,18 @@ test('nothing typed on the You page reaches the log, even when the pod fails on 
   };
   const { r, post } = await signedIn(
     {
-      profile: { addFacts: fail(typed[0]), editTopics: fail(typed[3]), removeFacts: fail(typed[0]) } as unknown as PodServices['profile'],
+      profile: { removeFacts: fail(typed[0]) } as unknown as PodServices['profile'],
+      onboarding: { factCard: fail(`${typed[0]} ${typed[3]}`) } as unknown as PodServices['onboarding'],
       aiService: { ...AI, set: fail(`${typed[1]} ${typed[2]}`), models: fail(`${typed[1]} ${typed[2]}`) },
     },
     withMcp,
   );
   await using(r, async () => {
-    assert.equal((await post('/api/facts/', { statement: typed[0] })).status, 500);
-    assert.equal((await post('/api/topics/', { factId: 'a', remove: ['chess'] })).status, 500);
+    assert.equal((await post('/api/fact/read/', { text: typed[0] })).status, 500);
     assert.equal((await post('/api/facts/remove/', { id: 'a' })).status, 500);
     assert.equal((await post('/api/ai/', { baseUrl: typed[2], model: 'm', apiKey: typed[1] })).status, 500);
     assert.equal((await post('/api/ai/models/', { baseUrl: typed[2], apiKey: typed[1] })).status, 500);
-    assert.equal((await post('/api/facts/', `{"statement":"${typed[0]}"`)).status, 400);
+    assert.equal((await post('/api/fact/read/', `{"text":"${typed[0]}"`)).status, 400);
     assert.ok(r.logs.includes('A website request failed.'));
   });
   for (const line of r.logs) for (const secret of [...typed, 'Utrecht', 'sk-']) assert.ok(!line.includes(secret), line);

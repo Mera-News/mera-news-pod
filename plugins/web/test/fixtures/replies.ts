@@ -648,9 +648,7 @@ export function samples(options: SampleOptions = {}, w: World = newWorld(options
       '/api/article/visited/': { ok: true },
       '/api/feedback/answer/': { said: { text: 'Less for this' }, cause: 'config' },
       '/api/feedback/close/': { changed: 1, mistakes: 0, undo: 'undo-sample' },
-      '/api/facts/': { result: 'added' },
       '/api/facts/remove/': { removed: true },
-      '/api/topics/': { saved: true, notRemoved: 0 },
       '/api/fact/read/': {
         cardId: 'card-1',
         options: ['Learns the cello', 'Plays the cello'],

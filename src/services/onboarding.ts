@@ -6,7 +6,7 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import type { OnboardingCard, OnboardingCounts, OnboardingGroup, PodServices } from '../plugin-api';
 import { client } from './client';
 import { PodError } from './ledger';
-import { GET_NEWS_PUBLISHERS, PUBLICATION_PROFILE, SEARCH_PUBLISHERS } from './onboarding-docs';
+import { GET_NEWS_PUBLISHERS, PUBLICATION_PROFILE } from './onboarding-docs';
 import { sentenceCase } from './ported/fact-page-model';
 import { BY_IDS, PERSONA } from './stories';
 
@@ -33,14 +33,13 @@ type Role = { landing: boolean; skillId: string | null; asTyped: boolean };
 type Plan = { questionnaireAttribute: string | null; skillId: string | null; isReplace: boolean; acceptBlocked: boolean; canKeepBoth: boolean; keepBothOffered: boolean };
 type Target = { statement: string; topicCount: number; attribute: string | null };
 type Outlet = { id: string; name: string; countryCode: string };
-type Publisher = { _id: string; name: string; country_code: string; country_name?: string | null; publicationSources?: { publication_name: string }[] };
+type Publisher = { _id: string; name: string; country_code: string; publicationSources?: { publication_name: string }[] };
 
 const FEED_SYNC = 'feed-sync';
 /** What the app's slots module keeps the pages' picks under; written only through `writeSlot`. */
 const SLOTS_KEY = 'onboarding_pick_slots';
 const HEADLINES_PER_GROUP = 5;
 const FILL_PAGE = 40;
-const SEARCH_PAGE = 20;
 const STORY_CARDS = 20;
 /** The news server refuses more ids than this in one request. */
 const STORY_IDS = 50;
@@ -109,11 +108,9 @@ const normName = (s: string) => client<{ normalizePrefName(s: string): string }>
 const prefs = () =>
   client<{
     getPublisherPrefLevel(names: readonly string[]): Promise<string>;
-    setSourcePrefFromUi(target: { kind: 'publisher'; names: string[] }, level: string): Promise<{ applied: boolean }>;
   }>('database/services/publication-pref-ui-actions');
 const sourceNames = () =>
   client<{
-    fetchPublicationPrefNames(hints: { publisherId: string; publisherName?: string; rawName?: string }): Promise<string[]>;
     resolvePublicationPrefNames(hints: { publisherId: string; publisherName?: string }): Promise<string[]>;
     rememberPublisherSourceNames(publisherId: string, names: string[]): void;
   }>('database/services/publisher-source-names');
@@ -305,7 +302,6 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
   // An outlet name looked up by profile, kept as null for a miss so it is not asked twice.
   const found = new Map<string, Outlet | null>();
   const cards = new Map<string, { options: string[]; landing: { attribute: string | null; replacesFactId: string | null }; plans: Plan[]; replaces: Target | null }>();
-  const replaced = new Map<string, { statement: string; attribute: string | null }>();
   const fact = async (factId: unknown) => {
     const f = (await factService().getFacts()).find((x) => x.id === factId);
     if (!f) throw unknownFact();
@@ -529,7 +525,6 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
         throw writeFailed();
       }
       if (!resolution.factId) throw writeFailed();
-      if (resolution.replaced) replaced.set(resolution.factId, resolution.replaced);
       const { setFactStartsAt, setFactEndsAt } = client<{ setFactStartsAt(id: string, day: string | null): Promise<void>; setFactEndsAt(id: string, day: string | null): Promise<void> }>(
         'database/services/fact-expiry',
       );
@@ -541,17 +536,9 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
         // Without its days the fact would last for good, and a second try would add it twice.
         // The client answers with the old fact when the person already had these words: that one stays.
         if (!before.has(resolution.factId)) await answers().takeBackOnboardingFact(resolution.factId, resolution.replaced ?? null);
-        replaced.delete(resolution.factId);
         throw writeFailed();
       }
       return { outcome: resolution.outcome as 'added' | 'kept-both' | 'replaced', factId: resolution.factId, statement: resolution.statement };
-    },
-
-    async takeBackFact(factId) {
-      const key = id(factId, 'factId');
-      await answers().takeBackOnboardingFact(key, replaced.get(key) ?? null);
-      replaced.delete(key);
-      return { removed: true };
     },
 
     async confirmFact(slot, factId) {
@@ -643,33 +630,6 @@ export function createOnboarding(news: PodServices['news']): { onboarding: PodSe
       }
     },
 
-    async searchSources(q) {
-      const words = typeof q === 'string' ? q.trim() : '';
-      if (words.length < 2 || words.length > 200) throw bad('The search must be 2 to 200 characters.');
-      const data = await query<{ searchPublishers: { publishers: Publisher[] } }>(SEARCH_PUBLISHERS, 'SearchPublishers', { query: words, first: SEARCH_PAGE });
-      const hits = data?.searchPublishers.publishers ?? [];
-      return {
-        publishers: await Promise.all(
-          hits.map(async (p) => ({ id: p._id, name: p.name, countryCode: p.country_code, countryName: p.country_name ?? null, starred: await starred(p._id, p.name) })),
-        ),
-      };
-    },
-
-    async toggleSource(source) {
-      const publisherId = id(source?.publisherId, 'publisherId');
-      const name = text(source?.name, 200, 'The name');
-      let now: boolean;
-      try {
-        const names = await sourceNames().fetchPublicationPrefNames({ publisherId, publisherName: name, rawName: name });
-        const was = await prefs().getPublisherPrefLevel(names);
-        now = was !== 'prioritised';
-        const result = await prefs().setSourcePrefFromUi({ kind: 'publisher', names }, now ? 'prioritised' : 'none');
-        if (!result.applied) throw new Error('not applied');
-      } catch {
-        throw writeFailed();
-      }
-      return { starred: now, counts: await counts() };
-    },
   };
 
   return {

@@ -27,7 +27,6 @@ export const unavailableServices: PodServices = {
     follow: unavailable,
     factCard: unavailable,
     addFact: unavailable,
-    takeBackFact: unavailable,
     confirmFact: unavailable,
     topics: unavailable,
     removeTopic: unavailable,
@@ -35,8 +34,6 @@ export const unavailableServices: PodServices = {
     moreTopics: unavailable,
     retryTopics: unavailable,
     outlets: unavailable,
-    searchSources: unavailable,
-    toggleSource: unavailable,
   },
   chat: {
     open: unavailable,

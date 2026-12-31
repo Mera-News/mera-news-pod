@@ -1050,8 +1050,6 @@ export interface PodServices {
     factCard(typed: string): Promise<FactReading>;
     /** Saves option `option` of a held card, with its days when given. A card no longer held is `unknown_card`. Topics start being made. */
     addFact(cardId: string, option: number, mode: 'replace-or-add' | 'keep-both', days?: { startsAt?: string | null; endsAt?: string | null }): Promise<{ outcome: 'added' | 'kept-both' | 'replaced'; factId: string; statement: string }>;
-    /** Deletes a fact `addFact` saved and puts back the home fact it replaced. */
-    takeBackFact(factId: string): Promise<{ removed: true }>;
     /** Records the fact a fact page holds, deleting the one it held before. */
     confirmFact(slot: 'fact1' | 'fact2', factId: string): Promise<{ confirmed: true }>;
     /** A fact's topics and whether they are still being made. */
@@ -1064,12 +1062,8 @@ export interface PodServices {
     moreTopics(factId: string, skillId?: string): Promise<{ added: number }>;
     /** Makes a fact's topics again after they failed. */
     retryTopics(factId: string, skillId?: string): Promise<{ retrying: true }>;
-    /** Up to 12 publications to star: ones seen on the onboarding cards, then the home country's. Empty when the data server cannot say. */
+    /** Up to 12 publications to prefer: ones seen on the onboarding cards, then the home country's. Empty when the data server cannot say. */
     outlets(): Promise<{ outlets: { id: string; name: string; countryCode: string; starred: boolean }[]; loading: boolean }>;
-    /** Publications matching `query` (2 to 200 characters). */
-    searchSources(query: string): Promise<{ publishers: { id: string; name: string; countryCode: string; countryName: string | null; starred: boolean }[] }>;
-    /** Stars a publication, or takes its star away. */
-    toggleSource(source: { publisherId: string; name: string; countryCode: string }): Promise<{ starred: boolean; counts: OnboardingCounts }>;
   };
   profile: {
     get(options?: { offset?: number }): Promise<ProfileView>;

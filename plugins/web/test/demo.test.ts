@@ -90,7 +90,8 @@ test('setup stands at its step with what the earlier steps added, and the chat s
   assert.equal(body<SetupState>(trust.get('/api/setup/')).added.trust, 1);
   assert.equal(samples({ firstRun: 'welcome' }).get['/api/facts/'].facts.length, 0, 'a new install holds nothing');
   const connected = demoPod({ case: 'agent', firstRun: 'login' });
-  connected.post('/api/facts/', { statement: 'I keep bees' });
+  const { cardId } = body<{ cardId: string }>(connected.post('/api/fact/read/', { text: 'I keep bees' }));
+  connected.post('/api/fact/add/', { card: cardId, option: 0, mode: 'keep-both' });
   assert.equal(body<{ facts: unknown[] }>(connected.get('/api/facts/')).facts.length, 1, 'a fact without topics breaks nothing');
 
   const kinds = new Set(chatView(demoPod({ chat: true })).messages.flatMap((m) => m.cards.map((c) => c.kind)));

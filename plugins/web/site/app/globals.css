@@ -65,21 +65,6 @@
   --color-gold: var(--gold);
   --color-dim: var(--dim);
 
-  /* Old names, for the kept components only. Do not use in new code. */
-  --color-background: var(--base);
-  --color-foreground: var(--ink);
-  --color-card: var(--surface);
-  --color-popover: var(--raised);
-  --color-border: var(--line);
-  --color-muted: var(--surface);
-  --color-muted-foreground: var(--ink-2);
-  --color-primary: var(--ink);
-  --color-primary-foreground: var(--on-accent);
-  --color-accent: var(--raised);
-  --color-accent-foreground: var(--ink);
-  --color-destructive: var(--negative);
-  --color-ring: var(--info);
-
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 
   --radius-card: 14px;

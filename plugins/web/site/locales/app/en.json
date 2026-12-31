@@ -1,10 +1,5 @@
 {
   "common": {
-    "offlineBannerOffline": "You're offline. Showing saved news, and we'll keep trying.",
-    "offlineBannerInternetDown": "No internet access. Showing saved news, and we'll keep trying.",
-    "offlineBannerServerDown": "Slow or no connection to Mera. Showing saved news, and we'll keep trying.",
-    "home": "Home",
-    "beta": "Beta",
     "cancel": "Cancel",
     "delete": "Delete",
     "save": "Save",
@@ -14,51 +9,16 @@
     "next": "Next",
     "done": "Done",
     "retry": "Retry",
-    "ok": "OK",
     "goBack": "Go Back",
     "articles": "Articles",
-    "saving": "Saving...",
     "copy": "Copy",
     "today": "Today",
     "yesterday": "Yesterday",
     "dontAskAgain": "Don't ask again"
   },
   "auth": {
-    "faq": "FAQ",
-    "identitySwitchFailedTitle": "We couldn't finish switching accounts",
-    "identitySwitchFailedBody": "Another account's data is still on this device. Mera has to clear it before you can go any further, and clearing it did not work this time.",
-    "identitySwitchFailedWhy": "Nothing has been deleted yet. That data belongs to the other account, and clearing it removes it from this phone for good unless that account made a backup. Yours starts fresh once this device is clear.",
-    "identitySwitchFailedExhausted": "That still did not work. Sign out and start over to clear this device.",
-    "identitySwitchRetry": "Try again",
-    "identitySwitchSignOut": "Sign out and start over",
-    "deviceSignInWorking": "Getting Mera News ready",
-    "deviceSignInFailed": "Something went wrong. Try again.",
-    "deviceSignInDenied": "We couldn't verify this device. Try again.",
     "tryAgain": "Try again",
-    "continue": "Continue",
-    "differentAccount": {
-      "title": "Sign in with this phone?",
-      "continue": "Remove and continue",
-      "useEmail": "Keep my account",
-      "bodyGeneric": "We'll wipe everything Mera keeps on this phone for this account. The account itself is not deleted. Are you sure?"
-    },
-    "track": {
-      "beforeYouStart": "Before you start",
-      "chooseLanguage": "Choose your language",
-      "notHereBody": "Download the language pack, or use one of the languages already here.",
-      "notHereTitle": "{{language}} isn't on this phone yet",
-      "gettingReadyAndroid": "Downloading now. Keep Mera open, this takes a moment.",
-      "downloadFailedBody": "The download didn't finish. Check your connection and try again."
-    },
-    "phoneCheckTemporary": "We couldn't check this phone right now. Try again in a minute.",
-    "phoneUnsupportedAndroid": "Mera News needs Google Play on this phone. Phones without it aren't supported.",
-    "phoneUnsupportedIos": "This iPhone isn't supported.",
-    "supportedPhones": "Supported phones",
-    "phoneNotSupported": "This phone isn't supported",
-    "deviceNotBound": "This phone isn't linked to your account. Go back to contact support or reset this phone.",
     "firstLaunch": {
-      "iosBanner": "Tap Download and wait until it finishes.",
-      "disclaimerTerms": "By tapping Agree, you accept the Terms of use and Privacy policy.",
       "agree": "Agree",
       "privacy": "Privacy policy",
       "terms": "Terms of use",
@@ -67,103 +27,29 @@
       "welcome": "Welcome to Mera News",
       "protectedLine": "Personal news, private profile",
       "rules": {
-        "rule": "One rule: your data lives on your phone, and the server keeps none of it.",
-        "staysTitle": "Stays on your phone",
-        "stays": "What you tell Mera, your places, saved articles and reading history.",
-        "leavesTitle": "Leaves your phone",
-        "leaves": "Topics like “Amsterdam housing market”, to fetch your news. The server does not store who asked. Words you search for are sent too.",
-        "aiTitle": "When Mera AI reads for you",
-        "ai": "What it needs is encrypted on your phone first. Mera's servers pass it on and cannot open it.",
-        "accountTitle": "To run your account",
-        "account": "The server keeps your sign-in, plan, daily usage and device settings.",
         "readFull": "Read the full rules"
       }
     }
-  },
-  "account": {
-    "contactSupport": "Talk to support"
-  },
-  "subscription": {
-    "viewPlans": "View plans",
-    "managePlan": "Manage plan",
-    "activatedTitle": "{{plan}} is active",
-    "activatedBody": "Your personalized feed, dashboard, followed stories and chat are ready.",
-    "planPromo": "Promo",
-    "planStarter": "Free",
-    "planIndividual": "Mera News Individual",
-    "planProfessional": "Mera News Professional",
-    "renewsOn": "Renews on",
-    "expiresOn": "Expires on",
-    "perMonth": "/month",
-    "lifetime": "Lifetime",
-    "customerCenter": "Manage / cancel subscription",
-    "freePlan": "Free",
-    "active": "Active",
-    "planPending": "{{plan}} · activating",
-    "analysedForYou": "Read by Mera",
-    "available24h": "Available, last 24 hours",
-    "discarded": "Discarded",
-    "promoEndsNoRenew": "Promo access · ends {{date}}, won't renew",
-    "relevantSoFar": "Relevant so far",
-    "billedAppStore": "Billed through the App Store. Cancel any time in your Apple account.",
-    "billedPlayStore": "Billed through Google Play. Cancel any time in your Google account.",
-    "confirmingTitle": "Confirming your purchase",
-    "confirmingBody": "This usually takes a few seconds. You can stay here.",
-    "confirmTimeoutTitle": "We couldn't confirm your purchase yet",
-    "confirmTimeoutBody": "If you paid, talk to support and we'll sort it out.",
-    "checkAgain": "Check again",
-    "invoicesAppStore": "Mera has no way to email you, so Apple sends your receipts and invoices to the email on your Apple Account.",
-    "invoicesPlayStore": "Mera has no way to email you, so Google Play sends your receipts to the email on your Google Account.",
-    "planBack": "Your plan is back.",
-    "restoreNoneApple": "No plan found on this Apple Account.",
-    "restoreNoneGoogle": "No plan found on this Google Account.",
-    "restoreFailedAppStore": "Couldn't reach the App Store. Try again.",
-    "restoreFailedPlayStore": "Couldn't reach Google Play. Try again.",
-    "redeemCode": "Redeem a code",
-    "redeemAndroidTitle": "Redeem a code on Android",
-    "redeemAndroidBody": "Google Play takes promo codes inside the purchase. Tap View plans, choose a plan, open the payment method on Google's screen, tap Redeem code and enter your code.",
-    "billedElsewhere": "Your plan is billed through the store where you bought it. You can change or cancel it there."
   },
   "feed": {
     "noProfile": {
       "line": "You won't get news here until you create your profile.",
       "button": "Create your profile"
     },
-    "allCaughtUp": "You're all caught up with what impacts you.",
-    "pullDownToRetry": "Pull down to retry",
     "sortMera": "Picked by Mera",
-    "offlineCached": "Offline: showing cached content",
     "newBadge": "NEW",
     "newsCluster": "News Cluster",
     "justNow": "Just now",
     "minutesAgo": "{{count}}m ago",
     "hoursAgo": "{{count}}h ago",
     "daysAgo": "{{count}}d ago",
-    "mindfulness": [
-      "Time to put the phone away.",
-      "Take some deep breaths.",
-      "Step away from the screen for a bit.",
-      "Stretch your body and ease your muscles.",
-      "Consider closing this app and going outside.",
-      "Drink some water and stay hydrated.",
-      "Give your eyes a break from the phone.",
-      "Call someone you care about.",
-      "Put the device down and do something creative.",
-      "Practice gratitude for today.",
-      "Time for a screen break.",
-      "Listen to your favorite music.",
-      "Maybe it's time to set the phone aside.",
-      "Move your body, however feels good.",
-      "Your phone will be here later. Be present now."
-    ],
     "processing": {
       "stages": {
         "fetching": {
           "headlines": [
             "Fetching today’s articles onto your phone…",
             "Getting today’s stories ready for you…"
-          ],
-          "amberSubline": "Please keep this screen open."
+          ]
         },
         "downloading": {
           "headlines": [
@@ -198,15 +84,11 @@
       },
       "stageA11y": "Step {{index}} of {{total}}: {{name}}",
       "readingProgress": "Reading {{done}} of {{total}} for you",
-      "onDeviceReading": "Mera is reading the news on this phone.",
       "writingReasons": "Writing a short note for each relevant story."
     },
     "syncToast": {
       "relevanceTitle": "Calculating relevance",
-      "reasonsTitle": "Writing reasons for you",
-      "onDeviceTitle": "Scoring on your phone",
-      "completedTitle": "All done",
-      "completedMessage": "Your feed is ready"
+      "reasonsTitle": "Writing reasons for you"
     },
     "analysingProgress": "Analysing {{done}} of {{total}} articles",
     "statsPublishedPending_one": "{{formatted}} article was published in the last 24 hours.",
@@ -218,59 +100,22 @@
     "statsRead_one": "and you've read {{formatted}}.",
     "statsRead_other": "and you've read {{formatted}}.",
     "loadingA11y": "Loading your feed",
-    "reasonWritingA11y": "reason being written",
     "findingStories": "Finding your stories",
     "findingStoriesBody": "They appear here as soon as they're ready",
-    "processingOffline": "You're offline. Your stories arrive once you're back online.",
     "forYouTitle": "For you",
-    "newStoriesBelowA11y": "New stories below",
-    "noteWait": "Please wait while Mera writes the reason.",
     "opened": "Opened",
     "statsZeroFetched": "Mera couldn't fetch any articles yet. It will keep trying. If this keeps happening, contact support.",
     "statsZeroAnalysedTail": "but Mera couldn't analyse any for you yet. It will keep trying. If this keeps happening, contact support.",
     "statsZeroRelevantTail": "but none look relevant yet. Review your profile or contact support.",
-    "syncFailed": {
-      "start": "Couldn't start refreshing your Feed. Pull down to try again.",
-      "fetch": "Couldn't look for new articles. Pull down to try again.",
-      "check": "Found new articles, but couldn't check which ones are new. Pull down to try again.",
-      "download": "Found new articles, but couldn't download them. Pull down to try again.",
-      "score": "Downloaded new articles, but couldn't work out which ones matter to you. Pull down to try again.",
-      "storage": "Downloaded new articles, but couldn't save them on your phone. Pull down to try again.",
-      "session": "Couldn't refresh your Feed. Open Mera News again to load new stories."
-    },
     "notRead": {
       "line": "Mera hasn't read this yet.",
-      "a11y": "Not read by Mera yet",
       "divider": "That's everything Mera picked. Below are articles Mera hasn't read yet.",
-      "heldToday": "Mera hasn't read this because today's reading is used up. Mera reads again today at {{time}}.",
-      "heldTomorrow": "Mera hasn't read this because today's reading is used up. Mera reads again tomorrow at {{time}}.",
       "upgradeTitle_one": "{{formatted}} article Mera hasn't read",
-      "upgradeTitle_other": "{{formatted}} articles Mera hasn't read",
-      "upgradeBodyStarter_one": "Free reads {{count}} times less than Individual each day.",
-      "upgradeBodyStarter_other": "Free reads {{count}} times less than Individual each day.",
-      "upgradeBodyIndividual_one": "Professional reads {{count}} times more each day.",
-      "upgradeBodyIndividual_other": "Professional reads {{count}} times more each day."
+      "upgradeTitle_other": "{{formatted}} articles Mera hasn't read"
     },
     "show": {
       "emptyUnread": "Mera has read everything here."
     },
-    "readHold": {
-      "waitingToday_one": "Mera has used today's reading. {{formatted}} article below is still unread. Mera reads again today at {{time}}.",
-      "waitingToday_other": "Mera has used today's reading. {{formatted}} articles below are still unread. Mera reads again today at {{time}}.",
-      "waitingTomorrow_one": "Mera has used today's reading. {{formatted}} article below is still unread. Mera reads again tomorrow at {{time}}.",
-      "waitingTomorrow_other": "Mera has used today's reading. {{formatted}} articles below are still unread. Mera reads again tomorrow at {{time}}.",
-      "bodyToday": "Mera has used today's reading. Mera reads again today at {{time}}.",
-      "bodyTomorrow": "Mera has used today's reading. Mera reads again tomorrow at {{time}}.",
-      "publishedToday_one": "{{formatted}} article was published today.",
-      "publishedToday_other": "{{formatted}} articles were published today.",
-      "readKept_zero": "Mera read {{read}} and none matter to you yet.",
-      "readKept_one": "Mera read {{read}} and kept only {{formatted}} that matters to you.",
-      "readKept_other": "Mera read {{read}} and kept only {{formatted}} that matter to you.",
-      "upsell_one": "Upgrade to save even more time by letting Mera read {{formatted}} as well.",
-      "upsell_other": "Upgrade to save even more time by letting Mera read {{formatted}} as well."
-    },
-    "noteHeldToday": "Today's reading is used up, so Mera will write this reason after {{time}} today.",
-    "noteHeldTomorrow": "Today's reading is used up, so Mera will write this reason after {{time}} tomorrow.",
     "noteState": {
       "writing": "Writing the reason",
       "failed": "Couldn't write the reason",
@@ -278,28 +123,7 @@
       "paused": "Reasons paused for today",
       "discarded": "Discarded by Mera"
     },
-    "readyForMore": "Are you ready to read more?",
     "refreshFeedAction": "Refresh your feed",
-    "translationFailed": "Translation failed. Restart the app.",
-    "similarArticles_one": "{{count}} similar article",
-    "similarArticles_other": "{{count}} similar articles",
-    "outage": {
-      "title": "Mera's private AI is down for now.",
-      "pausedLabel": "Paused",
-      "workingLabel": "Working",
-      "laneScoring": "new article picks",
-      "laneChat": "chat",
-      "laneTopics": "new topics",
-      "working": "followed stories, World, Search, Saved, your Feed",
-      "followedStories": "Followed stories",
-      "world": "World",
-      "helpA11y": "Why is this paused?",
-      "helpTitle": "Why is this paused?",
-      "helpBody": "Mera only uses encrypted AI, and won't switch to an AI that can't keep your data private.",
-      "helpWorking": "Still working: followed stories, World, Search, Saved and fact checks.",
-      "helpBack": "It comes back on its own.",
-      "helpStatus": "AI provider status"
-    },
     "fold": {
       "endTitle": "That's everything for now.",
       "endBody": "Mera keeps reading in the background. Check back later."
@@ -316,7 +140,6 @@
       "articles_one": "{{formatted}} article for you",
       "articles_other": "{{formatted}} articles for you"
     },
-    "improvingTranslation": "Improving translation",
     "statsArticles_zero": "none are for you yet,",
     "statsArticles_one": "{{formatted}} is for you,",
     "statsArticles_other": "{{formatted}} are for you,"
@@ -326,15 +149,12 @@
     "high": "High",
     "medium": "Med",
     "low": "Low",
-    "irrelevant": "Irrelevant",
-    "unprocessed": "Unprocessed",
     "a11yEmergency": "Emergency",
     "a11yHigh": "High priority",
     "a11yMedium": "Medium priority",
     "a11yLow": "Low priority"
   },
   "aiDisclosure": {
-    "caption": "AI-generated note",
     "short": "AI-generated",
     "listNote": "Some story headlines here are AI-generated",
     "allStoryTitles": "All story titles are written by AI"
@@ -343,67 +163,27 @@
     "readArticle": "Read Article",
     "readOn": "Read on {{publication}}",
     "relatedArticles": "Related coverage",
-    "articleUnavailable": "This article is no longer available",
     "storyUnavailable": "This story is no longer available",
     "failedToLoad": "Failed to load article",
     "articleNotFound": "Article not found",
-    "offlineUnavailable": "You're offline and this article isn't saved for offline reading",
     "share": "Share",
     "shareVia": "Shared via {{downloadUrl}}",
     "sourceCountryGlobal": "Worldwide",
-    "sourceCountryA11y": "Source country: {{country}}. Tap to show the country, then tap its name to see its publications.",
     "linkUnavailable": "This link can't be opened securely, so it isn't available here.",
     "relatedFromSubscriptions": "From your subscriptions",
     "relatedLoadFailed": "Couldn't load related articles.",
-    "youCameFromHere": "You came from here",
-    "readOnGoogleTranslate": "Read on Google Translate",
-    "readOnGoogleTranslateA11y": "Read on Google Translate, opens outside Mera",
-    "translationWarning": "Parts of this site may stay untranslated."
+    "youCameFromHere": "You came from here"
   },
   "factCheck": {
-    "actionA11y": "Look for published fact checks on this story",
-    "claimProposalTitle": "Fact-check this claim?",
-    "actionCheckClaim": "Check this claim",
-    "actionCheckArticle": "Check the whole article",
     "optionWholeArticle": "The whole article",
     "chatSeed": "What can be fact-checked in this story?",
-    "chipQuickFactCheck": "Quick fact check",
-    "quickRunning": "Searching the web…",
     "quickAnswered": "Here's what a quick web search found:",
     "quickNothingFound": "The search didn't turn up anything about this. That doesn't mean it's false. It may just be new, niche, or not widely covered online.",
     "quickCouldNotSearch": "Mera couldn't search the web just now, so this isn't an answer. Try again in a moment.",
     "quickFailed": "Mera found some information but couldn't put together an answer this time. Try again in a moment.",
-    "quickDisclaimer": "This is a quick web search, not a check by a fact-checking organisation, and it isn't saved. For a thorough check with named sources, pick \"The whole article\".",
-    "quickArticleSending": "Sending the request…",
-    "quickArticleRequested": "Request sent. Mera will check the whole article, and the result appears under Fact checks in Library.",
-    "quickArticleFailed": "Mera couldn't confirm the request went through. Try again in a moment.",
     "title": "Fact checks",
-    "explainer": "Mera doesn't fact-check the news itself. It searches for what established fact-checking organisations have already published about this story.",
-    "checking": "Searching for published fact checks…",
-    "queued": "This check keeps running in the background. You can leave the article.",
-    "queuedHint": "Once it's ready, the result shows here and under Fact checks in Library.",
-    "stillChecking": "This is taking longer than usual. It's still running in the background, so check back later under Fact checks in Library.",
-    "blocked": "This story couldn't be searched.",
-    "checkedByRelatedNote": "These come from a keyword search and may be about a different story. Open one to check.",
-    "noCheckedBy": "We didn't find a published fact check about this story. That doesn't make the story wrong. Most stories are never fact-checked.",
-    "checkedByUnavailable": "We couldn't check whether a fact-checking organisation has published on this story. That's different from nobody having published. Below is what the wider search found.",
-    "searchFoundEmpty": "There wasn't enough from the search for Mera to summarise here.",
-    "organisationA11y": "Open {{organisation}}'s fact check, rated {{rating}}, in the in-app browser",
-    "citationA11y": "Open the source {{source}} in the in-app browser",
-    "headerA11y": "{{title}}. {{status}}. {{action}}",
-    "actionA11yPending": "Fact check requested. Check for the result",
-    "actionA11yDone": "Fact check ready. The result is shown below",
     "claimsHeading": "Claims checked",
-    "citationsHeading": "Sources consulted",
-    "noCitations": "This check didn't cite any specific pages. That's not a failed search, but treat the summary with more caution.",
-    "disclaimer": "This is Mera's own reading of a web search, written by AI. It can be wrong or incomplete, so read the sources before relying on it.",
     "dashboard": {
-      "listTitle": "Fact checks",
-      "untitled": "Untitled story",
-      "deleteA11y": "Delete this fact check",
-      "openA11y": "Open this article",
-      "articleGone": "The article has expired, so it can't be opened. The fact check we found is kept here.",
-      "couldNotCheck": "We couldn't check who has published on this. Tap to see what the search did find.",
       "noneFound": "No published fact checks found"
     },
     "verdict": {
@@ -439,8 +219,6 @@
       "unverifiable": "Only on this site",
       "unknown": "Unclear"
     },
-    "collapseA11y": "Hide this fact check",
-    "expandA11y": "Show this fact check",
     "notify": {
       "title": "Fact check ready",
       "bodyFound": "Fact checkers have published on \"{{title}}\".",
@@ -451,34 +229,17 @@
       "bodyNoneUntitled": "No published fact checks yet for the article you asked about.",
       "bodyUnavailableUntitled": "Mera couldn't finish checking the article you asked about."
     },
-    "panelTitle": "Fact check",
-    "publishedHeading": "Published fact checks",
-    "meraFoundHeading": "What Mera found",
     "sourcesCount_one": "{{count}} source",
     "sourcesCount_other": "{{count}} sources",
     "showMoreSources": "Show {{count}} more",
-    "again": "Fact check again",
-    "checkedRecently": "Checked recently",
-    "againHint": "Fact-checkers often publish a few days after a story. Checking again looks for anything new.",
     "share": {
       "aiSummary": "Mera's AI summary (written by AI, can be wrong)",
       "sources": "Sources",
       "rated": "{{organisation}} rated it {{rating}}",
-      "ratedSaid": "{{organisation}} rated it {{rating}}: “{{summary}}”",
-      "footer": "Checked {{date}}. Shared via {{downloadUrl}}"
-    },
-    "reporting": {
-      "confirmed": "Confirmed by other reporting",
-      "partly": "Partly confirmed by other reporting",
-      "contradicted": "Contradicted by other reporting",
-      "onlyHere": "Only this site reports it"
-    },
-    "claimSourceA11y": "Source {{number}}, {{source}}",
-    "badgeOpensSourceA11y": "{{assessment}}. Opens {{source}}"
+      "ratedSaid": "{{organisation}} rated it {{rating}}: “{{summary}}”"
+    }
   },
   "sources": {
-    "publishers": "Publishers",
-    "noPublishers": "No publishers for this country",
     "noArticlesFound": "No articles found",
     "topHeadlines": "Headlines",
     "badgeGovernment": "Government source",
@@ -492,24 +253,8 @@
     "library": "Library",
     "exploreTitle": "Explore"
   },
-  "swipeFeed": {
-    "askMera": "Ask Mera",
-    "chatHandoffDislike": "I didn't like this story: {{path}}.",
-    "chatHandoffDislikeNoPath": "I didn't like this story. Help me get fewer like it."
-  },
   "explore": {
     "serverUnavailable": "Mera can't be reached right now: try again in a moment.",
-    "searchNotSubscribed": "Search needs an active plan",
-    "topicFilter": {
-      "pill": "All",
-      "pillA11y": "Topic filter, {{topic}}. Double tap to change.",
-      "clearA11y": "Clear topic filter",
-      "sheetTitle": "Show stories about",
-      "all": "All topics",
-      "fallback": "No {{topic}} stories here right now, so this shows all topics.",
-      "count_one": "{{count}} story about {{topic}}",
-      "count_other": "{{count}} stories about {{topic}}"
-    },
     "topic": {
       "arts_entertainment": "Arts and entertainment",
       "autos_vehicles": "Cars and vehicles",
@@ -540,7 +285,6 @@
       "field": "City, town, village or country"
     },
     "pageRemoved": "Removed {{name}} from Explore",
-    "regionNamed": "{{name}} region",
     "placeEmpty": "Nothing new here today",
     "sides": {
       "places": "Places",
@@ -562,35 +306,19 @@
     "cloudProgress": "Cloud scoring",
     "expandA11y": "Show feed status details",
     "modeProcessing": "Updating your feed",
-    "modeError": "Feed problem",
-    "modeLimited": "Mera has used today's reading",
-    "syncDoneA11y": "Your feed is up to date.",
     "collapseA11y": "Hide feed status details",
-    "deviceProgress": "On-device scoring",
     "published": "Published",
     "analysed": "Analysed",
     "relevant": "Relevant so far",
     "lastProcessed": "Last processed",
-    "funnelPublished": "Published today",
-    "funnelRead": "Read by Mera",
-    "funnelKept": "Worth your time",
-    "funnelWaiting": "Waiting for Mera",
-    "readsAgain": "Mera reads again at {{time}}.",
-    "readsAgainOrIndividual": "Mera reads again at {{time}}, or now with Individual.",
-    "tryNow": "Try now",
-    "seePlans": "See plans",
-    "readOnPhone": "Read on this phone instead",
-    "readingAgainA11y": "Mera is reading again."
+    "tryNow": "Try now"
   },
   "trackedStories": {
     "followChatIntro": "Tell me what you'd like to follow and I'll set it up.",
     "emptyTitle": "No stories followed yet",
-    "title": "Followed stories",
     "trackAction": "Follow story",
-    "untrackAction": "Stop following",
     "updatesBadge": "{{count}} new",
     "endedLabel": "Ended",
-    "trackChatSeed": "I want to follow this story.",
     "alreadyTrackingTitle": "You're already following this",
     "alreadyTrackingBody": "You can't follow this story twice. Untracking it would delete everything saved for it.",
     "goToStoryAction": "Go to story",
@@ -600,7 +328,6 @@
     "timelineLoadFailed": "Couldn't load this story. Pull down to try again.",
     "deleteFailed": "Couldn't stop following this story. Try again.",
     "removeFailed": "Couldn't remove this article from the story. Try again.",
-    "emptyBodyMera": "Follow anything you like: a team, an artist, a long-running story. It's free and unlimited, and no AI reads followed stories.",
     "followedSince": "Followed since {{date}}",
     "learnAbout": "Learn about Stories",
     "nextNote": "Mera adds new coverage here as the story develops.",
@@ -640,11 +367,6 @@
     "composerPlaceholder": "What should I keep an eye on?",
     "followCardLine": "This one is good to follow. Tick what you want and new articles land in Followed stories.",
     "addedToProfile": "Added to your profile",
-    "optionAsWritten": "{{phrase}}, as you wrote it",
-    "optionSpellingFixed": "{{phrase}}, with spelling fixed",
-    "regenerateWithWeb": "Regenerate with web search",
-    "regenerateLoading": "Searching the web for new options",
-    "regenerateDone": "Options updated from the web",
     "trendingNow": "Trending now",
     "followStoryA11y": "Follow {{story}}",
     "followAnotherAngle": "Follow another angle",
@@ -668,7 +390,6 @@
     },
     "checkGap": "Mera couldn't check between {{from}} and {{to}}",
     "addAsFactInstead": "Add as a fact instead",
-    "trendingThisYear": "Trending this year",
     "filter": {
       "open": "Filter",
       "search": "Search",
@@ -685,51 +406,23 @@
   },
   "notificationCenter": {
     "empty": "You're all caught up",
-    "dailyLimitTitle": "Mera has used today's reading",
-    "dailyLimitBody": "Mera reads for you again after the daily reset.",
     "emptyBody": "Anything that needs you, like a profile cleanup or a question from Mera, shows up here.",
     "settingsLink": "Notification settings",
-    "help": {
-      "title": "About notifications",
-      "body": "Mera leaves notes here about your feed: a fact check you asked for is ready, your daily feed tune-up, tips to tidy up or tune your profile, and questions from the Mera team. They're kept only on this phone for 90 days, and a dot means something is unread. News alerts don't appear here. You set their times in Settings, under Notifications."
-    },
-    "ageNow": "now",
-    "ageMinutes": "{{n}}m",
-    "ageHours": "{{n}}h",
-    "ageDays": "{{n}}d",
-    "whatsNew": {
-      "names": "Publication names now appear in your language",
-      "searchScript": "Search for places and publications in your own script",
-      "feedSort": "Sort your Feed by priority or newest first",
-      "factSort": "Sort the stories of a fact, or show only what Mera discarded",
-      "storyLanguage": "Filter a story you follow by language",
-      "siteData": "Sites you open in the app remember your choices for 7 days",
-      "openSource": "The app and the engine behind it are now open source"
-    },
     "update": {
-      "updatedTitle": "Mera updated",
-      "updatedBody": "Tap to see what's new.",
-      "notesTitle": "What's new",
-      "notesEmpty": "Fixes and improvements.",
-      "storyGone": "That story is no longer available.",
-      "publicationGone": "That publication is no longer available.",
       "notNow": "Not now"
     },
     "rowUnreadA11y": "{{title}}, unread, {{age}}"
   },
   "clusterDetail": {
-    "unknownLanguage": "another language",
     "showOriginal": "Show original",
     "showTranslation": "Show translation"
   },
   "onboarding": {
     "stepOf": "Step {{current}} of {{total}}",
-    "sourcesFind": "Find a publication",
     "v2": {
       "top": {
         "back": "Back",
         "step": "Step {{current}} of {{total}}",
-        "hideKeyboard": "Hide keyboard",
         "continue": "Continue"
       },
       "country": {
@@ -749,66 +442,31 @@
         "sentence": "What should Mera know? {blank}",
         "field": "Something for Mera to know",
         "saveFailed": "Couldn't save this fact. Try again.",
-        "sentenceMore": "What else should Mera know? {blank}",
         "secured": "Secured with {{protocol}}",
-        "securedBody": "Your profile stays on your phone",
-        "didYouMean": "Did you mean",
-        "keepMine": "Keep mine",
-        "useThis": "Use this"
+        "securedBody": "Your profile stays on your phone"
       },
       "sources": {
-        "sentence": "Which publications do you read?",
-        "pickA11y": "Add {{name}} to your sources",
-        "unpickA11y": "Remove {{name}} from your sources"
-      },
-      "notify": {
-        "sentence": "When should Mera remind you to catch up?",
-        "add": "Add",
-        "addA11y": "Add a time",
-        "remove": "Remove {{time}}",
-        "hour": "Hour",
-        "chipA11y": "{{time}}, edit",
-        "chipEditingA11y": "{{time}}, editing"
+        "sentence": "Which publications do you read?"
       },
       "news": {
         "reading": "Mera is reading",
         "moreInFeed": "More news for you in your Feed.",
-        "readLater": "You can read this & more once you've completed onboarding.",
-        "heading": "A few headlines",
         "fetching": "Fetching news",
-        "watchingStory": "Mera will keep watching this story for you.",
-        "watchingNews": "Mera will keep watching the news for you.",
-        "stillLooking": "Still looking",
-        "moreAfter": "More news for you after onboarding."
-      },
-      "moments": {
-        "firstFollow": "Amazing, you followed your first story!",
-        "secondFollow": "Amazing, you followed your second story!"
-      },
-      "topics": {
-        "line": "Mera will track these for you",
-        "thinking": "Mera is finding topics"
+        "watchingStory": "Mera will keep watching this story for you."
       },
       "trial": {
         "title": "Save even more time",
         "publishedNoCount": "Articles published worldwide today",
         "never": "You will never read all this",
-        "withNews": "Mera News, free",
         "withNewsLine": "Add and read your places, publications and followed stories in your own time",
         "withAi": "With Mera AI",
         "withAiLine": "Tell Mera what matters to you. It reads and curates news for you.",
-        "without": "Continue without Mera AI",
-        "noCard": "No card needed for the trial.",
         "published_one": "article published worldwide today",
-        "published_other": "articles published worldwide today",
-        "planTitle": "Mera AI is on",
-        "planButton": "Set up your profile",
-        "titleMore": "with Mera's most powerful feature"
+        "published_other": "articles published worldwide today"
       },
       "ending": {
         "title": "You're all set",
-        "start": "Start reading",
-        "tryOnce": "Try these once in the app"
+        "start": "Start reading"
       },
       "card": {
         "stories": "Follow stories here",
@@ -823,16 +481,10 @@
         "storiesFollowed_other": "Stories followed. Follow more, or continue.",
         "factsAdded_one": "Fact added. Add more, or continue.",
         "factsAdded_other": "Facts added. Add more, or continue.",
-        "timesAdded_one": "Time added. Add more, or continue.",
-        "timesAdded_other": "Times added. Add more, or continue.",
         "skipPlaces": "You can add places here. Are you sure you want to skip it?",
         "skipPublications": "You can add publications here. Are you sure you want to skip it?",
         "skipStories": "You can follow stories here. Are you sure you want to skip it?",
-        "skipProfile": "You can tell Mera about yourself here. Are you sure you want to skip it?",
-        "skipReminder": "You can set a reminder here. Are you sure you want to skip it?",
-        "morePlaces": "Tap here to add more places",
-        "morePublications": "Tap here to add more publications",
-        "moreStories": "Tap here to follow more stories"
+        "skipProfile": "You can tell Mera about yourself here. Are you sure you want to skip it?"
       },
       "locked": {
         "article": "You can read this after setup.",
@@ -843,28 +495,10 @@
     }
   },
   "notifications": {
-    "title": "Notifications",
-    "permissionDenied": "If you previously denied notification permissions, you'll need to enable them in your device settings.",
-    "openDeviceSettings": "Open Device Settings",
-    "loadFailedTitle": "Load Failed",
-    "loadFailedDescription": "Failed to load notification settings.",
-    "permissionRequiredTitle": "Permission Required",
-    "permissionRequiredDescription": "Please enable notifications in your device Settings app under Mera.",
-    "setupFailedTitle": "Setup Failed",
-    "setupFailedDescription": "Unable to register for push notifications. Please try again.",
-    "enabledTitle": "Notifications Enabled",
-    "enabledDescription": "You'll now receive personalized news updates!",
-    "disabledTitle": "Notifications Disabled",
-    "disabledDescription": "You will no longer receive push notifications.",
-    "updateFailedTitle": "Update Failed",
-    "updateFailedDescription": "Failed to disable notifications. Please try again.",
-    "saveFailedTitle": "Save Failed",
-    "saveFailedDescription": "Failed to save your preferences. Please try again.",
     "savedInline": "Saved",
     "factRemovedTitle": "Removed a fact",
     "factRemovedBody": "Mera couldn't find news topics for \"{{statement}}\", so it removed this fact. It won't be used in chat or your feed anymore. You can add it back with different wording.",
     "factRemovedAction": "Add it back",
-    "factRemovedDraft": "Remember this about me: {{statement}}",
     "factsEndedTitle_one": "A fact ended",
     "factsEndedTitle_other": "{{count}} facts ended",
     "factsEndedBody_one": "Its end date passed, so Mera removed \"{{statements}}\" and its topics. Articles you already have stay.",
@@ -873,196 +507,30 @@
     "factsEndedRestored": "Added back",
     "factsEndedUndoGone": "Undo is no longer available"
   },
-  "language": {
-    "title": "Language",
-    "restartRequired": "App Restart Required",
-    "restartDescription": "The app needs to restart to apply the language change.",
-    "restart": "Restart Now",
-    "later": "Later",
-    "translationUnavailableTitle": "Translation unavailable",
-    "translationUnsupportedOnThisIos": "Your version of iOS can't translate into {{language}}, so English is shown instead. Updating iOS will enable it.",
-    "switchingCancel": "Stop switching language",
-    "switchFailedTitle": "Couldn't switch to {{language}}",
-    "switchFailedBody": "The {{language}} translation pack couldn't be prepared, so you're still using {{previous}}. It may still be downloading. Try again in a moment.",
-    "switchTimedOutBody": "Preparing {{language}} is taking too long, so you're still using {{previous}}. The download may finish in the background. Try again shortly.",
-    "switchUnsupportedBody": "This version of iOS can't translate into {{language}}, so you're still using {{previous}}.",
-    "switchDeviceUnsupportedBody": "This device can't translate news articles into any language, so the app is using English. {{language}} would leave articles untranslated.",
-    "translationUnavailableOnThisDevice": "This device can't translate news articles into {{language}}. Showing English instead."
-  },
   "meraProtocol": {
-    "attestationTitle": "Verify attestation",
-    "attestationVerifyButton": "Run verification",
-    "attestationVerifying": "Verifying…",
-    "attestationRerun": "Run again",
-    "attestationVerdictFailed": "Verification failed",
-    "attestationVerdictIncomplete": "Partly verified",
-    "attestationVerdictVerified": "Verified",
-    "attestationVerdictFailedDetail": "Something did not check out. Your data is still encrypted, but the hardware could not be confirmed.",
-    "attestationVerdictIncompleteDetail": "Every check we perform passed. Some checks are not performed at all, and they are listed below as not checked.",
-    "attestationError": "Could not fetch an attestation report. Check your connection and try again.",
-    "attestationNotRunYet": "Not run yet.",
-    "attestationFailOpenNotice": "These results are shown for transparency and do not block anything yet.",
-    "attestationCheckQuoteStructure": "Quote is well-formed Intel TDX",
-    "attestationCheckReportDataKey": "Encryption key committed inside the quote",
-    "attestationCheckFreshness": "Quote is fresh (not a replay)",
-    "attestationCheckSigningAlgo": "Signing algorithm matches the key",
-    "attestationCheckQeReportSignature": "Quoting enclave signed by Intel",
-    "attestationCheckAttestationKeyBinding": "Signing key bound to the quoting enclave",
-    "attestationCheckQuoteSignature": "Quote signature is valid",
-    "attestationCheckPckChain": "Intel certificate chain is valid",
-    "attestationCheckRootCaPin": "Chain anchors to Intel's root certificate",
-    "attestationCheckTcbStatus": "Platform patch level is current",
-    "attestationCheckGpuAttestation": "GPU attestation",
-    "attestationNotCheckedLabel": "not checked",
-    "attestationGpuNotice": "NVIDIA's signed result shows genuine NVIDIA GPUs answered this check. It doesn't show those GPUs are attached to the secure hardware.",
-    "attestationScopeNotice": "This checks the cloud AI Mera uses right now. A pass here doesn't cover every request Mera makes.",
     "title": "Mera Protocol",
-    "webSearchTitle": "Web search in chat",
-    "extractedMetadataPanelHeading": "Extracted Metadata",
-    "extractedMetadataEventTypeLabel": "Event type",
-    "extractedMetadataPlacesLabel": "Places",
-    "extractedMetadataEntitiesLabel": "Entities",
-    "extractedMetadataCaption": "AI extracted, not verified fact",
-    "ramLabel": "6GB+ RAM",
-    "iosVersion": "iOS 16+",
-    "androidVersion": "Android 10+",
-    "chipLabel": "iPhone 17 or newer",
-    "modeUpdatedOnDeviceTitle": "Switched to on-device",
-    "modeUpdatedOnDeviceDescription": "Mera AI now runs on your phone. News still comes from Mera's servers.",
-    "modeUpdatedCloudTitle": "Switched to cloud",
-    "modeUpdatedCloudDescription": "Mera Protocol is now using end-to-end encrypted cloud inference.",
-    "settingUpdateFailedTitle": "Update Failed",
-    "settingUpdateFailedDescription": "Failed to update processing mode. Please try again.",
-    "deleteFailedTitle": "Couldn't delete",
-    "deleteFailedDescription": "The model wasn't deleted. Try again.",
-    "loadFailedDescription": "Failed to load Mera Protocol settings.",
-    "loadFailedTitle": "Load Failed",
-    "speedTitle": "Speed on this device",
-    "speedResetNote": "Measured during your last sync. Clears when the app restarts.",
-    "bgRefreshTitle": "Background refresh",
-    "bgRefreshCloudIos": "Mera gets new articles while the app is closed and starts ranking them for you. Your phone decides when this happens. It may not run in Low Power Mode or when Background App Refresh is off. Uses some battery and data, and part of Mera's daily reading for you. This doesn't change Backup. Nothing is shared beyond what Mera already uses when the app is open.",
-    "bgRefreshCloudAndroid": "Mera gets new articles while the app is closed and starts ranking them for you. Your phone decides when this happens. It may not run when Battery Saver is on. Uses some battery and data, and part of Mera's daily reading for you. This doesn't change Backup. Nothing is shared beyond what Mera already uses when the app is open.",
-    "bgRefreshOnDevice": "Mera gets new articles while the app is closed. Your phone ranks them when you open the app. Uses some battery and data. This doesn't change Backup.",
-    "cantRun": "This phone can't run it",
-    "chatGroup": "Chat",
-    "encrypted": "Encrypted. Mera Labs can't read it.",
-    "webSearchShort": "Search words go through Mera's server. The search engine never learns who you are.",
-    "whileClosed": "While Mera is closed",
-    "modelRowReady": "{{name}}, {{size}}, downloaded",
-    "modelRowMissing": "{{name}}, {{size}}",
-    "modelLicenseLink": "License: Apache 2.0",
-    "downloadAction": "Download ({{size}})",
-    "downloadingOf": "Downloading {{done}} of {{total}} GB",
-    "cancelDownloadAction": "Cancel download",
-    "tryAgain": "Try again",
-    "cellularTitle": "Download on mobile data?",
-    "cellularBody": "This uses {{size}} of data.",
-    "cellularConfirm": "Download",
-    "cellularWait": "Wait for Wi-Fi",
-    "freeUpToDownload": "Free up {{size}} to download.",
-    "errorFinish": "The download didn't finish. Try again.",
-    "errorFile": "Part of the download didn't arrive correctly. Try again.",
-    "errorSpace": "Not enough space. Free up {{size}} and try again.",
-    "speedRanking": "Ranking: {{seconds}} s per article",
-    "speedNotes": "Reasons: {{seconds}} s per article",
-    "nativeDeviceNotEligible": "This phone doesn't support {{name}}.",
-    "nativeNotEnabled": "Turn on {{name}} in Settings to use it.",
-    "nativeNotReady": "{{name}} is still getting ready. Try again later.",
-    "nativeAppLanguage": "{{name}} doesn't support Mera's current language yet.",
-    "nativeDeviceLanguage": "{{name}} doesn't support this phone's language yet.",
-    "nativeOsTooOld": "{{name}} needs a newer version of this phone's software.",
-    "nativeUnknown": "{{name}} isn't available right now.",
-    "speedLoad": "Load time: {{seconds}} s",
-    "speedRefused_one": "{{name}} declined {{count}} request",
-    "speedRefused_other": "{{name}} declined {{count}} requests",
-    "modelsWaitingNative": "Mera uses Private cloud until {{name}} is ready.",
-    "relevanceTitle": "Mera relevance model",
-    "modelQueued": "Waiting to download",
-    "deleteModelTitle": "Delete {{name}}?",
-    "deleteRelevanceBody": "This removes it ({{size}}) from this phone. Mera will use Private cloud.",
-    "nativeNeedsUpdate": "{{name}} needs a system update. Check for updates in Settings.",
-    "builtInReady": "Ready on this phone",
-    "builtInRequirement": "{{name}} on this phone",
-    "notesGroup": "Reasons",
     "skipNotesTitle": "Skip reasons",
-    "skipNotesHelp": "Mera ranks your news without writing why each article is in your Feed. New articles show up faster.",
-    "fallbackNoticeTitle": "Mera uses Private cloud for now",
-    "fallbackNoticeBody": "On this phone isn't available right now. Open Settings, then Mera Protocol, to see why.",
-    "howRuns": "How Mera runs",
-    "helpLabel": "About {{topic}}",
-    "inUseCloud": "Mera uses Private cloud until this is set up.",
-    "onPhoneIntro": "Mera AI runs on this phone, with unlimited reading.",
-    "stepModelTitle": "Mera AI for this phone",
-    "stepOnTitle": "Run on this phone",
-    "stepChatTitle": "Mera chat",
-    "turnOn": "Turn on",
-    "chatInCloudTitle": "Use Private cloud for chat",
-    "chatInCloudNote": "A more capable model for chat, with web search and fact checks. Your chat is encrypted, so Mera Labs can't read it. Your feed stays on this phone.",
-    "webSearchLine": "Search words go through Mera's server.",
-    "helpWebSearchOff": "Turn this off and Mera chat won't search the web.",
-    "skipNotesLine": "New articles show up faster.",
-    "bgRefreshLine": "Gets new articles while Mera is closed.",
-    "cantRunHelpTitle": "What On this phone needs",
-    "cantRunHelpIntro": "On this phone needs all of these. Mera keeps running in Private cloud.",
-    "thisPhoneValue": "This phone: {{value}}",
-    "checkMet": "met",
-    "checkNotMet": "not met",
-    "helpModesCloud": "Private cloud: Mera AI runs on secure servers, encrypted, so Mera Labs can't read your data. Your plan sets how much Mera reads each day. Text from pages you translate in the browser goes there too.",
-    "helpModesPhone": "On this phone: Mera AI runs on your phone, and reading is unlimited. News still comes from Mera's servers. This is in Beta.",
-    "helpModesVerify": "Verify attestation checks Intel's signature on the cloud's report, and that your data is encrypted to the key in that report.",
-    "attestationCheckDeployedSoftware": "Proxy matches NEAR's public configuration",
-    "attestationDeployedSoftwareNotice": "This shows which proxy image NEAR says it installed. It doesn't show what that software does with your data.",
-    "attestationStatusPassed": "passed",
-    "attestationStatusFailed": "failed",
-    "attestationModelError": "Couldn't fetch this model's report.",
-    "attestationDetailsTitle": "Details",
-    "attestationDetailCheckedAt": "Checked at",
-    "attestationDetailNonce": "Nonce",
-    "attestationDetailEncryptionKey": "Encryption key",
-    "attestationDetailAlgorithm": "Algorithm",
-    "attestationDetailComposeHash": "Compose hash",
-    "attestationDetailOsImageHash": "OS image hash (reported, not checked)",
-    "attestationDetailPatchLevel": "Platform patch level",
-    "attestationDetailGpuCount": "GPUs",
-    "attestationDetailProxyImage": "Proxy image",
-    "attestationDetailComposeFile": "Compose file",
-    "attestationDetailComposeTag": "Compose tag",
-    "attestationDetailComposeCommit": "Compose commit",
-    "attestationCopyDetails": "Copy details",
-    "attestationCopied": "Copied",
-    "providers": {
-      "openA11y": "Open {{provider}} website"
-    }
+    "skipNotesLine": "New articles show up faster."
   },
   "manageData": {
     "exportHistoryTitle": "Export reading history",
-    "exportHistorySubject": "My Mera reading history (JSON)",
     "exportHistoryEmptyTitle": "Nothing to export yet",
     "exportHistoryEmptyDescription": "You haven't read any articles in the last 30 days.",
-    "factsModalDescription": "Clears the facts you've added and the topics generated from them. Places saved with your facts go too. Places you added by hand stay. Your facts are stored on this device, not on Mera's servers. Topic phrases are sent when you fetch news and cached on our servers with no user ID attached, so nothing there records that they were yours. Your article feed is cleared too, since it's built from these topics.",
-    "viewingHistoryModalDescription": "Clears the local log of articles you've opened. The Sources tab's \"Publications you've been reading\" card and the per-publication history will reset to empty. Stories you've read can show up in your Feed again. Nothing else is affected, and no server data is touched, since Mera's servers never had this data.",
     "deletedTitle": "Data Deleted",
     "deletedDescription": "Selected data has been cleared successfully.",
     "errorTitle": "Error",
     "errorDescription": "Failed to delete data. Please try again.",
     "keeps": {
       "title": "What Mera keeps about you",
-      "signInRecordIos": "A sign-in record for this phone, deleted with your account. Apple's check that this is the real app is not kept.",
-      "signInRecordAndroid": "A sign-in record for this phone, not your phone's ID, deleted with your account. Google's check that this is the real app is not kept.",
-      "usage": "How much encrypted text Mera sent to be read for you each day and in how many requests (never the text itself), how many articles were sent to this phone each day, when you reached your plan's daily reading, and which days you used Mera. Kept for 90 days. Sign-ins keep no IP address or browser details.",
       "topics": "Topic phrases, stored by their text alone with nothing linking them to you, and deleted after 14 days unused.",
-      "privacyLink": "Read the privacy policy",
-      "planAppStore": "Your plan. Billing records from the App Store are kept as long as the law requires.",
-      "planPlayStore": "Your plan. Billing records from Google Play are kept as long as the law requires."
+      "privacyLink": "Read the privacy policy"
     },
-    "backupHint": "An encrypted copy, so a new phone doesn't start from zero",
     "clearHistoryHint": "On this phone",
     "clearHistoryTitle": "Clear reading history",
     "clearProfileHint": "Your facts, their topics and the places saved with them",
     "clearProfileTitle": "Clear profile",
     "deleteGroup": "Delete",
     "exportHint": "Last 30 days, as JSON",
-    "intro": "Back up what Mera keeps on this phone, look at it, take it with you, or delete it.",
     "lookAndTake": "Look and take",
     "askBeforeTopicDelete": "Ask before deleting a topic",
     "askBeforeTopicDeleteHint": "Mera asks you to confirm each time you delete a topic from one of your facts.",
@@ -1071,157 +539,24 @@
     "meterTitle": "Data on this phone",
     "meterLine": "Mera uses {{used}}. {{free}} free on this phone.",
     "meterUsedOnly": "Mera uses {{used}}.",
-    "meterDatabase": "Articles and profile",
-    "meterBackup": "Backup copy",
     "onPhoneHint": "The raw data that builds your feed",
     "clearFeedCacheTitle": "Clear feed cache",
     "clearFeedCacheHint": "Downloaded articles, scores and notes. Mera fetches and scores them again.",
     "clearFeedCacheBody": "This deletes every downloaded article, score and note on this phone, then fetches and scores your news again. Your facts and topics stay.",
     "feedCacheClearedTitle": "Feed cache cleared",
-    "feedCacheClearedBody": "Mera is fetching and scoring your news again.",
-    "deleteAccountHintAppStore": "Your account and everything Mera keeps on this phone. A store subscription keeps running until you cancel it in the App Store. This can't be undone.",
-    "deleteAccountHintPlayStore": "Your account and everything Mera keeps on this phone. A store subscription keeps running until you cancel it in Google Play. This can't be undone.",
-    "deleteAccountHintElsewhere": "Your account and everything Mera keeps on this phone. A store subscription keeps running until you cancel it where you bought it. This can't be undone."
-  },
-  "welcomeBack": {
-    "title": "Welcome back to {{plan}}",
-    "restore": "Restore from backup",
-    "fresh": "Set up from scratch",
-    "titleNoPlan": "Welcome back to Mera News",
-    "reading": "Reading each day"
-  },
-  "backup": {
-    "title": "Backup",
-    "errorTitle": "Something went wrong",
-    "errorDescription": "That didn't work. Check your connection and try again.",
-    "working": "Working…",
-    "continue": "Continue",
-    "offDescription": "An encrypted copy of your profile, saved articles and history, so a new phone doesn't start from zero. Only your recovery code opens it.",
-    "adoptTitle": "Enter your recovery code",
-    "adoptPlaceholder": "ABCDE-FGHJK-MNPQR…",
-    "codeWrongTitle": "That code isn't right",
-    "codeWrong": "Check it again. Every character matters apart from spacing and capitals.",
-    "codeTitle": "Your recovery code",
-    "codeDescription": "Write this down and keep it somewhere safe. It is the only thing that can open your backup. If you lose it, nobody can recover your data, including us.",
-    "shareCode": "Share or save the code",
-    "codeSaved": "I have saved my recovery code",
-    "whereTitle": "Where to keep it",
-    "whereDescription": "The copy is encrypted either way. This only decides who stores it.",
-    "icloud": "iCloud",
-    "icloudReady": "Uses your iCloud storage",
-    "icloudUnavailable": "Sign in to iCloud on this device to use this",
-    "icloudHiddenFolder": "In this app's private iCloud storage, not in your iCloud Drive files",
-    "drive": "Google Drive",
-    "driveReady": "Uses your Google Drive storage",
-    "driveConnect": "Tap to connect your Google account",
-    "driveHiddenFolder": "In Drive's hidden app storage. You will not see it among your files, only under Drive settings, Manage apps.",
-    "driveFailedTitle": "Could not connect Google Drive",
-    "driveFailed": "Google could not sign you in. Try again in a moment.",
-    "driveMisconfigured": "Google Sign-In is not set up for this build of the app.",
-    "drivePlayServices": "This device needs an up to date Google Play services to use Drive.",
-    "whenTitle": "How often",
-    "cadence": {
-      "off": "Off",
-      "daily": "Every day",
-      "weekly": "Every week",
-      "manual": "Only when I tap"
-    },
-    "cadenceHint": {
-      "daily": "About once a day, usually overnight",
-      "weekly": "About once a week, usually overnight",
-      "manual": "Nothing runs on its own"
-    },
-    "statusProvider": "Backing up to {{provider}}",
-    "statusLast": "Last backup {{when}}",
-    "statusNever": "No backup saved yet",
-    "statusStale": "Your last backup is {{days}} days old. Save a new copy.",
-    "runNow": "Back up now",
-    "runNowHint": "Use this if the automatic backup has not run",
-    "restore": "Restore from a backup",
-    "restoreEmpty": "No backups found here. If you used a different Google account or iCloud account before, sign in with that one instead.",
-    "restoreConfirmTitle": "Replace the data on this device?",
-    "restoreConfirmDescription": "Your facts, topics, saved articles and reading history on this phone will be replaced by what is in the backup. Your chats stay as they are. You can't undo this. Your account and subscription are not affected.",
-    "restoreConfirmAction": "Replace",
-    "turnOff": "Turn off backup",
-    "turnOffConfirm": "Backups stop and this device forgets your recovery code. Copies you have already saved stay where they are, and you will need the code you wrote down to open them again.",
-    "turnOffAction": "Turn off",
-    "doneTitle": "Backup complete",
-    "doneDescription_one": "{{count}} item saved.",
-    "doneDescription_other": "{{count}} items saved.",
-    "restoredTitle": "Restore complete",
-    "restoredDescription_one": "{{count}} item restored to this device.",
-    "restoredDescription_other": "{{count}} items restored to this device.",
-    "backgroundRestricted": "Background App Refresh is off, so backups cannot run on their own. Use Back up now, or turn it on in your device settings.",
-    "restoreWhereTitle": "Where is your backup",
-    "restoreWhereDescription": "Pick where you saved it. You will see what is there before anything is replaced.",
-    "restartNeeded": "Your data is back. Close and reopen the app to see it.",
-    "statusFromCloud": "Last backup {{when}}, found in {{provider}}",
-    "statusFailed": "Last backup failed on {{when}}",
-    "accepted": "Accepted",
-    "change": "Change",
-    "codeSavedHint": "Saved. Tap Show to see it again.",
-    "finish": "Finish setup",
-    "foundDate": "Backup from {{date}}",
-    "foundIn": "Found in {{place}}",
-    "restoreCodeHint": "The code you wrote down when you set up backup.",
-    "restoreReplaces": "Replaces the profile, saved articles and history on this phone.",
-    "restoringHint": "Keep Mera open on Wi-Fi. This takes a minute or two.",
-    "restoringTitle": "Restoring your data",
-    "schedule": "Schedule: {{cadence}}",
-    "show": "Show",
-    "stepSaved": "Saved",
-    "where": "Where",
-    "restoreSourceIcloud": "Backups made on an iPhone signed in to this iCloud",
-    "restoreSourceDrive": "Backups made on any phone",
-    "foundExisting": "You already have a backup in {{provider}} from {{date}}.",
-    "foundExistingUndated": "You already have a backup in {{provider}}.",
-    "restoreIt": "Restore it",
-    "startNew": "Start a new backup",
-    "startNewConfirmTitle": "Start a new backup?",
-    "startNewConfirm": "New backups replace the ones already in {{provider}}, and you won't be able to restore those. You can't undo this.",
-    "startNewAction": "Start new",
-    "chooseAnotherPlace": "Choose another place"
+    "feedCacheClearedBody": "Mera is fetching and scoring your news again."
   },
   "preferences": {
     "notifications": "Notifications",
-    "meraProtocol": "Mera Protocol",
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service",
     "contentPolicy": "Content Policy",
-    "support": "Talk to support",
     "faq": "FAQ",
-    "reportBug": "Report a bug",
-    "deleteAccount": "Delete account",
-    "logout": "Log out",
-    "signOutModalTitle": "Sign Out",
-    "signOutConfirm": "Signing out erases everything stored on this device: your saved articles, reading history, tracked stories and personalization. You'll need to sign in again to use Mera.",
-    "signOut": "Sign Out",
-    "continue": "Continue",
-    "finalConfirmation": "Final Confirmation",
-    "absolutelySure": "Are you absolutely sure?",
-    "yesDeleteAccount": "Yes, Delete Account",
-    "deletionFailedTitle": "Deletion Failed",
-    "deletionFailedDescription": "There was an issue deleting your account. Please try again.",
-    "deleteAccountConfirmGrace": "Your account will be scheduled for deletion and deleted for good after 30 days. This phone can't sign in to it again. You can't undo this.",
-    "deleteAccountWarningGrace": "⚠️ After 30 days, your account data is permanently removed. Billing records are kept for 8 years after they last change, for bookkeeping. You can't undo this.",
-    "finalConfirmationBodyGrace": "This schedules your account for permanent deletion in 30 days.",
-    "accountDeletionScheduledTitle": "Deletion Scheduled",
-    "accountDeletionScheduledDescription": "Your account will be permanently deleted in 30 days.",
-    "signedOutTitle": "Signed Out",
-    "signedOutDescription": "You have been successfully signed out.",
-    "logoutFailedTitle": "Logout Failed",
-    "logoutFailedDescription": "There was an issue signing out. Please try again.",
-    "rateApp": "Rate Mera News"
+    "reportBug": "Report a bug"
   },
   "settings": {
     "groupHelp": "Help",
-    "groupAccount": "Account",
-    "languageRow": "Language",
-    "tryFree": "Try free",
-    "subscribe": "Subscribe",
-    "trialEndsOn": "Free trial ends on {{date}}",
-    "shareApp": "Share Mera News",
-    "openSource": "Open source (AGPL-3.0)"
+    "shareApp": "Share Mera News"
   },
   "configPanel": {
     "factDeletedTitle": "Fact Deleted",
@@ -1233,100 +568,24 @@
     "deleteFactWarning": "Its topics and the stories they found go too, and Mera stops looking for news about it.",
     "yesDelete": "Yes, Delete",
     "addTopic": "Add topic",
-    "addTopicDescription": "Please enter the topic that you'd like to track for this fact. The App finds news based on your topic and understands its relevance based on the fact.",
     "addTopicPlaceholder": "e.g. AI regulation in Europe",
     "adding": "Adding...",
     "generateMoreTopicsFailedTitle": "Topic generation failed",
-    "generateMoreTopicsFailedDescription": "Couldn't generate new topics. Please try again.",
-    "starterPlan": "Free",
-    "individualPlan": "Mera News Individual",
-    "professionalPlan": "Mera News Professional",
     "retryTopicGeneration": "Retry"
   },
   "errors": {
     "somethingWentWrong": "Something went wrong",
-    "unexpectedError": "We encountered an unexpected error. Please try again.",
-    "failedToLoad": "Failed to load",
-    "errorLoadingContent": "Error loading content",
-    "networkError": "Unable to connect to the server. Check your connection and try again.",
-    "feedError": "Couldn't load your feed. Please try again.",
-    "accountRestricted": "Account Restricted",
-    "accountRestrictedDescription": "Your account has been restricted. Please contact support.",
-    "scoring": {
-      "offline": {
-        "title": "You're offline",
-        "message": "We can't reach the server to pick news for you. Check your connection: your feed will catch up on its own once you're back online."
-      },
-      "server": {
-        "title": "Service unavailable",
-        "message": "We couldn't reach the news service. This is usually brief: we'll keep trying and your feed will update on its own."
-      },
-      "generic": {
-        "title": "Couldn't update your feed",
-        "message": "Something went wrong while picking news for you. We'll keep trying: pull down to refresh if it continues."
-      }
-    },
-    "accountRestrictedContact": "Message support",
-    "networkErrorBody": "Unable to connect. Please check your internet connection.",
-    "networkErrorTitle": "Network Error"
-  },
-  "download": {
-    "modelDownloading": "Downloading Mera models",
-    "modelProgress": "{{percent}}%",
-    "completeTitle": "Download complete",
-    "failedTitle": "Download failed",
-    "failedConnection": "Check your connection and try again.",
-    "failedServer": "The download server had a problem. Try again later.",
-    "failedDamaged": "The download was damaged. Try again.",
-    "onDeviceReady": "Mera now runs on this phone.",
-    "failedSpace": "Not enough space on this phone. Free up space and try again.",
-    "betaTitle": "{{title}} (Beta)",
-    "relevanceDone": "The Mera relevance model is on this phone."
+    "failedToLoad": "Failed to load"
   },
   "chat": {
-    "startingChat": "Starting chat...",
-    "loadingModel": "Loading AI model...",
-    "loadingModelProgress": "Loading AI model... {{percent}}%",
-    "reloadingModel": "Reloading AI model... {{percent}}%",
-    "inferenceError": "We're having trouble reaching the Mera inference service right now. Please try again in a moment.",
     "send": "Send",
-    "streamingLabels": {
-      "adaptingFeed": "Adapting feed",
-      "analyzing": "Analysing",
-      "buildingProfile": "Building profile",
-      "calibrating": "Calibrating",
-      "connectingDots": "Connecting dots",
-      "contextualizing": "Contextualizing",
-      "detectingPatterns": "Detecting patterns",
-      "discoveringThemes": "Discovering themes",
-      "evaluatingSignals": "Evaluating signals",
-      "learningPreferences": "Learning preferences",
-      "mappingInterests": "Mapping interests",
-      "optimizing": "Optimizing",
-      "personalizing": "Personalizing",
-      "processing": "Processing",
-      "refiningTaste": "Refining taste",
-      "synthesizing": "Synthesizing",
-      "tuningRelevance": "Tuning relevance",
-      "understanding": "Understanding",
-      "updatingModel": "Updating model",
-      "weighingTopics": "Weighing topics"
-    },
-    "hideKeyboard": "Hide keyboard",
     "stop": "Stop",
     "stopped": "Stopped",
     "replyLeakFallback": "Got it. Anything else you would like to add?",
     "replyProcessFallback": "Sorry, I didn't get to that. Could you say it again?",
-    "cloudOnlyNotice": "This needs Mera's private cloud. You can switch in Settings, under Mera Protocol.",
-    "onDeviceBetaNote": "On this phone is in Beta, so replies can be slower or less accurate.",
-    "statusWarming": "Warming up",
-    "statusReady": "Ready",
-    "statusError": "Error",
     "turnNoAnswer": "I couldn't do that. Try asking another way.",
     "turnFailed": "That didn't finish. Try again.",
-    "tryingAgain": "Trying again",
     "factRemovedLine": "I removed {{facts}} because I couldn't find news topics. What would you like me to save instead?",
-    "turnInterrupted": "Mera's reply stopped when you left the app.",
     "replyUnfinished": "Not finished",
     "tripWhen": "When are you going?",
     "tripHow": "How are you getting there?",
@@ -1357,28 +616,14 @@
     "inputPlaceholder": "Type a message...",
     "viewPreviousMessages": "View previous messages",
     "requestUnblock": {
-      "button": "Request unblock",
-      "pendingButton": "Pending review",
-      "refreshButton": "Refresh",
-      "modalTitle": "Request account unblock",
-      "warningText": "The chat history that led to this block will be sent to our team for review. If the violation is found to be severe, your account may be terminated. Please explain what happened below.",
-      "feedbackPlaceholder": "Tell us what happened and why your account should be unblocked...",
-      "submit": "Submit request",
-      "submitting": "Submitting...",
-      "submittedConfirmation": "Your request has been submitted and is pending review. We'll re-check your status when you tap Refresh.",
-      "alreadyPending": "You already have an unblock request pending review.",
-      "error": "Couldn't submit your request. Please try again."
+      "refreshButton": "Refresh"
     },
-    "topicGenFailed": "Couldn't generate topics for this.",
-    "topicGenRetry": "Retry",
     "aiUsageNoticeGeneral": "Mera can make mistakes, so check anything important.",
     "factDeletePendingTitle": "Will be removed from your profile",
     "saveAsWritten": "Save as I wrote it",
     "factDeleteRemove": "Remove",
     "factDeleteKeep": "Keep",
     "factDeleteKept": "Nothing was removed.",
-    "topicsSavedHint": "Topics saved! Tell me more about your life, or tap {{close}} to start exploring.",
-    "guidelinesAfter": ". If it spots misuse, it pauses your account until you ask for a review.",
     "guidelinesBefore": "You're talking with Mera, an AI, not a person. Mera follows ",
     "guidelinesLink": "content guidelines",
     "aiSubtitle": "An AI, not a person",
@@ -1387,18 +632,11 @@
     "cardWaitingHint": "Tap an option above, or type yes",
     "cardCancelled": "Okay, nothing changed",
     "changeUndone": "Undone",
-    "cardTapHint": "Tap an option above.",
-    "factFollowedTitle": "Following as a story",
-    "modeTitle": "Mode",
-    "modeFast": "Fast",
-    "modeThinking": "Thinking"
+    "cardTapHint": "Tap an option above."
   },
   "articleFeedback": {
-    "thumbsDownMessage": "I don't want articles like this: \"{{title}}\". Help me adjust my suggestions.",
     "intro": "What can I do for you? I can explain why you received this suggestion, or help you get better ones.",
     "introArticle": "What can I do for you? I can help you tune your news suggestions based on this article.",
-    "introLikeTuning": "You liked this story. Tell me more and I'll tune your feed.",
-    "introDislikeTuning": "You didn't like this story. Tell me why and I'll tune your feed.",
     "chipWhy": "Why did I receive this suggestion?",
     "chipWhyMessage": "Why did I receive this suggestion?",
     "chipDontWant": "I don't want this suggestion",
@@ -1438,12 +676,9 @@
     "badge_one": "You've visited {{publication}} once in the last 30 days",
     "badge_other": "You've visited {{publication}} {{count}} times in the last 30 days",
     "tooltipA11y": "About reading history",
-    "tooltipIntro": "Mera keeps track of your reading patterns for you. That record is kept on your device, and Mera's servers never see it.",
     "tooltipLink": "See all your reading history here."
   },
   "savedSuggestions": {
-    "savedToastTitle": "Saved",
-    "removedToastTitle": "Removed",
     "saveAction": "Save",
     "removeAction": "Remove from saved",
     "savedToastMessage": "Added to Read later",
@@ -1457,77 +692,23 @@
     "archivedToastMessage": "Added to Archive",
     "removeShort": "Remove"
   },
-  "nativeUpdate": {
-    "updateRequiredTitle": "Update required",
-    "updateRequiredBody": "Please update Mera to the latest version to continue.",
-    "updateCta": "Update"
-  },
-  "feedback": {
-    "submitButtonLabel": "Send",
-    "cancelButtonLabel": "Cancel",
-    "messageLabel": "Description",
-    "messagePlaceholder": "What's the bug? What did you expect?",
-    "isRequiredLabel": "(required)",
-    "successMessageText": "Thanks for your feedback!",
-    "addScreenshotButtonLabel": "Add a screenshot",
-    "removeScreenshotButtonLabel": "Remove screenshot",
-    "captureScreenshotButtonLabel": "Take a screenshot",
-    "errorTitle": "Error",
-    "formError": "Please fill out all required fields.",
-    "captureScreenshotError": "Failed to capture screenshot.",
-    "genericError": "Unable to send feedback due to an unexpected error."
-  },
   "observability": {
     "title": "What's on this phone",
     "noteTitle": "Your data, on your device",
-    "noteBody": "This screen reads Mera's on-device database directly. It is the data that builds your feed, shown here for visibility and for debugging. Mera's servers don't store your facts, your reading history, or the suggestions built from them.",
-    "noteExceptions": "Exceptions: your account profile (sign-in, plan, notifications, language) is synced to your Mera account, answers you send to the Mera team are kept with it, and when cloud AI is switched on, your facts are encrypted on this device before being sent for scoring and topic checks.",
-    "noteFooter": "Values here are raw and diagnostic. Feed rows clear themselves after 48 hours. You can delete your facts, feed cache and viewing history in Your data.",
     "articles": "Articles",
     "relevant": "Relevant",
     "unscored": "Unscored",
     "scheduler": "Scheduler",
     "dbTables": "Your data",
-    "table": "",
     "rowsStatus": "Count",
     "schedulerTasks": "Background tasks",
-    "task": "Task",
-    "status": "Status",
     "lastRun": "Last Run",
-    "progress": "Progress",
-    "noTasksYet": "No tasks registered yet",
-    "feed": "News feed",
-    "feedFunnel": "Feed funnel",
-    "protocol": "On-device AI",
-    "system": "System",
-    "settings": "Settings",
-    "noSettings": "No settings",
-    "notLoaded": "Not loaded",
     "never": "Never",
-    "running": "{{count}} running",
-    "failed": "{{count}} failed",
-    "pending": "{{count}} pending"
+    "running": "{{count}} running"
   },
   "tableDetail": {
-    "rowsOfCols": "{{rows}} of {{total}} rows · {{cols}} cols",
-    "rowsAndCols": "{{rows}} rows · {{cols}} cols",
     "tableEmpty": "Table is empty",
-    "loadMore": "Load next {{count}}",
-    "allRowsLoaded": "All {{count}} rows loaded"
-  },
-  "sync": {
-    "fetchingTopics": "Finding today’s news for your topics…",
-    "checkingForUpdates": "Checking for updates…",
-    "downloadingArticles": "Downloading articles…",
-    "savingArticles": "Saving articles…",
-    "analyzingRelevance": "Analysing relevance…",
-    "upToDate": "Your feed is up to date",
-    "waitingForConnection": "Waiting for connection…",
-    "serverUnavailable": "Server unavailable: retrying shortly",
-    "sessionExpired": "Please continue with this phone again",
-    "noTopics": "Add topics to see your news",
-    "storageFull": "Free up device storage and try again",
-    "syncFailed": "We couldn't load the latest content. Pull to refresh."
+    "loadMore": "Load next {{count}}"
   },
   "personaAudit": {
     "title": "Changes to your profile",
@@ -1607,12 +788,6 @@
     "notificationBody": "Mera's on-device ranking disagreed with its own judgement {{count}} times lately. Recalibrate to close the gap.",
     "recalibrateChip": "Recalibrate now",
     "chatIntro": "I've been second-guessing how I rank your news lately. Want me to recalibrate so my scoring better matches your taste? Tap \"Recalibrate now\" and I'll tune it. You can always undo it.",
-    "confirmChip": "Recalibrate now",
-    "runningBody": "Recalibrating your ranking…",
-    "successTitle": "Recalibrated",
-    "successBody": "I tuned my ranking to better match your taste.",
-    "noChangeBody": "Your ranking already looks well-tuned: no changes needed.",
-    "failedBody": "I couldn't finish recalibrating just now. I'll try again later.",
     "actionRecalibrate": "Re-tune relevance scoring"
   },
   "feedbackTree": {
@@ -1624,7 +799,6 @@
     "menu": {
       "title": "What's wrong with this story?",
       "again": "Anything else?",
-      "pickAnother": "Pick another reason, or tap Done.",
       "factSubtitle": "Mera showed this because of: {{fact}}",
       "rowProfile": "My profile needs a change",
       "rowNotAbout": "This story isn't about \"{{fact}}\"",
@@ -1648,32 +822,16 @@
       "trustTitle": "You don't trust {{site}}",
       "trustNever": "Never show {{site}}",
       "hardToUse": "The site is hard to use",
-      "reportTitle": "Also let Mera Labs know about {{site}}?",
-      "reportYes": "Yes, send it to Mera Labs",
-      "reportNo": "No thanks",
-      "reportFootnote": "Only the site and your reason are sent. Nothing about you.",
-      "alsoTell": "Also tell Mera Labs",
       "tellMera": "Tell Mera",
       "tellRoot": "Say it in your own words",
       "tellProfile": "Tell Mera what changed",
       "tellPlace": "Name a country",
       "tellSite": "Tell Mera what went wrong with the site",
       "tellTrust": "Tell Mera why you do not trust it",
-      "tellReport": "Add anything for Mera Labs",
       "answerMistake": "Noted as Mera's mistake",
-      "answerA11y": "{{row}}, answered: {{answer}}",
       "iconLabel": "What's wrong with this story?",
       "iconGiven": "Feedback given",
       "toastSaved": "Feedback saved",
-      "prefillIntro": "Mera showed me a story that doesn't fit.",
-      "prefillWhat": "What went wrong: {{reason}}",
-      "prefillStory": "Story from: {{site}}, {{country}}, in {{language}}.",
-      "prefillChecked": "Checked by: {{scorer}}",
-      "scorerPhone": "this phone",
-      "scorerCloud": "Mera's cloud",
-      "sheetHint": "We filled this in for you. Change anything, then tap Send.",
-      "sheetWhat": "What happened",
-      "sheetNot": "Not included: the story itself, your facts, or your account.",
       "toastChanges_one": "{{count}} change saved",
       "toastChanges_other": "{{count}} changes saved",
       "toastMistakes_one": "Mera's mistake noted",
@@ -1683,36 +841,13 @@
       "answerBigOnly": "Big news only",
       "answerStopped": "No more news for this",
       "answerPaywalled": "Paywalled",
-      "answerSent": "{{answer}} · Sent to Mera Labs",
       "toastMistakeCount_one": "{{count}} mistake noted",
-      "toastMistakeCount_other": "{{count}} mistakes noted",
-      "prefillReasonNotAbout": "The story doesn't fit the interest it was shown for",
-      "prefillStoryNoLanguage": "Story from: {{site}}, {{country}}.",
-      "prefillStoryNoCountry": "Story from: {{site}}, in {{language}}.",
-      "prefillStorySiteOnly": "Story from: {{site}}."
+      "toastMistakeCount_other": "{{count}} mistakes noted"
     }
   },
   "topicPlan": {
-    "title": "Topics I'll track",
-    "loading": "Loading topics…",
-    "generating": "Generating topics…",
-    "generateMore": "Generate more",
-    "generatingMore": "Generating…",
-    "save": "Save",
-    "discard": "Discard",
-    "discardConfirm": "Yes, discard",
-    "discardWarning": "This removes the fact and all its topics. You can't undo this.",
-    "saveAll": "Save all ({{count}})",
-    "discardAll": "Discard all",
-    "discardAllWarning_one": "This removes {{count}} fact and all its topics. You can't undo this.",
-    "discardAllWarning_other": "This removes {{count}} facts and all their topics. You can't undo this.",
     "delete": "Remove topic",
-    "undo": "Undo",
-    "settledTitle": "Topics saved",
-    "settledSummary": "{{count}} topics active for this fact.",
-    "discardedTitle": "Discarded",
-    "discardedSummary": "This fact and its topics were removed.",
-    "resolveBeforeContinuing": "Please choose an action before continuing."
+    "undo": "Undo"
   },
   "factChoice": {
     "titleSingle": "Add this to your profile?",
@@ -1722,18 +857,14 @@
     "dismissedTitle": "Not added",
     "dismissedSummary": "Nothing was saved. Tell Mera what you meant and it will try again.",
     "expired": "This is from an earlier chat, so it can no longer be added.",
-    "resolveBeforeContinuing": "Pick a reading, or tap Skip, before continuing.",
     "addAll": "Add all ({{count}})",
     "skipAll": "Skip all",
-    "addAllA11y": "Add all {{count}} suggestions",
-    "skipAllA11y": "Skip all {{count}} suggestions",
     "titleReplace": "Update this fact?",
     "replace": "Update",
     "replacesLabel": "Updates",
     "replacesTopics_one": "and its 1 topic",
     "replacesTopics_other": "and its {{count}} topics",
     "replacesNoUndo": "Update removes the old fact and its topics. You can't undo this.",
-    "replacesLoading": "Checking what this updates",
     "replacesUnavailable": "Mera can't show what this would remove right now. Try again in a moment.",
     "keepBoth": "Keep both",
     "titleAlsoAdd": "Also add this?",
@@ -1742,31 +873,8 @@
     "overlapsReplaceNote": "Update would remove it and its topics.",
     "replaceAll": "Update all",
     "keepAll": "Keep all",
-    "replaceAllA11y": "Update with all {{count}} suggestions",
-    "keepAllA11y": "Keep your facts and add all {{count}} suggestions",
     "followInstead": "Follow as a story instead",
     "startQuestion": "When should stories start?"
-  },
-  "conflict": {
-    "title": "Possible conflict",
-    "newLabel": "New",
-    "existingLabel": "Existing",
-    "keepBoth": "Keep both",
-    "keepBothPreview": "Both facts stay in your profile.",
-    "replaceOld": "Replace the old one",
-    "replaceOldPreview": "Removes: {{statement}}",
-    "merge": "Merge into one",
-    "mergePreview": "One fact: {{statement}}",
-    "dismiss": "Dismiss",
-    "dismissPreview": "No changes.",
-    "mergeEditLabel": "Edit the merged fact",
-    "mergePlaceholder": "Merged statement",
-    "mergeCancel": "Cancel",
-    "mergeApply": "Apply merge",
-    "statusKeptBoth": "Kept both facts",
-    "statusReplaced": "Replaced the old fact",
-    "statusMerged": "Merged into one fact",
-    "statusDismissed": "Dismissed"
   },
   "hygiene": {
     "notificationTitle": "Tidy up your profile?",
@@ -1800,8 +908,6 @@
     "followInsteadFactGoes": "{{fact}} will leave your profile, and you can't undo that. New articles on {{topic}} will go to Followed stories.",
     "followInsteadDoneTitle": "Following {{topic}}",
     "followInsteadDoneBody": "New articles land in Followed stories.",
-    "followInsteadNotificationTitle": "A story to follow",
-    "followInsteadNotificationBody": "Mera found something that suits Followed stories.",
     "summary": {
       "duplicate": "{{fact}} repeats {{other}}",
       "locationConflict": "{{fact}} and {{other}} name different places",
@@ -1815,24 +921,8 @@
       "staleTopicNoFeed_other": "Nothing from {{topic}} has reached your Feed in {{count}} weeks. It came from your profile: {{fact}}. Remove it?"
     }
   },
-  "locations": {
-    "saveFailedTitle": "Couldn't save place",
-    "saveFailedBody": "Please try again."
-  },
   "notInterested": {
-    "kinds": {
-      "category": "Category",
-      "event_type": "Kind of story",
-      "entity": "Person or thing",
-      "place": "Place",
-      "publication": "Source",
-      "topic": "Topic"
-    },
     "cardExemptLabel": "You filtered \"{{filter}}\". Showing it because it's major news"
-  },
-  "profile": {
-    "updatingAllFacts": "Updating all facts",
-    "pleaseWait": "Please wait"
   },
   "facts": {
     "addFact": "What should Mera know?",
@@ -1869,7 +959,6 @@
     "notificationBody": "Mera reviewed your recent likes and dislikes and lined up {{count}} adjustments.",
     "reviewChip": "Review plan",
     "cardTitle": "Daily feed tune-up",
-    "cardSubtitle": "Review the changes and apply what you agree with.",
     "autoSection": "Tune-ups",
     "reviewSection": "Needs your input",
     "conflictsLabel": "Also affects stories you liked:",
@@ -1878,39 +967,12 @@
     "discard": "Discard plan",
     "discardConfirm": "Discard this plan? These suggestions won't come back.",
     "discardConfirmYes": "Discard",
-    "discardConfirmNo": "Keep",
-    "appliedToast": "{{count}} changes applied",
     "appliedTitle": "Feed tuned up",
     "empty": "Nothing to tune up right now.",
     "optionApply": "Apply",
     "optionSkip": "Skip"
   },
-  "pin": {
-    "lockTitle": "Mera is locked",
-    "incorrect": "Incorrect PIN. Try again.",
-    "lockedTryAgain": "Too many attempts. Try again in {{time}}",
-    "forgot": "Forgot PIN?",
-    "forgotTitle": "Forgot your PIN?",
-    "forgotBody": "Sign in again with your account to set a new PIN.",
-    "forgotOffline": "Resetting your PIN needs an internet connection to send a sign-in code. Connect to the internet and try again.",
-    "forgotConfirm": "Sign in again",
-    "setupTitle": "Choose a 4-digit PIN",
-    "setupSubtitle": "You'll use it to open Mera on this phone.",
-    "confirmTitle": "Enter it again",
-    "mismatch": "PINs didn't match. Start again.",
-    "startOver": "Start over"
-  },
   "security": {
-    "requirePinTitle": "Require PIN",
-    "lockEnabledTitle": "PIN unlock on",
-    "lockEnabledDescription": "You'll enter your PIN when you open Mera.",
-    "lockDisabledTitle": "PIN unlock off",
-    "lockDisabledDescription": "Mera will open without a PIN. Your PIN has been removed.",
-    "changePin": "Change PIN",
-    "verifyCurrentTitle": "Enter current PIN",
-    "verifyCurrentSubtitle": "Confirm your current PIN to continue",
-    "pinChangedTitle": "PIN updated",
-    "pinChangedDescription": "Your PIN has been changed.",
     "blurImagesTitle": "Blur images"
   },
   "display": {
@@ -1918,51 +980,25 @@
     "sectionText": "Text",
     "sectionVisuals": "Visuals",
     "textSizeTitle": "Text size",
-    "textSizeDescription": "Applies on top of your phone's own text size.",
     "textSizePreviewHeadline": "Markets steady as talks resume",
     "textSizePreviewBody": "A short sample of body text, shown at the size you have chosen.",
-    "textSizeA11y": "Text size, {{label}}",
     "textSizeStepCompact": "Compact",
     "textSizeStepDefault": "Default",
     "textSizeStepLarge": "Large",
     "textSizeStepLarger": "Larger",
     "sectionStartup": "When Mera opens",
-    "startupTabA11y": "Startup tab, {{label}}",
     "liteModeTitle": "Lite mode",
-    "liteModeDescription": "Calmer backgrounds and fewer effects. Easier on older phones and battery.",
     "appearanceDark": "Dark",
     "appearanceLight": "Light",
     "appearanceTitle": "Appearance",
-    "originalPublicationNames": "Original publication names",
     "blurHint": "Softens article images across the app.",
     "minimapTitle": "Feed minimap",
     "openOn": "Open on",
     "meraButtonTitle": "Mera button",
     "meraButtonHint": "Pick the colour of the floating Mera button. It stays the same in light and dark mode."
   },
-  "freeTier": {
-    "seePlans": "See plans"
-  },
-  "consent": {
-    "title": "Before you continue",
-    "body": "We've updated our Terms of Service and Privacy Policy. Please review and accept them to keep using Mera.",
-    "termsLink": "Terms of Service",
-    "privacyLink": "Privacy Policy",
-    "accept": "Agree and continue",
-    "accepting": "Saving…",
-    "errorDescription": "Please check your connection and try again.",
-    "retry": "Try again",
-    "welcomeBody": "Tap \"Agree and continue\" to accept our Terms of Service and Privacy Policy.",
-    "deviceNotice": {
-      "appAttest": "Mera signs you in with this phone. Apple confirms it's the real Mera app on a real iPhone, to stop fake accounts. We keep a sign-in record while you have an account.",
-      "playIntegrity": "Mera signs you in with this phone. Google confirms it's the real Mera app on a real Android phone, to stop fake accounts. We keep a sign-in record, not your phone's ID.",
-      "generic": "Mera signs you in with this phone. We keep a sign-in record for this phone while you have an account."
-    }
-  },
   "tutorials": {
     "entryRow": "How Mera works",
-    "menuTitle": "Learn about Mera",
-    "menuSubtitle": "Short guides to how this app thinks. Start anywhere.",
     "sectionBasic": "Start here",
     "sectionAdvanced": "Go deeper",
     "progress": "{{done}} of {{total}} done",
@@ -1981,7 +1017,6 @@
     "continueAnyway": "Continue anyway",
     "slideProgress": "Card {{current}} of {{total}}",
     "askMera": "Ask Mera",
-    "chatIntro": "Ask me anything about how Mera works. I can explain, but I can't change anything from here.",
     "hintReveal": "Tap each one.",
     "hintRevealSome": "Tap at least {{count}}.",
     "hintChoose": "Pick one.",
@@ -1998,8 +1033,7 @@
         "slides": {
           "a-fact-is": {
             "headline": "A fact is one true line",
-            "body": "Your profile is for what affects you, so a fact is one true line about your life. \"I am a nurse.\" \"I live in Utrecht.\" \"I have a small child.\" Short and true. That is the whole idea.",
-            "ask": "What counts as a fact in Mera?"
+            "body": "Your profile is for what affects you, so a fact is one true line about your life. \"I am a nurse.\" \"I live in Utrecht.\" \"I have a small child.\" Short and true. That is the whole idea."
           },
           "where-from": {
             "headline": "Where facts come from",
@@ -2032,8 +1066,7 @@
           },
           "importance": {
             "headline": "Some facts matter more than others",
-            "body": "Open For you, then Profile, and tap a fact. Under Config, Show me sets how much of its news you see. The menu at the top edits or removes it. Try High and up before you remove it.",
-            "ask": "How do I change how important one of my facts is?"
+            "body": "Open For you, then Profile, and tap a fact. Under Config, Show me sets how much of its news you see. The menu at the top edits or removes it. Try High and up before you remove it."
           },
           "your-profile": {
             "body": "Everything Mera uses to find what affects you. Tap each one.",
@@ -2079,8 +1112,7 @@
         "slides": {
           "two-lists": {
             "headline": "One Feed",
-            "body": "The Feed shows the stories Mera picked for you, most relevant near the top. Each fact has its own page under Profile. The Stories tab holds the stories you follow.",
-            "ask": "Where do I find the stories for one fact?"
+            "body": "The Feed shows the stories Mera picked for you, most relevant near the top. Each fact has its own page under Profile. The Stories tab holds the stories you follow."
           },
           "nothing-removed": {
             "headline": "Nothing is ever removed",
@@ -2119,13 +1151,11 @@
           },
           "why-this-one": {
             "headline": "Why this one?",
-            "body": "Each card carries a short line saying why it reached you, and a word for how much it seems to matter. If a reason looks wrong, that is the single most useful thing you can tell Mera about.",
-            "ask": "Where does the reason underneath a story come from?"
+            "body": "Each card carries a short line saying why it reached you, and a word for how much it seems to matter. If a reason looks wrong, that is the single most useful thing you can tell Mera about."
           },
           "quiet-by-design": {
             "headline": "A quiet feed on purpose",
-            "body": "While Mera reads, its mark at the top of the Feed moves and a thin line fills under the header. Both stop when it is done.",
-            "ask": "How can I tell when Mera is reading?"
+            "body": "While Mera reads, its mark at the top of the Feed moves and a thin line fills under the header. Both stop when it is done."
           },
           "caught-up": {
             "headline": "Running out is fine",
@@ -2137,81 +1167,15 @@
         "title": "Teaching Mera",
         "subtitle": "Two thumbs, one reason, and an undo.",
         "slides": {
-          "two-thumbs": {
-            "headline": "Two thumbs",
-            "body": "Every story has an \"I like it\" and a \"Not for me\". They are the fastest thing to tap, and on their own the least useful."
-          },
-          "bare-thumb": {
-            "headline": "A thumb on its own is thrown away",
-            "body": "This surprises people, so it is worth saying plainly.",
-            "steps": {
-              "0": "You tap a thumb.",
-              "1": "A small card opens and asks what it was about.",
-              "2": "Say nothing, and nothing is saved."
-            },
-            "ask": "Why does a thumbs down on its own not change anything?"
-          },
-          "the-reason": {
-            "headline": "The reason is the useful part",
-            "body": "Which of these actually changes your feed?",
-            "choose": {
-              "just-thumb": {
-                "label": "A thumbs down and nothing else",
-                "feedback": "Nothing changes. Mera cannot tell whether it was the subject, the source, or just today."
-              },
-              "thumb-plus-reason": {
-                "label": "A thumbs down plus \"too much about this football club\"",
-                "feedback": "That is the one. Now there is something specific to act on."
-              }
-            }
-          },
-          "undo": {
-            "headline": "Undo is always right there",
-            "body": "Every change made from feedback shows a short confirmation with an Undo beside it. Tap that and it is as though nothing happened."
-          },
           "it-adds-up": {
             "headline": "Small corrections beat big ones",
-            "body": "You do not have to fix your whole profile in one sitting. Two or three honest corrections across a week move the feed further than one long session ever does.",
-            "ask": "How soon does my feedback show up in the feed?"
+            "body": "You do not have to fix your whole profile in one sitting. Two or three honest corrections across a week move the feed further than one long session ever does."
           }
         }
       },
       "privacy": {
         "title": "Your privacy",
-        "subtitle": "What leaves this phone, and what never does.",
-        "slides": {
-          "stays-on-phone": {
-            "headline": "The part about you is kept here",
-            "body": "Your facts, the stories you follow, your places and everything you have read live on this phone. Mera's servers keep no copy, which is why signing out erases your profile. On a new phone, Backup can bring it back."
-          },
-          "what-leaves": {
-            "headline": "What actually goes out",
-            "body": "The main things, and why each one goes out.",
-            "steps": {
-              "0": "Short topic phrases, so there is something to match stories against.",
-              "1": "How you sign in, which is this phone, and which plan you are on.",
-              "2": "The articles your phone asks for, and the encrypted text Mera sends to be read for you, counted per day to apply your plan."
-            },
-            "ask": "What does the app send to your servers?"
-          },
-          "cloud-is-default": {
-            "headline": "The default is encrypted cloud",
-            "body": "Reading a day of news takes a fair amount of thinking, and most phones would rather not. So out of the box that work happens in the cloud.",
-            "beforeAfter": {
-              "before": "The version we would love to tell you: your phone does all of it, always.",
-              "after": "What is actually true: by default the thinking happens in the cloud, encrypted on this phone and opened only inside a sealed enclave. On-device is a switch you can flip. We would rather say so than let you assume."
-            }
-          },
-          "on-device-option": {
-            "headline": "On-device, if you want it",
-            "body": "Open Settings, then Mera Protocol, to move the processing onto this phone. The AI that reads your news then runs here instead of in the cloud. Your topic phrases still go out to fetch news, and signing in still needs this phone. It downloads a model first, wants a fairly recent phone, and is noticeably slower, which is exactly why it is not the default."
-          },
-          "what-we-keep": {
-            "headline": "What we do keep",
-            "body": "Which plan you are on. A per-day count of articles sent to you, how much encrypted text Mera sent to be read for you and in how many requests (never the text itself), when you reached your plan's daily reading, and which days you used Mera, kept for 90 days. Your notification times, language and processing choice. Answers you send to Mera team questions. A sign-in record for this phone, deleted with your account. The topic phrases are cached by their text alone, with nothing recording who asked for them, and dropped after fourteen days unused.",
-            "ask": "What does Mera store about me on its servers?"
-          }
-        }
+        "subtitle": "What leaves this phone, and what never does."
       },
       "following": {
         "title": "Following a story",
@@ -2227,8 +1191,7 @@
             "steps": {
               "0": "On an article, open the ••• menu and tap Follow this story.",
               "1": "Or tap the Mera button and say what you want to keep up with."
-            },
-            "ask": "How do I follow a story?"
+            }
           },
           "pick-the-scope": {
             "headline": "How wide should it be?",
@@ -2254,12 +1217,7 @@
           },
           "stop-following": {
             "headline": "Stopping is one tap",
-            "body": "Open the story and stop following. The gathered timeline goes with it, so if you only wanted a break it is worth knowing this is a delete rather than a pause.",
-            "ask": "What happens to the timeline if I stop following a story?"
-          },
-          "search": {
-            "headline": "Searching the news",
-            "body": "The search icon at the top left of the Explore tab looks through the news Mera found. It is for \"what happened with that thing\", not for research."
+            "body": "Open the story and stop following. The gathered timeline goes with it, so if you only wanted a break it is worth knowing this is a delete rather than a pause."
           }
         }
       },
@@ -2269,8 +1227,7 @@
         "slides": {
           "unscored-on-purpose": {
             "headline": "Deliberately not about you",
-            "body": "Explore is the one place Mera does not use your profile. Nothing here is scored for you, there are no reasons, and nothing is learned from what you open here. Just what each country's newsrooms are leading with. The publication shown for each story, and the order, depend on your language and the reading score. If one of your preferred publications has the story, you see theirs.",
-            "ask": "Why is World not personalised?"
+            "body": "Explore is the one place Mera does not use your profile. Nothing here is scored for you, there are no reasons, and nothing is learned from what you open here. Just what each country's newsrooms are leading with. The publication shown for each story, and the order, depend on your language and the reading score. If one of your preferred publications has the story, you see theirs."
           },
           "the-chips": {
             "headline": "One page per place",
@@ -2300,8 +1257,7 @@
           },
           "hide-a-chip": {
             "headline": "Too many countries",
-            "body": "Press and hold any chip, then tap the x on a country to remove its page. If the country comes from one of your places, the place stays in your profile and only the page goes.",
-            "ask": "How do I remove a country page from Explore?"
+            "body": "Press and hold any chip, then tap the x on a country to remove its page. If the country comes from one of your places, the place stays in your profile and only the page goes."
           }
         }
       },
@@ -2315,8 +1271,7 @@
             "steps": {
               "0": "For you, then Profile, then Publications.",
               "1": "\"Not preferred\" in an article's ••• menu works at once, with Undo. The publication then shows in Publications."
-            },
-            "ask": "Where do I manage which sources I see?"
+            }
           },
           "the-two-badges": {
             "headline": "Only two badges exist",
@@ -2338,8 +1293,7 @@
           },
           "arrows-on-a-publisher": {
             "headline": "Star a publication",
-            "body": "Open a country and every publication has a star. A star moves it up your feed.",
-            "ask": "What's the difference between Preferred and Not preferred?"
+            "body": "Open a country and every publication has a star. A star moves it up your feed."
           },
           "mute-is-not-a-downrank": {
             "headline": "Not preferred hides it from your feed",
@@ -2373,8 +1327,7 @@
               "0": "Words and things you hid: For you, Profile, Changes to your profile.",
               "1": "Topics you see less of: open a fact, then Topics, then Show less of.",
               "2": "Publications you marked Not preferred: For you, Profile, Publications."
-            },
-            "ask": "Where can I see everything I have filtered out?"
+            }
           },
           "exact-match": {
             "headline": "A filter matches one thing exactly",
@@ -2404,8 +1357,7 @@
             "beforeAfter": {
               "before": "A soft \"a bit less of this\", told to Mera in chat or on a story, stops after 30 days.",
               "after": "\"Never show this\", anything typed under Show less of and Not preferred publications stay until you remove them."
-            },
-            "ask": "Do the things I filter out ever come back?"
+            }
           }
         }
       },
@@ -2415,8 +1367,7 @@
         "slides": {
           "where-mera-is": {
             "headline": "Mera is on every page",
-            "body": "The round Mera button at the bottom right opens the chat, starting from the page you are on.",
-            "ask": "Where do I find the chat with Mera?"
+            "body": "The round Mera button at the bottom right opens the chat, starting from the page you are on."
           },
           "ask-what-it-knows": {
             "headline": "Start by asking what it knows",
@@ -2457,8 +1408,7 @@
                 "label": "Nothing. The card is still sitting there waiting",
                 "feedback": "Right. The card usually offers a choice of scope that only you can make, so it waits for the tap."
               }
-            },
-            "ask": "Why did Mera not apply the change I said yes to?"
+            }
           },
           "written-down": {
             "headline": "Every change is written down",
@@ -2470,70 +1420,16 @@
             "beforeAfter": {
               "before": "Show more of, Show less of, a new topic or a removed filter: tap Undo and it goes back as it was.",
               "after": "Deleting or updating a fact cannot be undone. Mera warns you first."
-            },
-            "ask": "How do I undo something Mera changed about my profile?"
+            }
           }
         }
       },
       "protocol": {
         "title": "The Mera Protocol screen",
-        "subtitle": "A few switches, and what each one really does.",
-        "slides": {
-          "one-screen": {
-            "headline": "Where the switches are",
-            "body": "A few taps from anywhere in the app.",
-            "steps": {
-              "0": "The Settings tab.",
-              "1": "Mera Protocol."
-            },
-            "ask": "Where is the Mera Protocol screen?"
-          },
-          "processing-mode": {
-            "headline": "Processing mode",
-            "body": "Where the thinking happens. Tap both.",
-            "reveal": {
-              "cloud": {
-                "label": "Cloud (the default)",
-                "text": "Your data is encrypted on this phone, opened only inside a sealed enclave, and encrypted again on the way back. Fast, and works on any phone. The app does not check the enclave with the chip maker before each request, which our FAQ says out loud. You can run that check yourself in Settings, under Mera Protocol."
-              },
-              "on-device": {
-                "label": "On-device",
-                "text": "The AI runs here instead of in the cloud. Your topic phrases still go out to fetch news and are stored with no name attached. It downloads a model first, wants a fairly recent phone, and is noticeably slower."
-              }
-            }
-          },
-          "inject-noise": {
-            "headline": "Noise injection, still being built",
-            "body": "Sending invented topics out alongside your real ones would make the phrases arriving from your phone harder to read as a portrait of one person. It is the part of the Mera Protocol we are still building: it is not built yet, so there is no setting for it and nothing pads what your phone sends today. We would rather tell you that than let you assume a protection you do not have."
-          },
-          "web-search": {
-            "headline": "Web search in chat",
-            "body": "On by default. With it on, Mera can look something up mid-conversation. What can Mera's server read when it does?",
-            "choose": {
-              "whole-question": {
-                "label": "Your whole message",
-                "feedback": "No. And while the switch is off, the search tool is not even offered to the model, so it costs nothing at all."
-              },
-              "search-words-only": {
-                "label": "Only the search words",
-                "feedback": "Right. The words it decided to search for, and nothing else."
-              }
-            },
-            "ask": "What can Mera's server read when web search in chat is on?"
-          },
-          "the-change-log": {
-            "headline": "Where the change log is",
-            "body": "Open For you, then Profile, then Changes to your profile. The newest change is first. Tap Undo to reverse one. Look here if your feed starts to feel wrong.",
-            "ask": "How do I see what has been changing my profile?"
-          }
-        }
+        "subtitle": "A few switches, and what each one really does."
       },
       "library": {
         "slides": {
-          "fact-checks": {
-            "body": "Start one from an article's ••• menu, or ask Mera to check a claim. It takes a while, and a dot on Library tells you when it is done.",
-            "headline": "Fact checks take a while"
-          },
           "history": {
             "body": "History lists the publications you opened on their own site, and how often you go back. It stays on this phone.",
             "headline": "Where you read"
@@ -2589,20 +1485,6 @@
             "headline": "Your life, not your clicks",
             "body": "A nurse in a small town and a nurse in a capital city get different news here. Not because one of them tapped more, but because different things actually reach them."
           },
-          "stays-here": {
-            "headline": "It stays on this phone",
-            "body": "Tap each one to see what that means.",
-            "reveal": {
-              "about-you": {
-                "label": "What it knows about you",
-                "text": "Your facts, the stories you follow and what you have read are written to this phone and stay there. Mera's servers keep no copy of them."
-              },
-              "what-leaves": {
-                "label": "What actually leaves",
-                "text": "Short topic phrases, like \"hospital staffing\". Mera's servers store them with no name or account, so nothing records that a phrase came from you."
-              }
-            }
-          },
           "begin": {
             "headline": "Ready when you are",
             "body": "Mera will ask you a couple of things. There are no wrong answers, and you can change anything later."
@@ -2612,20 +1494,8 @@
     }
   },
   "support": {
-    "opening": "Opening support",
-    "supportId": "Support ID: {{id}}",
-    "copySupportId": "Copy support ID",
     "copied": "Copied",
-    "saveHint": "Save this ID. Support can find your account with it.",
-    "mailFailedTitle": "Couldn't open your mail app",
-    "mailFailedBody": "Copy our support address and send us an email from any mail app.",
-    "copyAddress": "Copy address",
     "askReddit": "Ask on Reddit"
-  },
-  "videoPlayer": {
-    "closeA11y": "Close video",
-    "openInBrowser": "Open in browser",
-    "playbackError": "Could not play the video."
   },
   "subscriptions": {
     "searchTooShort": "Type at least 2 characters",
@@ -2638,13 +1508,9 @@
     "confirmNo": "Not yet",
     "added": "Added {{publisher}} to your subscriptions",
     "removed": "Removed {{publisher}} from your subscriptions",
-    "coversThisStory": "Your subscription covers this story.",
-    "subscribeAt": "Subscribe at {{publisher}}",
-    "opensPublisherSite": "Opens {{publisher}}'s own site"
+    "subscribeAt": "Subscribe at {{publisher}}"
   },
   "shareStats": {
-    "shareDialogTitle": "My Mera reading stats",
-    "sharingUnavailable": "Sharing isn't available on this device.",
     "shareFailed": "That didn't work. Try again.",
     "card": {
       "countriesRest": "rest",
@@ -2669,14 +1535,7 @@
     "accordionTitle": "Topics for:",
     "finding": "Finding topics",
     "findMore": "Find more topics",
-    "findingMore": "Finding more",
     "goneTombstone": "This fact was removed, so its topics are gone too.",
-    "expandA11y": "Show topics",
-    "collapseA11y": "Hide topics",
-    "accordionTitlePending": "Finding topics for:",
-    "pendingA11y": "Topics are being found",
-    "readyA11y": "Topics ready",
-    "failedA11y": "Topics could not be found",
     "emptyDeletable": "No topics yet. Mera will keep trying today and will remove this fact if it finds none.",
     "failed": "Couldn't find topics.",
     "added_one": "Added 1 topic",
@@ -2684,8 +1543,7 @@
     "nothingNew": "Nothing new to add right now",
     "moreFailed": "Couldn't find topics. Try again.",
     "findTopics": "Find topics",
-    "seeWhatToSave": "See what to save instead",
-    "seeWhatToSaveA11y": "See what to save instead of \"{{statement}}\""
+    "seeWhatToSave": "See what to save instead"
   },
   "agentSteps": {
     "legStart": "Thinking about what you said",
@@ -2698,11 +1556,7 @@
     "asking": "Putting a question to you",
     "working": "Working on it",
     "legCapSentence": "That took more steps than Mera can do at once. Ask again to carry on.",
-    "interrupted": "This was interrupted. Ask again to carry on.",
     "summaryFailed": "Something didn't work",
-    "statePending": "in progress",
-    "stateDone": "done",
-    "stateError": "failed",
     "consequence": {
       "generic": "That step didn't finish",
       "interrupted": "This didn't finish",
@@ -2718,27 +1572,14 @@
     "malformedChoiceSentence": "Mera couldn't show you the options. Ask again to carry on.",
     "doneInSteps_one": "Done in {{count}} step",
     "doneInSteps_other": "Done in {{count}} steps",
-    "doneInStepsShow_one": "Done in {{count}} step, show steps",
-    "doneInStepsShow_other": "Done in {{count}} steps, show steps",
     "proposeChanges": "Setting up the change",
     "applyProposal": "Making the change you agreed to",
     "cancelProposal": "Leaving it as it was",
     "proposeTrack": "Setting up the story to follow",
-    "proposeFactCheck": "Setting up the fact check",
     "searchNews": "Looking through the news",
     "cardRefused": "Couldn't find that, so nothing changed"
   },
-  "skillPhrase": {
-    "residence": "where you live",
-    "work": "your work",
-    "interests": "what you like",
-    "origin": "where you're from",
-    "family": "your family",
-    "feedTuning": "your feed",
-    "followStory": "the story to follow"
-  },
   "askChoice": {
-    "answeredA11y": "already answered",
     "saveAll": "Save all",
     "somethingElse": "Something else"
   },
@@ -2747,17 +1588,6 @@
       "Gathering what Mera already knows about you.",
       "Putting your question together."
     ],
-    "queued": [
-      "Your request is next in line on your phone."
-    ],
-    "securing": [
-      "Encrypting your message so only the model in its trusted environment can read it.",
-      "Your words are encrypted on your phone before they leave."
-    ],
-    "attesting": [
-      "Establishing a secure connection between you and the model in a trusted environment.",
-      "Getting the key from the model's trusted environment, so only the model can read this."
-    ],
     "thinking": [
       "The model is reading your message.",
       "Working out the best answer."
@@ -2765,19 +1595,6 @@
     "retrying": [
       "This is taking longer than usual. Trying another secure route.",
       "Still working on it. Thanks for waiting."
-    ],
-    "deviceLoading": [
-      "Loading the model on your phone.",
-      "The first answer takes a little longer while it loads."
-    ],
-    "devicePreparing": [
-      "Getting your phone ready to answer."
-    ],
-    "deviceThinking": [
-      "Thinking it through on your phone."
-    ],
-    "webSearch": [
-      "Searching the web through Mera’s server…"
     ]
   },
   "savedExport": {
@@ -2803,70 +1620,26 @@
     "includeImage": "Include image link",
     "includeImageHint": "A link to each article's picture, where it has one."
   },
-  "tabExplainer": {
-    "close": "Got it",
-    "feed": {
-      "privacy": "The order is worked out on this phone. The record of which stories you open stays on this phone."
-    },
-    "stories": {
-      "privacy": "The stories you follow are kept on this phone."
-    },
-    "sourcesLink": "See every source Mera reads"
-  },
   "articleMenu": {
     "openA11y": "More actions",
     "following": "Following this story",
-    "checkFacts": "Fact check",
     "fewerFrom": "Fewer from {{source}}",
     "undo": "Undo",
-    "reportBug": "Report a bug",
     "actionFailed": "That didn't work. Try again.",
     "aboutSource": "About this source",
-    "liveChat": "Live chat",
-    "liveChatSub": "A person from the Mera team",
     "sourceSub": "About {{source}}, or hide it from your feed",
     "support": "Support",
-    "supportSub": "Report a bug, live chat, FAQ, tutorial",
     "tutorial": "Tutorial",
     "notPreferred": "Not preferred",
-    "notPreferredDone": "{{publisher}} is hidden from your feed",
-    "supportSubFree": "Report a bug, Reddit, FAQ, tutorial"
+    "notPreferredDone": "{{publisher}} is hidden from your feed"
   },
   "storyExport": {
     "shareA11y": "Export this story",
     "shareDialogTitle": "Export story",
     "includeReasonHint": "The one-line reason explaining why each article reached your feed. Some articles may not have one."
   },
-  "systemCheck": {
-    "title": "Checking your phone",
-    "subtitle": "A few seconds, so Mera runs well here.",
-    "aiTitle": "On-device AI",
-    "settingsTitle": "System check",
-    "settingsDescription": "See how Mera runs on this phone and check your language pack.",
-    "aiCloud": "Not on this phone yet. Mera uses the private cloud.",
-    "liteOff": "Lite mode off",
-    "liteOn": "Lite mode on",
-    "phoneSupportedLine": "This phone is supported",
-    "translationFor": "Translation available for {{language}}",
-    "aiSupported": "Supported on this phone"
-  },
   "feedbackRequest": {
-    "title": "A question from Mera",
-    "placeholder": "Type your answer",
-    "answerLabel": "Your answer",
-    "submit": "Agree and submit",
-    "disclaimer": "Your answer is sent to Mera with your user ID and subscription details.",
-    "counter": "{{current}} of {{max}} characters",
-    "thanks": "Thanks for your answer",
-    "alreadyAnswered": "You already answered this one",
-    "closed": "This question has closed",
-    "error": "Your answer didn't send. Try again.",
-    "offline": "You're offline. Connect to the internet and try again.",
-    "loadError": "This question didn't load. Try again.",
-    "retry": "Try again",
-    "close": "Close",
-    "drawerAnswered": "Answered",
-    "drawerClosed": "Closed"
+    "title": "A question from Mera"
   },
   "publicationPage": {
     "latest": "Latest",
@@ -2900,16 +1673,7 @@
     "readingScoreA11y": "Phone reading score {{score}} out of 100",
     "readingScoreHint": "Opens the report on mera.news, in English.",
     "noPreference": "No preference",
-    "prefA11y": "Your preference for {{publisher}}: {{choice}}",
-    "criteria": {
-      "popups": "Pop-ups",
-      "ads": "Ads",
-      "paywall": "Paywall",
-      "structure": "Page structure",
-      "translation": "Translation",
-      "a11y": "{{criterion}}, {{score}} out of 100",
-      "fullReport": "Full report on mera.news"
-    }
+    "prefA11y": "Your preference for {{publisher}}: {{choice}}"
   },
   "nav": {
     "page": {
@@ -2920,14 +1684,10 @@
       "config": "Config"
     },
     "pillA11y": "{{label}}, {{index}} of {{count}}",
-    "pillNewA11y": "{{label}}, new updates, {{index}} of {{count}}",
     "arrange": {
-      "moveEarlier": "Move earlier",
-      "moveLater": "Move later",
       "removeA11y": "Remove {{name}}",
       "addA11y": "Add {{name}}"
     },
-    "explainerA11y": "About {{page}}",
     "learnMore": "Learn more",
     "tabNewA11y": "{{label}}, new updates"
   },
@@ -2953,32 +1713,22 @@
     "gathering": "Gathering today's news from {{country}}. The first stories appear in a few seconds.",
     "emptyWindow": "No top stories from {{country}} in the last {{hours}} hours.",
     "emptyWindowWorld": "No top stories in the last {{hours}} hours.",
-    "showWider": "Show 48 hours",
     "offline": "You're offline. World pages and search need a connection.",
     "search": {
       "placeholder": "Search all news",
       "empty": "Search the news Mera found.",
-      "count_one": "{{count}} story",
-      "count_other": "{{count}} stories",
       "errorRetry": "Couldn't search right now.",
       "noMatch": "No news matches this.",
-      "noMatchTry": "Check the spelling, or try fewer words.",
-      "privacy": "Mera doesn't link your searches to your account."
-    },
-    "explainer": {
-      "window": "The time switch sets how far back the page looks: 6, 12, 24 or 48 hours. Each list only counts articles published inside that window.",
-      "justMath": "Just math. No AI ranks this page. Everyone sees the same stories. The publication shown for each, and the order, depend on your language and the reading score. If one of your preferred publications has the story, you see theirs. Every other report is under Related coverage."
+      "noMatchTry": "Check the spelling, or try fewer words."
     }
   },
   "library": {
     "saved": {
-      "export": "Export",
       "emptyBody": "Tap the bookmark on any article to keep it here. Saved articles stay on this phone until you remove them.",
       "learn": "Learn about Saved",
       "readLater": "Read later",
       "archive": "Archive",
       "groupTitle": "Group by",
-      "groupA11y": "Group by {{group}}",
       "groupNewest": "Date saved",
       "groupPriority": "Priority",
       "groupNoPriority": "No priority",
@@ -2986,18 +1736,6 @@
       "emptyArchiveTitle": "Nothing archived yet",
       "emptyArchiveBody": "Tap the bookmark on a saved article and choose Archive, or use the ••• menu. Archived articles stay on this phone until you remove them.",
       "openArchive": "Open Archive"
-    },
-    "checks": {
-      "emptyTitle": "No fact checks yet",
-      "checking": "Checking this with fact checkers",
-      "count_one": "{{count}} fact check",
-      "count_other": "{{count}} fact checks",
-      "emptyBodyMenu": "On any article, open the ••• menu and tap Fact check. Or ask Mera to check a claim. Results land here.",
-      "learn": "Learn about Fact checks",
-      "new": "New",
-      "checkedAge": "Checked {{age}}",
-      "askedAge": "Asked {{age}}",
-      "moreOrganisations": "+{{count}} more"
     },
     "visited": {
       "emptyTitle": "No publications yet"
@@ -3043,8 +1781,7 @@
       "emptyBody": "When you open an article on its site, the publication shows up here, with how often you go back.",
       "footnote": "Tap one to see what you read there, and to subscribe or support it.",
       "intro": "At the source, in the last 30 days, most visited first. Kept on this phone.",
-      "learn": "Learn about History",
-      "title": "Publications you opened"
+      "learn": "Learn about History"
     },
     "activity": {
       "supportTitle": "The reporting that matters to you",
@@ -3090,50 +1827,15 @@
     "sources": {
       "title": "Publications",
       "find": "Find a publication or country",
-      "footnote": "Tap one to change it. \"Not preferred\" in an article's ••• menu lands here too.",
       "empty": "You haven't picked any sources yet. Search for a publication to prefer it or hide it from your feed. \"Not preferred\" in an article's ••• menu lands here too.",
       "countryCleared": "{{country}} is no longer preferred",
       "saveError": "Couldn't save that. Try again.",
-      "addedFromLink": "Added to your preferred sources",
-      "addFromLinkFailed": "Couldn't add that publication. Find it in Publications instead.",
       "filterEmpty": "Nothing here yet."
     },
     "settings": {
-      "yourPlan": "Your plan",
-      "usageOffline": "Usage shows when you're online",
-      "appLock": "App lock",
-      "backupOff": "Backup off",
-      "backupOn": "Backup on",
-      "developer": "Developer",
-      "developerHint": "Shows the build in the version line.",
-      "developerMode": "Developer mode",
-      "developerOn": "Developer mode on",
       "groupGeneral": "General",
-      "groupPrivacy": "Privacy and security",
-      "off": "Off",
-      "on": "On",
-      "onThisPhone": "On this phone",
-      "privateCloud": "Private cloud",
-      "signedInPhone": "Connected with this phone",
       "version": "Version {{version}} · Mera Labs B.V.",
-      "yourData": "Your data",
-      "readingToday": "Mera's reading today",
-      "readingUsed": "{{percent}} used",
-      "readingDone": "Done for today",
-      "resetsTodayAt": "Resets today at {{time}}",
-      "resetsTomorrowAt": "Resets tomorrow at {{time}}",
-      "lastUpdated": "Last updated {{time}}",
-      "newPlanApplies": "Your new plan applies now.",
-      "restorePurchases": "Restore purchases",
-      "processingMode": "Processing mode",
-      "unlimited": "Unlimited",
-      "onThisPhoneCloudChat": "On this phone + cloud chat"
-    },
-    "notifications": {
-      "push": "Push notifications",
-      "when": "When Mera can notify you",
-      "offLine": "Mera won't send you anything. Turn this on to pick when it can.",
-      "zeroTimes": "Pick a time, or Mera won't send any notices."
+      "yourData": "Your data"
     },
     "fact": {
       "places": {
@@ -3152,8 +1854,6 @@
           "Europe": "Europe",
           "Asia": "Asia",
           "Africa": "Africa",
-          "North America": "North America",
-          "South America": "South America",
           "Oceania": "Oceania",
           "Antarctica": "Antarctica"
         }
@@ -3181,7 +1881,6 @@
       "moreNews": "I want more news about",
       "addHome": "Add where I live"
     },
-    "askNews": "I have a question about the news",
     "interest": {
       "change": "Change this fact",
       "remove": "Remove this fact"
@@ -3191,12 +1890,7 @@
       "name": "I want to keep up with a story"
     },
     "world": {
-      "family": "A place I care about is",
-      "behind": "What's behind a headline I saw?"
-    },
-    "checks": {
-      "claim": "Check a claim",
-      "quote": "Is this quote real?"
+      "family": "A place I care about is"
     },
     "library": {
       "likeToRead": "I like to read about"
@@ -3206,7 +1900,6 @@
       "remove": "Remove a fact"
     },
     "sources": {
-      "whoBehind": "Who is behind a publication?",
       "whatFollow": "I like to read about"
     },
     "settings": {
@@ -3219,55 +1912,21 @@
     "moveBottomLeft": "Move to bottom left",
     "moveBottomRight": "Move to bottom right",
     "answerReady": "Mera, an answer is ready",
-    "working": "Mera is working on your request",
-    "tooltipStories": "Tap me to follow a story"
+    "working": "Mera is working on your request"
   },
   "meraIntro": {
     "feed": "You're on your Feed. Tell me what affects you, name something to follow, or ask me anything in the news.",
     "interest": "This page shows one of your facts. You can change it or remove it here.",
     "world": "Ask me about a headline, or tell me a country you want news from.",
-    "checks": "Tell me a claim you've seen and I'll look it up on the web.",
-    "checksNoWeb": "Web search in chat is off, so I can't look claims up right now. You can turn it on in Settings.",
     "library": "Ask me about anything in the news, or tell me what you'd like to follow.",
     "facts": "You're looking at your facts. What would you like to change?",
     "sources": "Ask me about a publication, or tell me what you'd like to follow.",
-    "settings": "Ask me what I can do, or how Mera handles your data.",
-    "onDevice": {
-      "feed": "You're on your Feed. Tell me what you like to follow and I'll tune what shows up here.",
-      "library": "Tell me what you like to read and I'll keep it in mind for your Feed.",
-      "world": "Tell me which places matter to you and I'll keep them in mind for your Feed.",
-      "sources": "Tell me what you follow and I'll keep it in mind for your Feed."
-    }
+    "settings": "Ask me what I can do, or how Mera handles your data."
   },
   "meraDraft": {
     "changeInterest": "Change my fact \"{{statement}}\" to ",
     "removeInterest": "Remove my fact \"{{statement}}\"",
     "followStory": "Keep me updated on "
-  },
-  "appLock": {
-    "forgot": "Forgot your PIN? Sign in again and set a new PIN.",
-    "intro": "Ask for a PIN each time Mera opens on this phone."
-  },
-  "explainer": {
-    "feed": {
-      "p1": "News picked for you from the facts Mera knows about you. Each card says which fact brought it and why it's here.",
-      "p2": "Every story is in one Feed. Stories holds the ones you follow."
-    },
-    "stories": {
-      "p1": "Stories you chose to follow. Each one keeps collecting new articles as it develops, and shows what is new since you last looked.",
-      "p2": "Follow a story from the Mera button or from an article. Stop following it here at any time."
-    }
-  },
-  "gate": {
-    "noEmailBody": "Something went wrong signing in on this phone. Contact support, or reset this phone and sign in again.",
-    "noEmailTitle": "There's a problem with your account",
-    "contactSupport": "Contact support",
-    "resetPhone": "Reset this phone and sign in again",
-    "resetTitle": "Reset this phone?",
-    "resetBody": "This signs you out and clears Mera's data on this phone, including what you've told Mera. Your account isn't deleted, and downloaded AI models stay. If you use backup, your recovery code brings your data back.",
-    "resetConfirm": "Reset",
-    "signIn": "Continue with this phone",
-    "signInBody": "Something went wrong on this phone. Your data here is safe. Continue, or contact support."
   },
   "relatedSort": {
     "relevance": "Best match",
@@ -3275,183 +1934,20 @@
     "newest": "Newest first"
   },
   "kevChat": {
-    "askIntent": "What would you like to do?",
-    "askFact": "Which fact do you mean?",
-    "askTopic": "Which topic do you mean?",
-    "persona": {
-      "share": "Add this as a new fact",
-      "remove": "Remove a saved fact",
-      "correct": "Update a saved fact",
-      "chat": "Just chatting"
-    },
-    "card": {
-      "agree": "Apply the change",
-      "decline": "Leave it as it is"
-    },
-    "article": {
-      "answer": "Answer a question",
-      "follow": "Follow this story",
-      "less": "Show less like this",
-      "more": "Show more like this",
-      "mute": "Mark this publication Not preferred"
-    },
-    "follow": {
-      "follow": "Follow a story",
-      "other": "Ask something else"
-    },
     "reply": {
-      "pickOnCard": "Tap the one you want on the card.",
-      "saveFailed": "I couldn't catch that. Could you say it another way?",
-      "alreadyKnown": "I already have that in your profile.",
-      "removeCard": "Tap Remove to confirm, or Keep to leave it.",
-      "notFound": "I couldn't find that in your profile.",
-      "applied": "Done.",
-      "cancelled": "Okay, I left it as it is.",
-      "ack": "Anytime.",
-      "chat": "Sorry, I couldn't answer that on this phone. Try asking another way.",
-      "followFailed": "Which story would you like to follow?",
-      "changeCard": "Tap the card to confirm the change."
+      "applied": "Done."
     }
   },
-  "factCheckExport": {
-    "openA11y": "Export fact checks",
-    "step1Heading": "Choose fact checks",
-    "includeIntro": "Each export always has the headline, publication, article link and every fact-checker's rating with its link.",
-    "includeClaimsHint": "Each claim with its assessment.",
-    "includeSummary": "Mera's AI summary",
-    "includeSummaryHint": "Labelled as written by AI in the file.",
-    "includeSourcesHint": "Every link the search used.",
-    "stillChecking": "Still checking",
-    "shareDialogTitle": "Export fact checks"
-  },
   "chatSample": {
-    "profileLabel": "Example",
-    "storiesLabel": "Example stories"
+    "profileLabel": "Example"
   },
   "feedAlgorithm": {
     "autoTitle": "Add new stories as they arrive"
   },
   "browser": {
-    "close": "Close",
-    "back": "Back",
-    "more": "More options",
-    "secure": "Secure connection",
-    "state": {
-      "translating": "Translating to {{language}}",
-      "cookiesRejected": "Cookies rejected on this site",
-      "cookiesAccepted": "Cookies accepted on this site",
-      "packMissing": "This page is in {{source}}. Get {{target}} on this phone to translate it.",
-      "get": "Get",
-      "needsIos18": "Translating pages needs iOS 18.",
-      "cannotTranslate": "This page can't be translated on this phone.",
-      "popupBlocked": "Blocked a pop-up",
-      "googleHandoff": "Google sign-in opens in your browser. You may need to sign in again here.",
-      "loadError": "This page didn't load.",
-      "retry": "Try again",
-      "cloudFailed": "This page didn't translate.",
-      "cloudOffline": "You're offline. Showing the original.",
-      "cloudBusy": "Translation is busy. Try again soon."
-    },
-    "resume": {
-      "prompt": "Finished subscribing?",
-      "reload": "Reload"
-    },
-    "menu": {
-      "reload": "Reload",
-      "openInBrowser": "Open in browser",
-      "share": "Share",
-      "cookiesHere": "Cookie banners here",
-      "deleteSiteData": "Delete this site's data",
-      "siteDataDeleted": "Site data deleted",
-      "keptSubscribed": "Kept because you subscribe to {{publication}}",
-      "keptPreferred": "Kept because you prefer {{publication}}",
-      "cleared": "Cleared when you close this page",
-      "shared": "This phone can't keep sites apart, so site data is shared",
-      "deleteSiteTitle": "Delete this site's data?",
-      "deleteSiteBody": "You'll be signed out of {{site}}."
-    },
-    "cookies": {
-      "title": "Cookie banners",
-      "useDefault": "Use my default",
-      "off": "Leave them to me",
-      "reject": "Reject optional cookies",
-      "accept": "Accept all cookies"
-    },
-    "settings": {
-      "title": "Browser",
-      "rowSubtitle": "Cookie banners and site data",
-      "keepNote": "Mera News keeps sign-ins for sites you subscribe to or prefer. Others are cleared 7 days after your last visit.",
-      "deleteAll": "Delete all site data",
-      "deleteAllConfirm": "Delete all site data? You'll be signed out of every site.",
-      "deleteAllDone": "All site data deleted",
-      "delete": "Delete",
-      "cancel": "Cancel",
-      "gpc": "Ask sites not to sell or share my data",
-      "protectPermissions": "Block location, camera and microphone",
-      "protectMotion": "Block motion sensors",
-      "protectAsk": "Ask before a page opens another app",
-      "protectDialogs": "Limit repeated page messages",
-      "protectHttps": "Always use secure connections",
-      "translateTitle": "Translate pages",
-      "translateDeviceNote": "Translations on this phone may be less accurate.",
-      "translateBest": "Best quality",
-      "translateBestOnPhoneA11y": "Best quality, uses On this phone, opens Mera Protocol",
-      "sitesTitle": "Sites",
-      "siteKept": "Sign-ins kept"
-    },
-    "lang": {
-      "title": "Show this page in",
-      "original": "Original",
-      "notOnPhone": "Not on this phone yet",
-      "getting": "Getting {{language}} for this phone",
-      "chipLabel": "Page language: {{language}}. Change language",
-      "getFailed": "{{language}} didn't download. Try again.",
-      "shownCloud": "{{language}}, translated in Private cloud",
-      "shownDevice": "{{language}}, translated on this phone"
-    },
-    "languages": {
-      "row": "Page languages",
-      "statement": "Pages in these languages translate on this phone.",
-      "onPhone": "On this phone",
-      "getting": "Getting…",
-      "get": "Get",
-      "downloadAll": "Download all languages · {{size}}",
-      "delete": "Delete {{language}}",
-      "getA11y": "Get {{language}}"
-    },
-    "bar": {
-      "translating": "Translating…",
-      "sharpening": "Sharpening translation…"
-    },
     "ask": {
-      "appStore": "This page wants to open the App Store.",
-      "googlePlay": "This page wants to open Google Play.",
-      "whatsapp": "This page wants to open WhatsApp.",
-      "phone": "This page wants to make a phone call.",
-      "messages": "This page wants to send a text message.",
-      "email": "This page wants to open your email app.",
-      "payment": "This page wants to open a payment app.",
-      "app": "This page wants to open another app.",
-      "download": "This page wants to download a file.",
-      "open": "Open",
-      "downloadButton": "Download",
-      "signIn": "This page wants to sign you in with Google."
-    },
-    "info": {
-      "title": "Translated from {{language}}",
-      "bestQuality": "Your phone translates this page first. To improve it, the title and article text go to Private cloud, encrypted so only your phone can read the result.",
-      "onPhone": "This page is translated on your phone. Nothing from it leaves your phone.",
-      "mistakes": "Translations can make mistakes. Check the original for anything important.",
-      "a11y": "About this translation",
-      "close": "Close"
+      "downloadButton": "Download"
     }
-  },
-  "languageDownloads": {
-    "getting": "Getting {{language}}",
-    "gettingAll": "Getting languages · {{done}}/{{total}}",
-    "ready": "{{language}} is ready",
-    "allReady": "All languages are ready",
-    "failed": "{{language}} didn't download"
   },
   "sheets": {
     "following": "Following {{story}}",
@@ -3560,51 +2056,6 @@
         "c": "public transport",
         "d": "human rights"
       }
-    }
-  },
-  "meraAiLock": {
-    "cap0": "You tell Mera about yourself",
-    "cap1": "Mera keeps it on your phone",
-    "cap5": "Mera keeps only what's relevant",
-    "cap7": "Mera writes why it matters to you",
-    "cap10": "You can talk to Mera anytime",
-    "tryFree": "Try Mera AI free for 30 days",
-    "enable": "Enable Mera AI",
-    "stillReads": "Mera reads the news for you",
-    "stillTalk": "You can talk to Mera AI",
-    "useFree": "No, I'll use the free version"
-  },
-  "trial": {
-    "offline": "No connection. Try again when you're back online.",
-    "failed": "Something went wrong. Try again.",
-    "endingTitle": "Your free trial ends soon",
-    "endingBody": "Your free trial ends on {{date}}"
-  },
-  "paywall": {
-    "individual": "Individual",
-    "professional": "Professional",
-    "whoIndividual": "For everyday news.",
-    "whoProfessional": "For people with a lot to keep up with.",
-    "monthly": "Monthly",
-    "yearly": "Yearly",
-    "pricePerMonth": "{{price}}/month",
-    "pricePerYear": "{{price}}/year",
-    "save": "Save {{percent}}%",
-    "subscribeTo": "Subscribe to {{plan}}",
-    "switchFor": "Switch for {{price}}",
-    "currentPlan": "Current plan",
-    "fine": "Renews automatically. Cancel anytime.",
-    "terms": "Terms",
-    "privacy": "Privacy",
-    "rows": {
-      "more": "Mera can read 3x more every day",
-      "follow": "Follow stories",
-      "picked": "News picked for you",
-      "talk": "Talk to Mera AI anytime",
-      "headlines": "Headlines by country",
-      "reminders": "Daily reminders",
-      "cloud": "Chat in Private cloud",
-      "live": "Live chat with our team"
     }
   },
   "factCard": {

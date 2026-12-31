@@ -192,12 +192,6 @@
   .mm-ring-row { transition: opacity 0.2s linear; }
   .mm-ring-w { fill: var(--warning); animation: mm-in 0.2s linear backwards; }
 
-  .mm-nr-drift { animation: mm-nr-in 4s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
-  .mm-nr-drift > div { animation: mm-nr-in 16s linear infinite; }
-  @keyframes mm-nr-in { to { transform: translateY(-736px); } }
-  .mm-nr-land { animation: mm-nr-land 0.4s cubic-bezier(0.2, 0.2, 0.2, 1) backwards; }
-  @keyframes mm-nr-land { from { transform: translateY(100%); } }
-
   .mm-seg { transform-origin: 0 50%; transition: transform 0.3s var(--arrive); }
   [dir="rtl"] .mm-seg { transform-origin: 100% 50%; }
 

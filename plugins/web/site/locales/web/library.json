@@ -19,7 +19,8 @@
   },
   "shareStats": { "card": { "privacyMine": "Counted on my computer. Nothing left it." } },
   "calibration": {
-    "notificationBody": "Mera's ranking on this computer disagreed with its own judgement {{count}} times lately. Recalibrate to close the gap."
+    "notificationBody": "Mera's ranking on this computer disagreed with its own judgement {{count}} times lately. Recalibrate to close the gap.",
+    "chatIntro": "I've been second-guessing how I rank your news lately. Want me to recalibrate so my scoring better matches your taste? Choose \"Recalibrate now\" and I'll tune it. You can always undo it."
   },
   "web": {
     "library": {

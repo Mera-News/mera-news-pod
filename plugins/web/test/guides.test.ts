@@ -14,7 +14,7 @@ import words from '../site/locales/web/guides.json';
 (globalThis as { React?: typeof React }).React = React;
 const SITE = path.join(__dirname, '..', 'site');
 // The buttons and hints of the guides themselves.
-const CHROME = ['menuTitle', 'menuSubtitle', 'sectionBasic', 'sectionAdvanced', 'progress', 'advancedLockedTitle', 'advancedLockedBody', 'slideCount', 'completedBadge', 'empty', 'close', 'skip', 'back', 'next', 'done', 'continueAnyway', 'slideProgress', 'hintReveal', 'hintRevealSome', 'hintChoose', 'hintSort', 'hintSortPick', 'hintBeforeAfter', 'beforeLabel', 'afterLabel', 'sortDone'].map((k) => `tutorials.${k}`);
+const CHROME = ['sectionBasic', 'sectionAdvanced', 'progress', 'advancedLockedTitle', 'advancedLockedBody', 'slideCount', 'completedBadge', 'empty', 'close', 'skip', 'back', 'next', 'done', 'continueAnyway', 'slideProgress', 'hintReveal', 'hintRevealSome', 'hintChoose', 'hintSort', 'hintSortPick', 'hintBeforeAfter', 'beforeLabel', 'afterLabel', 'sortDone'].map((k) => `tutorials.${k}`);
 const used = [...CHROME, ...GUIDES.flatMap(keysOf)];
 
 test('every word of every guide exists and is true of a computer', () => {

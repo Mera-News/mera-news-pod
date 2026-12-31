@@ -18,9 +18,6 @@ import type { Words } from './api';
 
 export type Vars = { count?: number; [k: string]: string | number | undefined };
 
-/** The languages the site has words for. */
-export const LANGUAGES = ['en'] as const;
-
 /** `{a: {b: 'x'}}` and `{'a.b': 'x'}` both become `a.b`. */
 function flatten(tree: object, prefix = '', out: Record<string, string> = {}) {
   for (const [k, v] of Object.entries(tree)) {

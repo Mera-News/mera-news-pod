@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, killAll, ok, startServicesPod, world } from './helpers';
+import { call, killAll, ok, startServicesPod, until, world } from './helpers';
 
 after(killAll);
 
@@ -10,6 +10,7 @@ test('a change is listed in words, undone once, and the undo is listed too', asy
     const pod = startServicesPod(w.home);
     assert.deepEqual(await pod.first, { ready: true });
     await pod.ask('holdReads', true);
+    await until(() => pod.ask('readsRunning'), (running) => running === false, 'the first read to end');
     const fact = await pod.ask('plantFact', { statement: 'Follows chess', status: 'done', topics: [] });
     assert.deepEqual(await ok(pod, 'changes.list'), { changes: [] });
     await ok(pod, 'facts.edit', fact.id, { addPlace: 'NLD' });

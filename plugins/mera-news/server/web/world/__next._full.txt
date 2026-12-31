@@ -1,39 +1,32 @@
 1:"$Sreact.fragment"
-2:"/_next/static/chunks/3xu46-w9k9e1i.js"
-3:"/_next/static/chunks/0ks8mwx9ljlqc.js"
-4:"/_next/static/chunks/2f423isc-7roq.js"
-5:"/_next/static/chunks/0sfcwepkypw7a.js"
-6:I[56019,["$2","$3","$4","$5"],"SessionProvider"]
-7:I[91955,["$2","$3","$4","$5"],"Rail"]
-8:I[63579,["$2","$3","$4","$5"],"Gate"]
-9:I[88287,["$2","$3","$4","$5"],"default"]
-a:I[74895,["$2","$3","$4","$5"],"default"]
-b:I[4561,["$2","$3","$4","$5"],""]
-c:I[74715,["$2","$3","$4","$5"],"ArticleDetail"]
-d:I[64945,["$2","$3","$4","$5"],"MeraButton"]
-e:I[43143,["$2","$3","$4","$5"],"ChatPanel"]
-f:I[51957,["$2","$3","$4","$5"],"TabBar"]
-13:I[83380,["$2","$3","$4","$5"],"ClientPageRoot"]
-14:"/_next/static/chunks/0nmq45p1ftyd_.js"
-15:"/_next/static/chunks/0jqt331_pepl-.js"
-16:I[52228,["$2","$3","$4","$5","$14","$15"],"default"]
-19:I[51858,["$2","$3","$4","$5"],"OutletBoundary"]
-1a:"$Sreact.suspense"
-1c:"ViewportBoundary"
-1d:I[51858,["$2","$3","$4","$5"],"$1c"]
-1f:"MetadataBoundary"
-20:I[51858,["$2","$3","$4","$5"],"$1f"]
-22:I[52576,["$2","$3","$4","$5"],"default",1]
-:HL["/_next/static/chunks/293tvkh-pvvek.css","style"]
-:HL["/mark.png","image"]
-11:X
-12:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$L13",null,{"Component":"$16","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@17","$@18"]}}],[["$","script","script-0",{"src":"/_next/static/chunks/0nmq45p1ftyd_.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/0jqt331_pepl-.js","async":true,"nonce":"$undefined"}]],["$","$L19",null,{"children":["$","$1a",null,{"name":"Next.MetadataOutlet","children":"$@1b"}]}]]}],"p":false,"v":null}}]]
-10:[["children",{"s":"world","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$La",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$11"},"c":"$Q12"}]]
-0:{"P":null,"c":["","world",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/293tvkh-pvvek.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/3xu46-w9k9e1i.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/0ks8mwx9ljlqc.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/2f423isc-7roq.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/0sfcwepkypw7a.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"children":[["$","head",null,{"children":["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var t=localStorage.getItem('mera-news-appearance');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}"}}]}],["$","body",null,{"className":"flex min-h-dvh bg-background font-sans text-foreground antialiased","children":["$","$L6",null,{"children":[["$","$L7",null,{}],["$","main",null,{"className":"flex min-w-0 flex-1 flex-col max-md:pb-[calc(env(safe-area-inset-bottom)+84px)]","children":["$","$L8",null,{"children":[["$","$L9",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$La",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center md:px-7","children":[["$","img",null,{"src":"/mark.png","alt":"","width":64,"height":64,"className":"mb-3 size-16 rounded-[16px] md:hidden"}],["$","h1",null,{"className":"text-balance text-[17px] font-semibold tracking-[-0.01em] max-md:text-[22px] max-md:font-bold","children":"This page does not exist"}],["$","div",null,{"className":"max-w-[56ch] text-pretty text-muted-foreground max-md:text-[16px]","children":["$","p",null,{"children":["Go back to ",["$","$Lb",null,{"href":"/","className":"text-accent-foreground underline underline-offset-4","children":"your news"}],"."]}]}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}],["$","$Lc",null,{}],["$","$Ld",null,{}],["$","$Le",null,{}]]}]}],["$","$Lf",null,{}]]}]}]]}]]}],"p":false,"v":null},"c":"$Q10"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1d",null,{"children":"$L1e"}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1a",null,{"name":"Next.Metadata","children":"$L21"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$22",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/293tvkh-pvvek.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"web"}
-11:C
-17:{}
-18:"$12:0:1:d:r:props:children:0:props:serverProvidedParams:params"
-1e:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#140d10","media":"(prefers-color-scheme: dark) and (max-width: 767.98px)"}],["$","meta","3",{"name":"theme-color","content":"#f7ece6","media":"(prefers-color-scheme: light) and (max-width: 767.98px)"}],["$","meta","4",{"name":"theme-color","content":"#f7f7f7","media":"(prefers-color-scheme: light)"}],["$","meta","5",{"name":"theme-color","content":"#0a0a0a","media":"(prefers-color-scheme: dark)"}],["$","meta","6",{"name":"color-scheme","content":"light dark"}]]
-23:I[49310,["$2","$3","$4","$5"],"IconMark"]
-1b:null
-21:[["$","title","0",{"children":"Mera News"}],["$","meta","1",{"name":"description","content":"Your news, top stories and your profile, from Mera News on this computer."}],["$","link","2",{"rel":"manifest","href":"/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","3",{"name":"referrer","content":"no-referrer"}],["$","meta","4",{"name":"robots","content":"noindex, nofollow"}],["$","meta","5",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","6",{"name":"apple-mobile-web-app-title","content":"Mera News"}],["$","meta","7",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","link","8",{"rel":"icon","href":"/mark.png"}],["$","link","9",{"rel":"apple-touch-icon","href":"/apple-touch-icon.png"}],["$","$L23","10",{}]]
+2:"/_next/static/chunks/2zvgi38kolxpe.js"
+3:"/_next/static/chunks/1l0qpu_u3y0tf.js"
+4:"/_next/static/chunks/29sfmc_qlxxii.js"
+5:"/_next/static/chunks/0eorp53nna-sk.js"
+6:"/_next/static/chunks/1wwdpvjetjhv1.js"
+7:"/_next/static/chunks/0ibyr_fklq8-z.js"
+8:I[56019,["$2","$3","$4","$5","$6","$7"],"SessionProvider"]
+9:I[63579,["$2","$3","$4","$5","$6","$7"],"Gate"]
+a:I[50662,["$2","$3","$4","$5","$6","$7"],"OldAddress"]
+b:"$Sreact.suspense"
+c:I[42711,["$2","$3","$4","$5","$6","$7"],"Frame"]
+d:I[88287,["$2","$3","$4","$5","$6","$7"],"default"]
+e:I[74895,["$2","$3","$4","$5","$6","$7"],"default"]
+f:"/_next/static/chunks/3_gx4ae8fcyv_.js"
+10:I[85300,["$2","$3","$4","$5","$6","$7","$f"],"default"]
+14:I[51858,["$2","$3","$4","$5","$6","$7"],"OutletBoundary"]
+16:"ViewportBoundary"
+17:I[51858,["$2","$3","$4","$5","$6","$7"],"$16"]
+19:"MetadataBoundary"
+1a:I[51858,["$2","$3","$4","$5","$6","$7"],"$19"]
+1c:I[52576,["$2","$3","$4","$5","$6","$7"],"default",1]
+:HL["/_next/static/chunks/1nj9silzvckr_.css","style"]
+12:X
+13:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[null,null,["$","$L14",null,{"children":["$","$b",null,{"name":"Next.MetadataOutlet","children":"$@15"}]}]]}],"p":false,"v":null}}]]
+11:[["children",{"s":"world","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$Ld",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Le",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$12"},"c":"$Q13"}]]
+0:{"P":null,"c":["","world",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1nj9silzvckr_.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/2zvgi38kolxpe.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/1l0qpu_u3y0tf.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/29sfmc_qlxxii.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/0eorp53nna-sk.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/_next/static/chunks/1wwdpvjetjhv1.js","async":true,"nonce":"$undefined"}],["$","script","script-5",{"src":"/_next/static/chunks/0ibyr_fklq8-z.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"children":[["$","head",null,{"children":["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{(function(){var d=document.documentElement,g=function(k){try{return localStorage.getItem(k)}catch(e){return null}},c=matchMedia('(prefers-color-scheme: light)'),r=matchMedia('(prefers-reduced-motion: reduce)'),f=function(){var a=g('mera-news-appearance');d.dataset.theme=a==='light'||(a==='system'&&c.matches)?'light':'dark';var l=g('mera-lite');if(r.matches||l==='1'||l==='true')d.dataset.motion='off';else delete d.dataset.motion;if(g('mera-blur')==='1')d.dataset.blur='on';else delete d.dataset.blur;var s={compact:90,large:115,larger:130}[g('mera-text-size')];d.style.fontSize=s?s+'%':''};f();c.addEventListener('change',f);r.addEventListener('change',f);addEventListener('storage',f)})()}catch(e){}"}}]}],["$","body",null,{"className":"flex h-dvh flex-col overflow-hidden bg-base font-sans text-ink antialiased","children":[["$","svg",null,{"width":"0","height":"0","className":"absolute","aria-hidden":true,"focusable":"false","children":["$","defs",null,{"children":[["$","path",null,{"id":"mm-hex","d":"M512 170 L745 304 L745 720 L512 854 L279 720 L279 304 Z"}],["$","clipPath",null,{"id":"mm-in","children":["$","path",null,{"d":"M512 170 L745 304 L745 720 L512 854 L279 720 L279 304 Z"}]}],["$","path",null,{"id":"mm-cone","d":"M512 760 L450 485 L574 485 Z"}],["$","g",null,{"id":"mm-cards","fill":"none","stroke":"currentColor","strokeWidth":"10","children":[[["$","rect","320-330",{"x":320,"y":330,"width":"150","height":"110","rx":"14"}],["$","rect","490-330",{"x":490,"y":330,"width":"150","height":"110","rx":"14"}],["$","rect","660-330",{"x":660,"y":330,"width":"150","height":"110","rx":"14"}]],[["$","rect","320-465",{"x":320,"y":465,"width":"150","height":"110","rx":"14"}],["$","rect","490-465",{"x":490,"y":465,"width":"150","height":"110","rx":"14"}],["$","rect","660-465",{"x":660,"y":465,"width":"150","height":"110","rx":"14"}]],[["$","rect","320-600",{"x":320,"y":600,"width":"150","height":"110","rx":"14"}],["$","rect","490-600",{"x":490,"y":600,"width":"150","height":"110","rx":"14"}],["$","rect","660-600",{"x":660,"y":600,"width":"150","height":"110","rx":"14"}]]]}]]}]}],["$","$L8",null,{"children":["$","$L9",null,{"children":[["$","$La",null,{}],["$","$b",null,{"children":["$","$Lc",null,{"children":["$","$Ld",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Le",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L10",null,{}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}]}]]}]]}]]}],"p":false,"v":null},"c":"$Q11"},"h":{"r":["$","$1","h",{"children":[null,["$","$L17",null,{"children":"$L18"}],["$","$L1a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$b",null,{"name":"Next.Metadata","children":"$L1b"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$1c",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1nj9silzvckr_.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"web-0.4.26"}
+12:C
+18:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#1f1f1f"}],["$","meta","3",{"name":"color-scheme","content":"dark light"}]]
+1d:I[49310,["$2","$3","$4","$5","$6","$7"],"IconMark"]
+15:null
+1b:[["$","title","0",{"children":"Mera News"}],["$","meta","1",{"name":"description","content":"Your news, top stories and your profile, from Mera News on this computer."}],["$","link","2",{"rel":"manifest","href":"/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","3",{"name":"referrer","content":"no-referrer"}],["$","meta","4",{"name":"robots","content":"noindex, nofollow"}],["$","meta","5",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","6",{"name":"apple-mobile-web-app-title","content":"Mera News"}],["$","meta","7",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","link","8",{"rel":"icon","href":"/mark.png"}],["$","link","9",{"rel":"apple-touch-icon","href":"/apple-touch-icon.png"}],["$","$L1d","10",{}]]

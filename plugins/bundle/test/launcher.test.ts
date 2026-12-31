@@ -429,7 +429,7 @@ describe('uninstall with the homes in a chosen folder', { skip: process.platform
     assert.equal(r.code, 0, r.stderr);
     assert.equal(
       r.stdout,
-      `Mera News is removed. Your profile and settings are kept in ${path.join(place, 'my-data')}, and your own sources in ${path.join(place, 'store')}. To remove them too, delete ${place} and the links ${app} and ${podHome}.\n`,
+      `Mera News is removed. Your profile and settings are kept in ${path.join(place, 'my-data')}, and your news server's sources and news in ${path.join(place, 'store')}. To remove them too, delete ${place} and the links ${app} and ${podHome}.\n`,
     );
     for (const f of ['versions', 'current', 'mera-news', 'launcher.json']) assert.equal(there(path.join(place, f)), false, f);
     assert.equal(fs.readlinkSync(app), place);
@@ -747,7 +747,7 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     assert.deepEqual([s.state, s.inUse, s.running], ['downloading', true, 'waiting']);
     assert.match(
       (await w.cmd('status')).stdout,
-      /News comes from your own sources\. The news server they need is missing, so there is no new news yet\. Your sources and news are kept\.\nThe news server is downloading: 1 of 2 MB\./,
+      /News comes from your news server\. It is missing from this computer, so there is no new news yet\. Its sources and news are kept\.\nThe news server is downloading: 1 of 2 MB\./,
     );
     w.releases.fault(NAME, null);
     await until('the news server and the pod', async () => (await w.storeState()) === 'ready' && (await w.control('GET', '/status')).body.pod === 'ready');
@@ -1011,17 +1011,17 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     const w = await world({ program: true });
     const says = async () => (await w.cmd('status')).stdout.split('\n').slice(1, -1);
     // The fake data server is on this computer, as a news server run by hand is.
-    assert.deepEqual(await says(), ['News comes from your own sources.', 'The news server is downloaded. News does not come from it.']);
+    assert.deepEqual(await says(), ['News comes from your news server.', 'The news server is downloaded. News does not come from it.']);
     fs.rmSync(path.join(w.app, 'news-server'), { recursive: true });
     assert.deepEqual((await says()).slice(1), ['The news server is not downloaded.']);
     const { storePort } = JSON.parse(fs.readFileSync(path.join(w.app, 'launcher.json'), 'utf8'));
     fs.writeFileSync(path.join(w.podHome, 'pod.json'), JSON.stringify({ dataServer: { url: `http://127.0.0.1:${storePort}` } }));
     assert.deepEqual(await says(), [
-      'News comes from your own sources. The news server they need is missing, so there is no new news yet. Your sources and news are kept.',
+      'News comes from your news server. It is missing from this computer, so there is no new news yet. Its sources and news are kept.',
       'The news server is not downloaded.',
     ]);
     fs.rmSync(path.join(w.app, 'versions', VERSION, 'news-server.json'));
-    assert.deepEqual(await says(), ['News comes from your own sources, but the news server they need does not run on this computer, so there is no new news. Choose another source on the website.']);
+    assert.deepEqual(await says(), ['News comes from your news server, but it does not run on this computer, so there is no new news. Choose another news server on the website.']);
     const json = JSON.parse((await w.cmd('status', '--json')).stdout);
     assert.equal(json.newsServer.state, 'unsupported');
   });

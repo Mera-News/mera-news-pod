@@ -168,12 +168,12 @@ export async function status(app: string, json: boolean): Promise<void> {
   const own = !missing
     ? '.'
     : server.state === 'unsupported'
-      ? ', but the news server they need does not run on this computer, so there is no new news. Choose another source on the website.'
-      : '. The news server they need is missing, so there is no new news yet. Your sources and news are kept.';
+      ? ', but it does not run on this computer, so there is no new news. Choose another news server on the website.'
+      : '. It is missing from this computer, so there is no new news yet. Its sources and news are kept.';
   if (s.source === 'mera') lines.push('News comes from Mera News.');
   else if (s.source === 'own') {
-    lines.push(`News comes from your own sources${own}`);
-    if (s.store === 'failed' && !missing) lines.push(`Your own sources are not running. Look at ${path.join(appPaths(app).logs, 'store.log')}.`);
+    lines.push(`News comes from your news server${own}`);
+    if (s.store === 'failed' && !missing) lines.push(`Your news server is not running. Look at ${path.join(appPaths(app).logs, 'store.log')}.`);
   } else if (s.source === 'other') lines.push(`News comes from ${dataServerUrl(podHomeDir())}.`);
   const mb = (bytes: number) => Math.round(bytes / 1e6);
   const said = {
@@ -255,7 +255,7 @@ const real = (p: string) => {
 
 /**
  * Removes the install once nothing runs: the login entry, the icon, the versions and the launcher's
- * files. The pod home (profile and settings) and the store home (own sources) stay unless deleteData.
+ * files. The pod home (profile and settings) and the store home (the news server's sources and news) stay unless deleteData.
  * The supervisor calls this too, after it stopped its children and let go of its lock.
  */
 export async function removeInstall(app: string, deleteData: boolean): Promise<void> {
@@ -308,7 +308,7 @@ export async function removeInstall(app: string, deleteData: boolean): Promise<v
       ? left
         ? `Mera News is removed. This data folder is still there: ${left}. Delete it if you do not need it.\n`
         : 'Mera News is removed, with its profile, settings and sources.\n'
-      : `Mera News is removed. Your profile and settings are kept in ${realHome}, and your own sources in ${path.join(realApp, 'store')}. ${chosen ? `To remove them too, delete ${realApp} and the links ${app} and ${home}.` : 'Delete those folders to remove them too.'}\n`,
+      : `Mera News is removed. Your profile and settings are kept in ${realHome}, and your news server's sources and news in ${path.join(realApp, 'store')}. ${chosen ? `To remove them too, delete ${realApp} and the links ${app} and ${home}.` : 'Delete those folders to remove them too.'}\n`,
   );
 }
 
@@ -324,7 +324,7 @@ export async function uninstall(app: string, deleteData: boolean): Promise<void>
 async function newsServerFirst(app: string, versionDir: string): Promise<void> {
   const need = newsServerNeed(versionDir);
   if (!need || !currentVersion(app) || !ownSourcesChosen(app) || fs.existsSync(cliIn(programDir(app, need.id))) || oldStore(app, need.id)) return;
-  await out('Downloading the news server, which your own sources need.\n');
+  await out('Downloading your news server, which this version needs.\n');
   // A launcher that needs the same one fetches it itself: two processes would delete each other's files.
   if (newsServerNeed(appPaths(app).current)?.id === need.id) {
     let s: NewsServerView | null = null;

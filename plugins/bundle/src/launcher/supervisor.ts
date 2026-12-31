@@ -82,7 +82,7 @@ function killStaleStore(runFile: string): void {
     const pidDead = !Number.isInteger(r.pid) || r.pid === process.pid || !alive(r.pid as number);
     if (pidDead && Number.isInteger(r.storePid) && (r.storePid as number) > 0 && alive(r.storePid as number)) {
       process.kill(r.storePid as number, 'SIGKILL');
-      log('Stopped the sources store a previous run left behind.');
+      log('Stopped the news server a previous run left behind.');
     }
   } catch {
     // No run.json, or one that names nothing.
@@ -186,7 +186,7 @@ export async function run(): Promise<void> {
     fault = null;
     if (!cli) {
       storeState = need ? 'waiting' : 'failed';
-      log(need ? 'The news server is not on this computer yet, so there is no new news from your own sources until it is.' : 'This version of Mera News has no own sources, so news cannot come from them.');
+      log(need ? 'Your news server is not on this computer yet, so there is no new news until it is.' : 'This version of Mera News has no news server for this computer, so no news can come from one.');
       return;
     }
     const storeLog = path.join(paths.logs, 'store.log');
@@ -202,7 +202,7 @@ export async function run(): Promise<void> {
           // The pod still starts: its website is where the person changes the source back.
           storeState = 'failed';
           fault = faultOf(String((e as { stdout?: unknown }).stdout ?? ''));
-          startStoreLater(`Your own sources could not be set up: ${oneLine(e)}`);
+          startStoreLater(`Your news server could not be set up: ${oneLine(e)}`);
           return;
         }
       }
@@ -225,7 +225,7 @@ export async function run(): Promise<void> {
         startedAt = null;
         fault = faultOf(writtenSince(storeLog, from));
         writeRun();
-        startStoreLater(`Your own sources stopped (${signal ?? code})`);
+        startStoreLater(`Your news server stopped (${signal ?? code})`);
       });
       const answered = () => {
         if (storeChild !== child || stoppedOnPurpose.has(child)) return;
@@ -234,7 +234,7 @@ export async function run(): Promise<void> {
       };
       if (await storeReady(port, child, STORE_READY_MS)) answered();
       else if (storeChild === child) {
-        log(`Your own sources did not answer in ${STORE_READY_MS / 1000} s. Look at ${storeLog}.`);
+        log(`Your news server did not answer in ${STORE_READY_MS / 1000} s. Look at ${storeLog}.`);
         // The pod is not held up any longer, but a slow start still ends as ready.
         void storeReady(port, child, Infinity).then((ok) => ok && answered());
       }

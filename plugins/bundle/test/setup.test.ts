@@ -261,7 +261,7 @@ test('setup over an install that uses its own sources gets the new server first,
 
     releases.fault(newsServerAsset(id, process.platform), null);
     const { stdout } = await install();
-    assert.match(stdout, /Downloading the news server, which your own sources need\./);
+    assert.match(stdout, /Downloading your news server, which this version needs\./);
     assert.equal(fs.realpathSync(path.join(app, 'current')), next);
     assert.ok(fs.existsSync(path.join(app, 'news-server', id, 'local', 'dist', 'cli.mjs')));
   } finally {

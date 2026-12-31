@@ -84,6 +84,16 @@ async function plantRows(rows: Row[]) {
   });
 }
 
+/**
+ * Ends and stops the client's recovery task. At start, and again when the app would come back, it makes topics
+ * for facts that wait or have few, so a planted fact would change while a test looks at it.
+ */
+async function stopRecovery(): Promise<void> {
+  client<{ AppScheduler: { pauseTask(n: string): void } }>('scheduler/AppScheduler').AppScheduler.pauseTask('inference-recover');
+  const { useSchedulerStore } = client<{ useSchedulerStore: { getState(): { isRunning(n: string): boolean } } }>('scheduler/scheduler-store');
+  while (useSchedulerStore.getState().isRunning('inference-recover')) await new Promise((r) => setTimeout(r, 20));
+}
+
 async function main() {
   let pod: Pod;
   let services!: PodServices;
@@ -189,6 +199,7 @@ async function main() {
         case 'plantFact': { // a fact with the given topics status and topics, without any model call
           const { addFact } = client<{ addFact(s: string, m?: object, q?: object, o?: object): Promise<{ id: string }> }>('database/services/fact-service');
           const { createTopics } = client<{ createTopics(i: object[]): Promise<{ id: string }[]> }>('database/services/topic-service');
+          await stopRecovery();
           const fact = await addFact(msg.arg.statement, msg.arg.metadata, msg.arg.attribute ? { attribute: msg.arg.attribute } : undefined, { topicsStatus: msg.arg.status });
           const topics = await createTopics((msg.arg.topics ?? []).map((t: { text: string; provenance?: string }) => ({ factId: fact.id, text: t.text, weight: 1, provenance: t.provenance ?? 'llm' })));
           return reply({ id: fact.id, topicIds: topics.map((t) => t.id) });
@@ -219,7 +230,8 @@ async function main() {
           const { retryTopicGeneration } = client<{ retryTopicGeneration(id: string, s: string): Promise<void> }>('chat-tools/tool-handlers');
           const { hasPendingJob } = client<{ hasPendingJob(type: string, key: string, value: string): Promise<boolean> }>('database/services/inference-job-service');
           const fact = (await getFacts()).find((f) => f.id === msg.arg)!;
-          // A fact reads done a moment before its job closes, and the client drops a retry made in that moment.
+          // The client drops a retry made while another job of the fact is open: its first run closing, or a top-up.
+          await stopRecovery();
           while (await hasPendingJob('topic_gen', 'factId', fact.id)) await new Promise((r) => setTimeout(r, 20));
           await retryTopicGeneration(fact.id, fact.statement);
           return reply(null);

@@ -84,8 +84,9 @@ function Column({ level, hidden, divided, ...pane }: { level: Level; hidden: boo
           ref={scroller}
           data-pane-scroller
           onScroll={(e) => setFar(e.currentTarget.scrollTop > e.currentTarget.clientHeight * 1.5)}
-          // Room under the last line: the Mera button and the bottom bar cover nothing.
-          className="flex h-full flex-col overflow-y-auto overscroll-contain pb-24 max-md:pb-34"
+          // Room under the last line: the Mera button and the bottom bar cover nothing. A screen with its own bar at
+          // the bottom edge has no Mera button, so only the phone's tab bar stays under it.
+          className="flex h-full flex-col overflow-y-auto overscroll-contain pb-24 max-md:pb-34 has-data-bar:pb-0 max-md:has-data-bar:pb-[calc(3.5rem+env(safe-area-inset-bottom))]"
         >
           <Context value={{ ...pane, scroller }}>{level.node}</Context>
         </div>

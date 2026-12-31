@@ -51,13 +51,13 @@ export function Back({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * The buttons stay at the bottom edge; `start` stands apart, at the other end. A pane keeps 96 px free or more
- * under its last line, so the bar sticks above that: its shadow hides what would scroll by below it.
+ * The buttons stay at the bottom edge; `start` stands apart, at the other end. `data-bar` takes away the room a
+ * pane keeps under its last line (shell/panes); the shadow hides what scrolls by once the phone's tab bar folds.
  */
 export function Footer({ start, above, children }: { start?: ReactNode; above?: ReactNode; children?: ReactNode }) {
   const short = useContext(Short);
   return (
-    <div className={cn('sticky bottom-0 z-10 mt-auto flex flex-col gap-2 bg-base py-3 shadow-[0_48px_0_var(--color-base),0_96px_0_var(--color-base)]', short && 'md:static md:mt-6 md:shadow-none')}>
+    <div data-bar className={cn('sticky bottom-0 z-10 mt-auto flex flex-col gap-2 bg-base py-3 shadow-[0_48px_0_var(--color-base),0_96px_0_var(--color-base)]', short && 'md:static md:mt-6 md:shadow-none')}>
       {above}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {start && <div className="me-auto">{start}</div>}

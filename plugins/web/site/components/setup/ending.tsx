@@ -1,7 +1,7 @@
 'use client';
 
 // Setup's last page: the logo comes together, five things to try, Start reading. The things only name what the
-// app does, so none is a button. A dialog, so nothing under it can be reached.
+// app does, so they are read, not pressed. A dialog, so nothing under it can be reached.
 import { Dialog } from '@base-ui/react/dialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SetupDone, SetupRay } from '@/components/motion/setup';
@@ -35,19 +35,22 @@ export function SetupEnding({ onStart, busy, error }: { onStart: () => void; bus
         <Dialog.Popup data-overlay aria-label={title} className="fixed inset-0 z-50 flex overflow-y-auto bg-base text-ink outline-none">
           <div className="m-auto flex w-full max-w-[640px] flex-col items-center gap-8 px-5 py-8 text-center">
             <SetupDone title={title} />
-            <p className="text-[1.0625rem] leading-6 font-semibold">{t('web.setup.tryOnce')}</p>
-            <ul className="flex w-full flex-wrap justify-center gap-y-6 md:flex-nowrap">
-              {ENDING.map(([icon, key], i) => (
-                <li
-                  key={key}
-                  style={{ transitionDelay: `${i * 80}ms` }}
-                  className={cn('flex w-1/3 flex-col items-center gap-2 px-1 transition-opacity duration-300 md:w-1/5 motion-reduce:opacity-100 motion-reduce:transition-none [[data-motion=off]_&]:opacity-100 [[data-motion=off]_&]:transition-none', !five && 'opacity-0')}
-                >
-                  <Icon name={icon} size={24} className="text-ink-2" />
-                  <span className="text-small break-words">{t(key)}</span>
-                </li>
-              ))}
-            </ul>
+            {/* Plain information: nothing here can be pressed, so nothing is drawn as a tile. */}
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-[1.0625rem] leading-6 font-semibold">{t('web.setup.tryOnce')}</p>
+              <ul className="flex flex-col items-start gap-1.5 text-start">
+                {ENDING.map(([icon, key], i) => (
+                  <li
+                    key={key}
+                    style={{ transitionDelay: `${i * 80}ms` }}
+                    className={cn('flex items-center gap-3 text-body text-ink-2 transition-opacity duration-300 motion-reduce:opacity-100 motion-reduce:transition-none [[data-motion=off]_&]:opacity-100 [[data-motion=off]_&]:transition-none', !five && 'opacity-0')}
+                  >
+                    <Icon name={icon} size={16} className="shrink-0 text-ink-3" />
+                    <span className="min-w-0 break-words">{t(key)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             {error && (
               <p role="alert" className="text-body text-negative">
                 {error.message} {error.next}

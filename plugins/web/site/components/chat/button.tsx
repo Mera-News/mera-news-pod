@@ -92,6 +92,29 @@ function useScrolledAway(on: boolean, path: string) {
   return away;
 }
 
+/** True while the shown pane goes on below the screen, so a row may stand under the button. */
+function useMoreBelow(on: boolean) {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const area = document.getElementById(PAGE_AREA);
+    if (!on || !area) return setMore(false);
+    const look = () => {
+      const pane = area.querySelector('[data-shown] [data-pane-scroller]');
+      setMore(!!pane && pane.scrollHeight - pane.clientHeight - pane.scrollTop > 8);
+    };
+    look();
+    // Rows arrive after the page does, and a choice brings another pane.
+    const seen = new MutationObserver(look);
+    seen.observe(area, { childList: true, subtree: true, attributeFilter: ['data-shown'] });
+    area.addEventListener('scroll', look, { capture: true, passive: true });
+    return () => {
+      seen.disconnect();
+      area.removeEventListener('scroll', look, { capture: true });
+    };
+  }, [on]);
+  return more;
+}
+
 export function MeraButton(): ReactNode {
   const { path, get } = useAddress();
   const connection = useConnection();
@@ -134,6 +157,8 @@ export function MeraButton(): ReactNode {
 
   const look = LOOKS[useLook() ?? ''] ?? THEMED;
   const away = useScrolledAway(phone, path);
+  // Under 768 px a long Settings page has a switch or a value at the end of each row: the button stands half off the edge.
+  const tucked = useMoreBelow(phone && path === '/settings/');
 
   const [corner, setCorner] = useState<Corner>('br');
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -228,10 +253,12 @@ export function MeraButton(): ReactNode {
         style={{ ...look.style, width: SIZE, height: SIZE, ...(drag && { translate: `${drag.x}px ${drag.y}px` }) }}
         className={cn(
           'm absolute z-20 flex cursor-pointer touch-none items-center justify-center rounded-full select-none disabled:cursor-default disabled:opacity-45 [&_.mm-pt]:[fill:currentColor]',
-          'transition-[scale,opacity] duration-80 active:scale-96 [[data-motion=off]_&]:transition-none',
+          'transition-[scale,opacity,translate] duration-80 active:scale-96 [[data-motion=off]_&]:transition-none',
           PLACE[corner],
           look.edge,
-          drag && 'cursor-grabbing',
+          // 26 px of it stays in the page's margin; the keyboard brings it back whole.
+          tucked && (corner.endsWith('r') ? 'translate-x-[52px] focus-visible:translate-x-0' : '-translate-x-[52px] focus-visible:translate-x-0'),
+          drag && 'cursor-grabbing transition-none',
           away && 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100',
         )}
       >

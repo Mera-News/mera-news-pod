@@ -105,7 +105,8 @@ export function Frame({ children }: FrameProps): ReactNode {
         {layout.rail !== 'none' && <Rail />}
         {/* Setup's card: a column before the page from 1024, else under it. */}
         <div inert={covered} className="flex min-w-0 flex-1 flex-col min-[1024px]:flex-row">
-          <main id={PAGE_AREA} className="relative min-h-0 min-w-0 flex-1">
+          {/* Clipped sideways: the Mera button stands half off the edge on a phone's Settings pages. */}
+          <main id={PAGE_AREA} className="relative min-h-0 min-w-0 flex-1 overflow-x-clip">
             {children}
             {!setup && !chat && <MeraButton />}
             <Toaster />

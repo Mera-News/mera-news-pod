@@ -4,14 +4,15 @@
 import { useState, type ReactNode } from 'react';
 import { size } from '@/components/news-server/screen-words';
 import { Problem } from '@/components/settings/ai-form';
+import { useOwnSources } from '@/components/source-progress';
 import { confirm } from '@/components/ui/confirm';
 import { Icon } from '@/components/ui/icon';
 import { Row, RowGroup, SwitchRow } from '@/components/ui/row-group';
 import { RowSkeleton } from '@/components/ui/skeleton';
+import { aiLine } from '@/lib/ai-words';
 import { useRead, useWrite, type DataView, type ExportFile, type StatusReply } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { localHost } from './logic';
 import { Screen, store, useAct, useStored } from './parts';
 
 /** The fact page reads this: '1' stops its question before a topic is deleted. */
@@ -37,6 +38,7 @@ export function DataScreen({ status, onTables }: { status: StatusReply | null; o
   const data = useRead<DataView>('/api/data/');
   const write = useWrite();
   const exporting = useAct();
+  const own = useOwnSources();
   const [clearing, setClearing] = useState<What | null>(null);
   const ask = useStored(SKIP_CONFIRM) !== '1';
   const d = data.data;
@@ -96,7 +98,7 @@ export function DataScreen({ status, onTables }: { status: StatusReply | null; o
         <div className="flex flex-col gap-2 px-3 pb-3 text-small">
           <p>{t('web.settings.data.keepsHere')}</p>
           {mera && <p>{t('manageData.keeps.topics')}</p>}
-          {ai && <p>{localHost(ai.host) ? t('web.settings.ai.stays') : t('web.settings.ai.goesTo', { host: ai.host })}</p>}
+          {ai && <p>{aiLine(ai, own)}</p>}
           <a href="https://mera.news/privacy" target="_blank" rel="noopener noreferrer" className="self-start font-semibold underline underline-offset-2">
             {t('manageData.keeps.privacyLink')}
           </a>

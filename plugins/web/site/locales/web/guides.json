@@ -18,7 +18,7 @@
           "sort-them": { "body": "Choose a card, then where it belongs." },
           "importance": { "body": "Open For you, then Profile, and choose a fact. Under Config, Show me sets how much of its news you see. The menu at the top edits or removes it. Try High and up before you remove it." },
           "your-profile": { "body": "Everything Mera uses to find what affects you. Choose each one." },
-          "profile-or-story": { "reveal": { "profile": { "text": "This affects you, so it goes in your profile. Mera reads the news against it and works out the impact on your trip." } } }
+          "profile-or-story": { "reveal": { "profile": { "text": "This affects you, so it goes in your profile. Mera reads the news against it and works out the impact on your trip." }, "follow": { "text": "It doesn't affect you, so just follow it. Following is free and unlimited, and no AI picks its articles." } } }
         }
       },
       "feed": {
@@ -37,6 +37,7 @@
       "privacy": { "subtitle": "What leaves this computer, and what never does." },
       "following": {
         "slides": {
+          "what-it-is": { "body": "A team, an artist, an election, a storm. Follow it once and new articles gather in one place. Following is free and unlimited, and no AI picks its articles." },
           "two-ways-in": {
             "steps": {
               "0": "On an article, open the ••• menu and choose Follow this story.",
@@ -98,11 +99,11 @@
     "guides": {
       "welcome": {
         "stays-here": {
-          "headline": "It stays on this computer",
+          "headline": "What stays, what leaves",
           "body": "Choose each one to see what that means.",
           "reveal": {
-            "about-you": { "label": "What it knows about you", "text": "Your facts, the stories you follow and what you have read are kept on this computer. Mera Labs keeps no copy of them." },
-            "what-leaves": { "label": "What actually leaves", "text": "Short topic phrases, like \"hospital staffing\", go to your news server to find stories. An AI service or AI app, if you use one, reads what it needs to pick your news." }
+            "about-you": { "label": "What it knows about you", "text": "Your facts, the stories you follow and what you have read are kept on this computer. Mera Labs keeps no copy of your profile." },
+            "what-leaves": { "label": "What actually leaves", "text": "Topic phrases, followed stories, searches, places and the articles you open go to your news server. An AI service or AI app, if you use one, reads what it needs to pick your news." }
           }
         }
       },
@@ -133,21 +134,22 @@
           "headline": "What actually goes out",
           "body": "The main things, and where each one goes.",
           "steps": {
-            "0": "Short topic phrases and your searches go to your news server.",
-            "1": "The name of a place you add is looked up there too.",
-            "2": "Your profile and the articles to rate go to the AI service or AI app you chose, if you chose one."
+            "0": "Topic phrases, followed stories, searches and places go to your news server.",
+            "1": "So do your language, starred and subscribed publications and the articles you open.",
+            "2": "Your profile, chats and the articles to rate go to the AI service or AI app you chose, if you chose one.",
+            "3": "Pictures come straight from publishers, who see your computer's internet address."
           }
         },
         "who-reads": {
           "headline": "Who reads your news",
           "body": "You choose: an AI service, your AI app or a model on this computer.",
           "beforeAfter": {
-            "before": "The version we would love to tell you: this computer does all of it, always.",
-            "after": "What is actually true: it does only if you run a model here. An AI service or AI app elsewhere reads your profile and the articles it rates."
+            "before": "A simpler story: this computer does all of the picking, always.",
+            "after": "What is actually true: only with a model that runs here. An AI service or AI app elsewhere reads your profile and the articles it rates."
           }
         },
-        "all-at-home": { "headline": "Keep it at home, if you want", "body": "Run a model on this computer and your own news server, and your profile and topics stay here. Publishers still see your computer when it fetches their news or when you open their site." },
-        "mera-labs": { "headline": "What Mera Labs gets", "body": "With Mera's news server, Mera Labs receives your topic phrases and searches, under your news key. With your own news server, it receives neither." }
+        "all-at-home": { "headline": "Keep it at home, if you want", "body": "Run a model on this computer and your own news server, connect no AI app, and your profile, topics and searches stay here. Publishers still see your computer when it fetches their news or pictures, or when you open their site." },
+        "mera-labs": { "headline": "What Mera Labs gets", "body": "With Mera's news server, Mera Labs receives your topics, followed stories, searches, places, language, starred and subscribed publications and opened articles, under your news key. With your own news server, none of these." }
       },
       "following": {
         "find": { "headline": "Searching the news", "body": "\"Search all news\" on Explore looks through the news your news server has. It is for \"what happened with that thing\", not for research." }

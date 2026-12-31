@@ -3,11 +3,13 @@
     "cardWaitingHint": "Choose an option above, or type yes",
     "cardTapHint": "Choose an option above."
   },
+  "meraIntro": { "settings": "Ask me what I can do." },
   "web": {
     "chat": {
       "ask": "Ask Mera",
-      "welcomeShare": "Share as much or as little as you like. Your profile stays on this computer. What you write here goes to the AI service you chose.",
+      "welcomeShare": "Share as much or as little as you like. Your profile is kept on this computer. Your AI service reads it, and what you write here.",
       "welcomeShareLocal": "Share as much or as little as you like. Your profile stays on this computer. What you write here stays on this computer too.",
+      "welcomeShareNews": "Share as much or as little as you like. Your profile is kept on this computer. Your AI here reads what you write. Places and searches from it go to your news server.",
       "agentLine": "Ask your AI app about your news. It can change your profile too.",
       "noneLine": "Mera needs an AI service to chat.",
       "addAi": "Add an AI service",

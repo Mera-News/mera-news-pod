@@ -121,7 +121,7 @@ export const GUIDES: Guide[] = [
     icon: 'lock',
     slides: [
       { id: 'kept-here', web: true, visual: { kind: 'icon', name: 'computer' } },
-      { id: 'what-goes-out', web: true, visual: { kind: 'steps', count: 3 } },
+      { id: 'what-goes-out', web: true, visual: { kind: 'steps', count: 4 } },
       { id: 'who-reads', web: true, visual: { kind: 'icon', name: 'auto-awesome' }, interaction: { kind: 'before-after' } },
       { id: 'all-at-home', web: true, visual: { kind: 'icon', name: 'lock' } },
       { id: 'mera-labs', web: true, visual: { kind: 'cards', count: 3 } },

@@ -155,9 +155,10 @@ once, so it runs the new version. Details:
 The policy is at https://mera.news/privacy. For this plugin:
 
 - **On this computer:** your facts, topics and picks, in `~/.mera-news-pod`. Mera Labs keeps no copy of them.
-- **To the news server:** your topics and searches, the name of a place you add, and your news key. With Mera News that server is Mera Labs'; with your own, they stay with you. The text of a fact is never sent.
+- **To the news server:** your topics, followed stories, searches, places, language, starred and subscribed publications, the articles you open and your news key. With Mera News that server is Mera Labs'; with your own, Mera Labs receives none of it. The text of a fact is never sent.
 - **To the company behind your AI app:** whatever your assistant reads from the pod.
-- **To your AI service, if you add one:** your profile and the stories it rates.
+- **To your AI service, if you add one:** your profile, the stories you follow, what you write to Mera and the stories it rates.
+- **To publishers:** the website loads their pictures, so they see your internet address.
 
 Details: [docs/privacy.md](https://github.com/Mera-News/mera-news-pod/blob/main/docs/privacy.md).
 

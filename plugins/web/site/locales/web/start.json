@@ -5,14 +5,14 @@
         "terms": "By choosing Agree, you accept the Terms of use and Privacy policy."
       },
       "rules": {
-        "rule": "One rule: your data lives on your computer, and no news server keeps it.",
+        "rule": "One rule: your profile lives on your computer, and Mera Labs keeps no copy of it.",
         "staysTitle": "Stays on your computer",
-        "stays": "What you tell Mera, your places, saved articles and reading history.",
+        "stays": "Your profile, saved articles and the list of what you read are kept here.",
         "leavesTitle": "Leaves your computer",
-        "leaves": "Topics like “Amsterdam housing market”, to fetch your news. Words you search for are sent too.",
-        "leavesOwn": "Mera News asks each publication's site for its news.",
+        "leaves": "Your news server gets topics like “Amsterdam housing market”, followed stories, searches, places, language, starred and subscribed publications and the articles you open. Publishers see your internet address when their pictures load.",
+        "leavesOwn": "Mera News asks each publication's site for its news and pictures. Topics, searches and places go to your own news server, not to Mera Labs.",
         "aiTitle": "When an AI picks your news",
-        "ai": "What it needs goes to the AI you chose. An AI on this computer keeps it here."
+        "ai": "What it needs goes to the AI you chose. A model that runs on this computer keeps it here."
       },
       "ai": {
         "news": "Mera News",
@@ -32,7 +32,7 @@
         "testSave": "Test and save",
         "runHere": "Run an AI on this computer",
         "provider": "Use an AI provider you trust",
-        "providerNote": "What you care about and the headlines go to this provider. Read its terms before you choose.",
+        "providerNote": "What you care about, what you write to Mera and the headlines go to this provider. Read its terms before you choose.",
         "terms": "Terms",
         "pricing": "Pricing",
         "notRunning": "{{name}} is not running. Open it, then come back.",

@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
+import { useOwnSources } from '@/components/source-progress';
 import { LineSkeleton } from '@/components/ui/skeleton';
+import { aiLine } from '@/lib/ai-words';
 import { t } from '@/lib/i18n';
-import { localHost } from './logic';
 
 export const asError = (e: unknown) => (e instanceof ApiError ? e : new ApiError(t('web.settings.ai.failed'), t('web.settings.ai.failedNext')));
 
@@ -103,6 +104,7 @@ export function AiForm({
 }) {
   const get = useApi();
   const post = usePost();
+  const own = useOwnSources();
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [providerId, setProviderId] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
@@ -333,7 +335,7 @@ export function AiForm({
             </Button>
           </div>
           {listError && <Problem error={listError} />}
-          {host && <p className="text-small text-ink-2">{localHost(host) ? t('web.settings.ai.stays') : t('web.settings.ai.goesTo', { host })}</p>}
+          {host && <p className="text-small text-ink-2">{aiLine({ host, model: chat, relevanceModel: relevance }, own)}</p>}
         </>
       )}
       <Problem error={error} />

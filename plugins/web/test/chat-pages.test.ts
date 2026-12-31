@@ -27,7 +27,7 @@ test('starters fill the box; only a picked article and a plain one differ in wha
   assert.deepEqual(fills({ page: 'interest', subject: 'f1' }, { statement: 'Plays chess' }), ['Change my fact "Plays chess" to ', 'Remove my fact "Plays chess"']);
   assert.deepEqual(fills({ page: 'stories' }), ['Follow a story', 'I want to keep up with a story']);
   assert.deepEqual(fills({ page: 'library' }), ['I like to read about']);
-  assert.deepEqual(fills({ page: 'settings' }), ['What can you do?', 'How does Mera handle my data?']);
+  assert.deepEqual(fills({ page: 'settings' }), ['What can you do?']);
   assert.deepEqual(chatFor({ article: 'a1' }, { pick: true }).starters.map((s) => s.label), ['Why did I receive this suggestion?', "I don't want this suggestion"]);
   assert.deepEqual(chatFor({ article: 'a1' }).starters.map((s) => s.label), ['I want more like this', "I don't want this suggestion"]);
   assert.ok(chatFor({ article: 'a1' }).starters.every((s) => s.send && !s.fill));

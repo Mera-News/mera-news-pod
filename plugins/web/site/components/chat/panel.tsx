@@ -10,7 +10,7 @@ import { HexRing } from '@/components/motion/hex-ring';
 import { Land } from '@/components/motion/pane-in';
 import { useCalm } from '@/components/motion/use-runs';
 import { useConnection, type Status } from '@/components/session';
-import { localHost } from '@/components/settings/logic';
+import { useOwnSources } from '@/components/source-progress';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
@@ -18,6 +18,7 @@ import { Row, RowGroup } from '@/components/ui/row-group';
 import { Sheet } from '@/components/ui/sheet';
 import { LineSkeleton } from '@/components/ui/skeleton';
 import { useAddress } from '@/lib/address';
+import { welcomeKey } from '@/lib/ai-words';
 import { useRead, type ChatMessageView, type ChatView, type Reads } from '@/lib/api';
 import { closeChat, draftOf, keepDraft, setDraft, useChat, useChatRequest, useDraft, type Chat, type ChatRequest } from '@/lib/chat';
 import { chatFor, chatPage, type PageChat, type Starter } from '@/lib/chat-pages';
@@ -47,6 +48,7 @@ export function ChatPanel(): ReactNode {
 
 function Panel({ request, status }: { request: ChatRequest; status: Status }) {
   const talk = !!status.ai;
+  const own = useOwnSources();
   const chat = useChat(request, talk);
   const root = useRef<HTMLElement>(null);
   const calm = useCalm();
@@ -93,7 +95,7 @@ function Panel({ request, status }: { request: ChatRequest; status: Status }) {
         {talk && <IconButton icon="add-comment" label={t('floatingChat.newChat')} onClick={chat.newChat} />}
         <IconButton icon="close" label={t('floatingChat.close')} onClick={closeChat} />
       </header>
-      {talk ? <Talk request={request} chat={chat} local={localHost(status.ai!.host)} /> : <NoAi request={request} chat={chat} agent={status.agent} />}
+      {talk ? <Talk request={request} chat={chat} share={welcomeKey(status.ai!, own)} /> : <NoAi request={request} chat={chat} agent={status.agent} />}
       <Sheet open={about} onClose={() => setAbout(false)} size="small" title={t('floatingChat.aboutTitle')}>
         <div className="flex flex-col gap-3 text-body text-ink-2">
           <p>
@@ -124,7 +126,7 @@ function useFresh(view: ChatView | null) {
   return (id: string) => !!known.current && !known.current.messages.has(id);
 }
 
-function Talk({ request, chat, local }: { request: ChatRequest; chat: Chat; local: boolean }) {
+function Talk({ request, chat, share }: { request: ChatRequest; chat: Chat; share: string }) {
   const { view, older } = chat;
   const draft = useDraft();
   const sentAt = useRef(0);
@@ -209,7 +211,7 @@ function Talk({ request, chat, local }: { request: ChatRequest; chat: Chat; loca
             </p>
           )}
           {!view && !chat.problem && <LineSkeleton />}
-          {empty && <Intro page={page} welcome={welcome} local={local} />}
+          {empty && <Intro page={page} welcome={welcome} share={share} />}
           {messages.map((m, i) => {
             const running = busy && i > lastUser;
             // One line for the running turn, on its newest message.
@@ -292,10 +294,10 @@ function ArticleCard({ title }: { title: string }) {
 }
 
 /** The line the page opens with. It is drawn here and costs no model call. */
-function Intro({ page, welcome, local }: { page: PageChat; welcome: boolean; local: boolean }) {
+function Intro({ page, welcome, share }: { page: PageChat; welcome: boolean; share: string }) {
   const text = welcome
     ? // The app's last paragraph speaks of the phone, so the site has its own.
-      [...t('personaChat.introMessage').split('\n\n').slice(0, 2), t(local ? 'web.chat.welcomeShareLocal' : 'web.chat.welcomeShare')].join('\n\n')
+      [...t('personaChat.introMessage').split('\n\n').slice(0, 2), t(share)].join('\n\n')
     : page.intro;
   return <p className="text-body whitespace-pre-line">{text}</p>;
 }

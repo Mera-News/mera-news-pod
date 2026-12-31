@@ -45,6 +45,9 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
 /** Large, expensive models that this work does not need: left out of the lists a person picks from, and still accepted when typed. */
 export const LARGE_MODEL = /claude-(opus|fable)|^(openai\/)?gpt-.*(astra|-pro)|^(google\/)?gemini-.*-pro|mistral-large/;
 
+/** A model a program on this computer lists but runs on its maker's servers, by its name. The site has the same rule (lib/ai-words.ts). */
+export const CLOUD_MODEL = /[:-]cloud$/;
+
 export interface Reasoning {
   /** Merged into the body of a call that does not ask for thinking. */
   off?: Record<string, unknown>;

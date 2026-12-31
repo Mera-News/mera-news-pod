@@ -72,7 +72,7 @@ test('an export of everything does not send every id', () => {
 });
 
 test('a text share names where it was counted', () => {
-  assert.equal(shareText('History', ['De Krant: 2 visits']), 'History\n\nDe Krant: 2 visits\n\nShared via https://mera.news\nCounted on my computer. Nothing left it.');
+  assert.equal(shareText('History', ['De Krant: 2 visits']), 'History\n\nDe Krant: 2 visits\n\nShared via https://mera.news\nCounted on my computer.');
 });
 
 test('share pictures hold as many rows as fit, in page order', () => {

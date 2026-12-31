@@ -73,7 +73,7 @@ const STORY_REPORTS = `query GetNewsClusterForArticle($articleId: ID!, $first: I
 const SERVER_STATUS = `query NewsServerStatus { newsServerStatus { headlineEditionsBuilt } }`;
 // Marks a top_stories cursor that goes on in the newest articles.
 const NEWEST_CURSOR = 'newest:';
-const NEWEST_SAY = "These are the newest articles from the person's own sources, not the most reported stories. Say so when you show them.";
+const NEWEST_SAY = "These are the newest articles from the person's own news server, not the most reported stories. Say so when you show them.";
 /** Reports listed per story in one reply, when the person asks for every publisher of a story. */
 const REPORTS_PER_STORY = 25;
 

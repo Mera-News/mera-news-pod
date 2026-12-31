@@ -89,7 +89,7 @@ The one-command setup doesn't group stories yet. Help is welcome. Several report
 
 On macOS and Linux, a first install makes one `Mera News` folder in your home folder, with the app files and your data in `my-data`. On a Mac, an icon also goes on your Desktop. `~/.mera-news` and `~/.mera-news-pod` are then links into that folder, so every command in the docs stays the same. Do not move or rename the folder afterwards. An install that is already there stays where it is. On Windows, the installer uses the folders in the table.
 
-Your profile is on the computer that runs the pod. Some information does leave it: your topics go to the news server you chose, an AI service you choose sees your profile and the articles it rates, and an AI app sees what it reads from the pod. [Privacy](docs/privacy.md) lists every case.
+Your profile is on the computer that runs the pod. Some information does leave it: your topics, searches, places and the articles you open go to the news server you chose, an AI service you choose sees your profile and the articles it rates, an AI app sees what it reads from the pod, and publishers' pictures load from their sites. [Privacy](docs/privacy.md) lists every case.
 
 ## Where this fits
 

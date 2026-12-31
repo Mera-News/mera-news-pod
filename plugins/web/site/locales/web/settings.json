@@ -53,7 +53,9 @@
         "failed": "Mera News could not answer.",
         "failedNext": "Try again in a minute.",
         "goesTo": "What you write to Mera goes to {{host}}.",
-        "stays": "What you write to Mera stays on this computer.",
+        "stays": "Your AI on this computer reads what you write. Places and searches from it go to your news server.",
+        "staysOwn": "What you write to Mera stays on this computer.",
+        "cloud": "This is a cloud model, so what you write to Mera leaves this computer.",
         "using": "{{model}} on {{host}}",
         "change": "Change",
         "connected": "Connected. Start a new session in your AI app and ask it for your news.",
@@ -143,7 +145,7 @@
       "data": {
         "database": "Articles and profile",
         "keepsHere": "Your profile and reading history are on this computer. Mera Labs keeps no copy.",
-        "profileBody": "Clears the facts you've added and the topics made from them. Places saved with your facts go too. Places you added by hand stay. Your news is cleared too, since it is built from these topics.",
+        "profileBody": "Clears the facts you've added and the topics made from them. Places saved with your facts go too. Places you added by hand stay. Your news is cleared too, since it is built from these topics. Your chats with Mera stay.",
         "historyBody": "Clears the list of articles you've opened. Publications you've been reading and their history start empty, and stories you've read can show up in your Feed again.",
         "busy": "Clearing"
       },
@@ -194,6 +196,8 @@
       "update": {
         "unknown": "Version unknown",
         "ready": "A new version is ready",
+        "downloading": "Downloading the update",
+        "downloadingSize": "Downloading the update. {{done}} of {{total}} MB",
         "action": "Update",
         "app": "Mera News {{version}}",
         "current": "Up to date"

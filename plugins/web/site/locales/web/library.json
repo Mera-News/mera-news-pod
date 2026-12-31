@@ -4,7 +4,7 @@
       "emptyBody": "Use the bookmark on any article to keep it here. Saved articles stay on this computer until you remove them.",
       "emptyArchiveBody": "Use the bookmark on a saved article and choose Archive, or use the ••• menu. Archived articles stay on this computer until you remove them."
     },
-    "stats": { "counted": "Counted on this computer. Nothing left it." },
+    "stats": { "counted": "Counted on this computer." },
     "history": {
       "intro": "At the source, in the last 30 days, most visited first. Kept on this computer.",
       "footnote": "Choose one to see what you read there, and to subscribe or support it."
@@ -17,7 +17,7 @@
       "logIntro_other": "{{count}} articles at the source in the last 30 days. Choose a day to see only that day."
     }
   },
-  "shareStats": { "card": { "privacyMine": "Counted on my computer. Nothing left it." } },
+  "shareStats": { "card": { "privacyMine": "Counted on my computer." } },
   "calibration": {
     "notificationBody": "Mera's ranking on this computer disagreed with its own judgement {{count}} times lately. Recalibrate to close the gap.",
     "chatIntro": "I've been second-guessing how I rank your news lately. Want me to recalibrate so my scoring better matches your taste? Choose \"Recalibrate now\" and I'll tune it. You can always undo it."
@@ -32,5 +32,6 @@
       "addBack": "Add it back",
       "learnActivity": "Learn about Activity"
     }
-  }
+  },
+  "hygiene": { "effectFollowInstead": "Followed stories are free, and no AI picks their articles." }
 }

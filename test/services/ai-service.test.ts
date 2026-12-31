@@ -318,6 +318,19 @@ test('the model list keeps chat models only, sorted, with the key sent; a refusa
   }
 });
 
+test('a local program lists its cloud models too: they are left out, so none is picked by itself', async () => {
+  const w = await world({ config: { ai: undefined } });
+  const local = await provider(() => ({ status: 200, body: { data: [{ id: 'gpt-oss:120b-cloud' }, { id: 'glm-5:cloud' }, { id: 'llama3.2' }] } }));
+  try {
+    const pod = startServicesPod(w.home);
+    assert.deepEqual(await pod.first, { ready: true });
+    assert.deepEqual(await ok(pod, 'aiService.models', { baseUrl: local.baseUrl }), { models: ['llama3.2'] });
+  } finally {
+    await local.close();
+    await w.close();
+  }
+});
+
 test('reasons can be turned off and on, with the service or alone, and status says which', async () => {
   const w = await world({ config: { ai: undefined } });
   try {

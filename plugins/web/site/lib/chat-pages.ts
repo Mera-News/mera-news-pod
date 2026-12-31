@@ -93,7 +93,8 @@ export function chatFor(open: ChatOpen, { statement, pick }: PageExtra = {}): Pa
     case 'checks':
       return { ...base, intro: t('meraIntro.library'), starters: [fill('meraHints.library.likeToRead')], copy: today() };
     default:
-      return { ...base, intro: t('meraIntro.settings'), starters: [fill('meraHints.settings.whatCanYouDo'), fill('floatingChat.chipDataHandlingMessage')], copy: today() };
+      // The app's "How is my data handled?" is left out: its answer describes the phone app, not this website.
+      return { ...base, intro: t('meraIntro.settings'), starters: [fill('meraHints.settings.whatCanYouDo')], copy: today() };
   }
 }
 

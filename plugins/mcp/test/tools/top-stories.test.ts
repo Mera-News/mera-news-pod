@@ -221,7 +221,7 @@ test('top_stories: a news server that builds no top stories gives its newest art
     const c = await r.client();
     const first = json(await c.callTool({ name: 'top_stories', arguments: { country: 'NLD', limit: 60 } }));
     assert.equal(first.newest, true);
-    assert.match(first.next, /These are the newest articles from the person's own sources, not the most reported stories\. Say so when you show them\. Call top_stories with .*: 10 of the 60 asked for are still to come\.$/);
+    assert.match(first.next, /These are the newest articles from the person's own news server, not the most reported stories\. Say so when you show them\. Call top_stories with .*: 10 of the 60 asked for are still to come\.$/);
     assert.equal(first.stories.length, 50);
     assert.deepEqual([first.scope, first.windowHours, first.summary], ['NLD', undefined, { stories: 50 }]);
     assert.equal(first.stories[0].reportCount, undefined, 'nobody counted how widely a newest article is reported');

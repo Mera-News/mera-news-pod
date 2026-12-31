@@ -4,18 +4,20 @@
 import { useState, type ReactNode } from 'react';
 import { AiTeach } from '@/components/ai-teach';
 import { AiForm, Problem } from '@/components/settings/ai-form';
+import { useOwnSources } from '@/components/source-progress';
 import { Button } from '@/components/ui/button';
 import { confirm } from '@/components/ui/confirm';
 import { Row, RowGroup, SwitchRow } from '@/components/ui/row-group';
 import { RowSkeleton } from '@/components/ui/skeleton';
+import { aiLine } from '@/lib/ai-words';
 import { useWrite, type Read, type StatusReply } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { localHost } from './logic';
 import { Screen, useAct } from './parts';
 
 export function AiScreen({ status }: { status: Read<StatusReply> }): ReactNode {
   const write = useWrite();
   const act = useAct();
+  const own = useOwnSources();
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [said, setSaid] = useState<string | null>(null);
   const [skipping, setSkipping] = useState<boolean | null>(null);
@@ -92,7 +94,7 @@ export function AiScreen({ status }: { status: Read<StatusReply> }): ReactNode {
           <Button variant="danger" size="sm" className="self-start" disabled={act.busy} onClick={() => void remove()}>
             {t('web.settings.ai.remove')}
           </Button>
-          <p className="text-small text-ink-2">{localHost(ai.host) ? t('web.settings.ai.stays') : t('web.settings.ai.goesTo', { host: ai.host })}</p>
+          <p className="text-small text-ink-2">{aiLine(ai, own)}</p>
         </>
       )}
       <Problem error={act.error} />

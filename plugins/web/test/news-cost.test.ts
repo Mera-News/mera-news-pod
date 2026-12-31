@@ -13,7 +13,7 @@ test('20 publications', () => {
     internet: 'about 60 to 180 MB a day',
     disk: 'about 450 MB',
     diskGrows: 'about 100 to 200 MB or more a month',
-    memory: 'up to 1 GB while fetching',
+    memory: 'up to 1.4 GB during first setup',
     fits: null,
     basis: 'Worked out from tests on an Apple M1 Pro with a fast connection. Yours may differ.',
   });
@@ -26,7 +26,7 @@ test('100 publications', () => {
   assert.equal(c.internet, 'about 430 MB to 1.5 GB a day');
   assert.equal(c.disk, 'about 490 MB');
   assert.equal(c.diskGrows, 'about 300 to 800 MB or more a month');
-  assert.equal(c.memory, 'up to 1 GB while fetching');
+  assert.equal(c.memory, 'up to 1.4 GB during first setup');
 });
 
 test('500 publications', () => {

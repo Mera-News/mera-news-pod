@@ -10,7 +10,7 @@ The pod uses two models: `ai.model` for chat, your profile and topics, and `ai.r
 
 ## An AI service on this computer
 
-Ollama and LM Studio run models on your own machine, so nothing leaves it. Pick either in Settings > AI service on the website, or set `ai.baseUrl` yourself:
+Ollama and LM Studio run models on your own machine, so what the AI reads stays on it. Ollama also offers cloud models, with names ending in `cloud`, which run on its servers: the website leaves them out of its list. Pick either in Settings > AI service on the website, or set `ai.baseUrl` yourself:
 
 | Service | Address |
 |---|---|

@@ -59,9 +59,8 @@ const list = (dir: string): string[] => {
   }
 };
 
-/** versions/<v>/store of an older Mera News, when it is the program `id` names; else null. */
-export function oldStore(app: string, id: string): string | null {
-  if (id !== CARRIED_ID) return null;
+/** versions/<v>/store of an older Mera News. Its program opens the news as later ones leave it, until one changes the news file. */
+export function carriedStore(app: string): string | null {
   const { versions } = appPaths(app);
   const carries = list(versions).filter((v) => {
     const at = parse(v);
@@ -70,6 +69,9 @@ export function oldStore(app: string, id: string): string | null {
   const newest = carries.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1);
   return newest ? path.join(versions, newest, 'store') : null;
 }
+
+/** The same, when it is the program `id` names; else null. */
+export const oldStore = (app: string, id: string): string | null => (id === CARRIED_ID ? carriedStore(app) : null);
 
 export interface GetNewsServer {
   appHome: string;

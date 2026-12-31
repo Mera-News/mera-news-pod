@@ -2,7 +2,7 @@
 import type { NewsHealth, NewsServerView, SourcesReply } from './api';
 
 export type NewsState =
-  | 'unsupported' | 'downloading' | 'installing' | 'missing' | 'deleting' | 'restarting' | 'starting' | 'stopped' | 'empty' | 'preparing' | 'fetching'
+  | 'unsupported' | 'downloading' | 'installing' | 'older' | 'missing' | 'deleting' | 'restarting' | 'starting' | 'stopped' | 'empty' | 'preparing' | 'fetching'
   | 'unreachable' | 'noNews' | 'checking' | 'late' | 'stale' | 'notReading' | 'asked' | 'ok';
 
 /** `server` is null when Mera News was not installed with its one command. `sources` is null for any server but the one on this computer. */
@@ -13,7 +13,7 @@ export function newsState(health: NewsHealth, server: NewsServerView | null, sou
     if (server.state === 'unsupported') return 'unsupported';
     if (server.state === 'downloading') return 'downloading';
     if (server.state === 'unpacking') return 'installing';
-    if (server.state === 'not_downloaded') return 'missing';
+    if (server.state === 'not_downloaded') return ['starting', 'ready'].includes(server.running) ? 'older' : 'missing';
     if (server.doing) return server.doing;
     if (server.running === 'starting') return 'starting';
     if (server.running === 'failed') return 'stopped';

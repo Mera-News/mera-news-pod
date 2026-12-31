@@ -164,12 +164,16 @@ export async function status(app: string, json: boolean): Promise<void> {
   if (json) return out(`${JSON.stringify(s)}\n`);
   const lines = [s.running ? `Mera News ${s.version} is ${s.pod === 'ready' ? 'running' : 'starting'}.` : 'Mera News is not running. Start it with: mera-news open'];
   const server = s.newsServer;
-  const missing = server.inUse && server.state !== 'downloaded';
-  const own = !missing
-    ? '.'
-    : server.state === 'unsupported'
-      ? ', but it does not run on this computer, so there is no new news. Choose another news server on the website.'
-      : '. It is missing from this computer, so there is no new news yet. Its sources and news are kept.';
+  // An older version's program can run until the one this version needs is here.
+  const older = server.state !== 'downloaded' && ['starting', 'ready'].includes(server.running);
+  const missing = server.inUse && server.state !== 'downloaded' && !older;
+  const own = older
+    ? '. An older version of it runs until the new one is downloaded.'
+    : !missing
+      ? '.'
+      : server.state === 'unsupported'
+        ? ', but it does not run on this computer, so there is no new news. Choose another news server on the website.'
+        : '. It is missing from this computer, so there is no new news yet. Its sources and news are kept.';
   if (s.source === 'mera') lines.push('News comes from Mera News.');
   else if (s.source === 'own') {
     lines.push(`News comes from your news server${own}`);
@@ -178,7 +182,7 @@ export async function status(app: string, json: boolean): Promise<void> {
   const mb = (bytes: number) => Math.round(bytes / 1e6);
   const said = {
     unsupported: server.inUse ? null : 'The news server does not run on this computer.',
-    not_downloaded: 'The news server is not downloaded.',
+    not_downloaded: older ? null : 'The news server is not downloaded.',
     downloading: `The news server is downloading: ${mb(server.doneBytes)} of ${mb(server.bytes ?? 0)} MB.`,
     unpacking: 'The news server is being installed.',
     downloaded: server.inUse ? null : 'The news server is downloaded. News does not come from it.',

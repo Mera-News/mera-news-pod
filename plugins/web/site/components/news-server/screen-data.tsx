@@ -35,7 +35,8 @@ export function useNewsServer() {
   // shortcut: this pane and the publications pane each ask for the list, give them one reader if a list of thousands is slow.
   const sources = useSources(own);
   const server = launcher.data?.supervised ? launcher.data : null;
-  const busy = !!server && (server.state === 'downloading' || server.state === 'unpacking' || server.running === 'starting' || !!server.doing);
+  // A program that is missing can come by itself.
+  const busy = !!server && ((server.inUse && server.state === 'not_downloaded') || server.state === 'downloading' || server.state === 'unpacking' || server.running === 'starting' || !!server.doing);
   useVisibleEvery(busy || sources.busy ? 1000 : SLOW, () => Promise.all([health.reload(), launcher.reload()]));
   const reload = async () => {
     await Promise.all([health.reload(), launcher.reload(), source.reload(), ...(own ? [sources.reload()] : [])]);

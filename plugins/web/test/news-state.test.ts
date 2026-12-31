@@ -39,7 +39,10 @@ test('the first row of the table that is true wins', () => {
   server.state = 'unpacking';
   is('installing');
   server.state = 'not_downloaded';
+  is('older');
+  server.running = 'waiting';
   is('missing');
+  server.running = 'starting';
   server.state = 'downloaded';
   is('deleting');
   server.doing = 'restarting';

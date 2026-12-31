@@ -43,6 +43,7 @@
           "unsupported": "Does not run on this computer",
           "downloading": "Downloading",
           "installing": "Installing",
+          "older": "An older version is running",
           "missing": "Not on this computer",
           "deleting": "Deleting old news",
           "restarting": "Restarting",

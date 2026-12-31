@@ -199,6 +199,7 @@ export function OwnScreen({ health, server, sources, reload }: { health: NewsHea
       mark = installing;
       lines = [t(`${S}.line.kept`)];
       break;
+    case 'older':
     case 'missing':
       mark = <DownloadRing value={0} failed={!!server!.error} />;
       lines = server!.error ? [server!.error.message, server!.error.next] : [t(`${S}.line.kept`)];

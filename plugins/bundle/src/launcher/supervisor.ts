@@ -12,7 +12,7 @@ import type * as Embed from 'mera-news-pod/embed';
 import { appHome, appPaths, cliIn, newsServerCli, newsServerNeed, readLauncherState, type NewsServerNeed, type NewsServerView } from '../../../web/src/app-home';
 import { alive, dataServerUrl, openLog, ownSourcesChosen, podHomeDir, removeInstall, sourceKind } from './cli';
 import { startControl } from './control';
-import { faultOf, getNewsServer, newsError, newsServerView, oldStore, programDir, readEvery, removeNewsServer, saveEvery, sweepNewsServer, toNewsError, type Live } from './news-server';
+import { carriedStore, faultOf, getNewsServer, newsError, newsServerView, oldStore, programDir, readEvery, removeNewsServer, saveEvery, sweepNewsServer, toNewsError, type Live } from './news-server';
 import { checkForUpdate, currentVersion, downloadVersion, noteRunning, switchTo, trialFailed, trialPassed, trialPending, updateFailure, FetchError } from './update';
 
 declare const __MERA_NEWS_VERSION__: string;
@@ -163,10 +163,9 @@ export async function run(): Promise<void> {
     return false;
   }
 
-  /** This version's program, else the copy an older version carried, run where it is. */
+  /** This version's program, else the one an older version carried, run where it is until this version's is here. */
   function storeCli(): string | null {
-    const need = newsServerNeed(paths.current);
-    const carried = need && oldStore(app, need.id);
+    const carried = newsServerNeed(paths.current) && carriedStore(app);
     return newsServerCli(app) ?? (carried ? cliIn(carried) : null);
   }
 
@@ -425,9 +424,14 @@ export async function run(): Promise<void> {
       if (!storeWanted()) return;
       if (ok) {
         tries = 0;
-        // A copy made while the old one runs is used from the next start. Otherwise the pod starts
-        // again with its news server: it asks what that can do only at boot.
-        if (!storeChild) void restart();
+        // A copy made while the same program runs is used from the next start. Otherwise the pod starts
+        // again after its news server: it asks what that can do only at boot.
+        if (storeChild && oldStore(app, need.id)) return;
+        void queue(async () => {
+          await restartStore();
+          await stopPod();
+          await startPod();
+        });
       } else if (!j.abort.signal.aborted && failure && RETRIED.includes(failure.code)) again();
     });
   }
@@ -484,10 +488,10 @@ export async function run(): Promise<void> {
 
   const latest = () => readLauncherState(app).update?.latest ?? null;
 
-  /** A newer news server is fetched before the switch, on a computer that has the program now. */
+  /** A newer news server is fetched before the switch, on a computer that has the program now or runs an older one. */
   async function newsServerFor(v: string): Promise<boolean> {
     const need = newsServerNeed(path.join(paths.versions, v));
-    if (!need || view().state !== 'downloaded' || fs.existsSync(cliIn(programDir(app, need.id)))) return true;
+    if (!need || (view().state !== 'downloaded' && !storeChild) || fs.existsSync(cliIn(programDir(app, need.id)))) return true;
     if (await fetchNewsServer(v, need, true).done) return true;
     log(`Mera News ${v} is not installed yet, because its news server is not here. Run mera-news update to try again.`);
     return false;

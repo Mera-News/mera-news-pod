@@ -760,6 +760,41 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     assert.match(w.lastRan(), /\/news-server\/2cfd05eb763c\//);
   });
 
+  it('after an update from 0.4.25 to another news server the old one runs until the new one is here', { timeout: 120_000 }, async () => {
+    const w = await world({ own: true });
+    const old = path.join(w.app, 'versions', '0.4.25');
+    program(path.join(old, 'store'), w.ran);
+    fs.writeFileSync(path.join(w.app, 'versions', VERSION, 'news-server.json'), JSON.stringify(need(NEXT_ID)));
+    fs.writeFileSync(path.join(w.app, 'previous'), '0.4.25\n');
+    fs.writeFileSync(path.join(w.app, 'pending-update'), `${VERSION}\n`);
+    w.releases.add(VERSION, NEXT, asset(NEXT_ID, w.ran));
+    w.releases.fault(NEXT, 'sum');
+    await w.start();
+    const failed = await until('the failed download', async () => {
+      const s = await w.view();
+      return !!s.error && s;
+    });
+    assert.deepEqual([failed.state, failed.running, failed.error!.code], ['not_downloaded', 'ready', 'news_server_checksum']);
+    assert.match(w.lastRan(), /\/versions\/0\.4\.25\/store\//);
+    assert.match(
+      (await w.cmd('status')).stdout,
+      /News comes from your news server\. An older version of it runs until the new one is downloaded\.\nThe download does not match its checksum, so it was not installed\./,
+    );
+    // A later version waits for its own news server, or its first start would delete the one that runs.
+    w.offer('99.0.0', NEXT_ID);
+    w.releases.fault(NEXT, 'sum');
+    await w.control('POST', '/update');
+    await until('the update to end', async () => (await w.control('POST', '/news-server/restart')).status === 200);
+    assert.equal(w.current(), VERSION);
+    await w.settled();
+
+    w.releases.fault(NEXT, null);
+    await w.control('POST', '/news-server/download');
+    await until('the new news server', async () => /\/news-server\/aaaaaaaaaaaa\//.test(w.lastRan()) && (await w.storeState()) === 'ready');
+    assert.equal((await w.view()).state, 'downloaded');
+    await until('the pod to start again', async () => fs.readFileSync(path.join(w.app, 'logs', 'pod.log'), 'utf8').split('Mera News is running on its own.').length > 2);
+  });
+
   it('an install that uses its own sources and has no program gets it by itself and keeps its news', { timeout: 90_000 }, async () => {
     const w = await world({ own: true });
     fs.mkdirSync(path.join(w.app, 'store'));

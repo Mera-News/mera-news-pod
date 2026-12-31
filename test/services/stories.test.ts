@@ -390,3 +390,36 @@ test('a story and its pick stand under the fact it ranked best for, when every t
     await w.close();
   }
 });
+
+test('a pick whose fact was removed after the news was fetched stands under the fact that still matches it', async () => {
+  const w = await world({ articles: ARTICLES, topics: { 'utrecht housing': ['h1'], 'nurse strikes': ['h4', 'h1'] }, config: { ai: undefined } });
+  try {
+    const pod = startServicesPod(w.home);
+    await pod.first;
+    const a = await pod.ask('plantFact', { statement: 'Lives in Utrecht', status: 'done', topics: [{ text: 'utrecht housing' }] });
+    const b = await pod.ask('plantFact', { statement: 'Works as a nurse', status: 'done', topics: [{ text: 'nurse strikes' }] });
+    await ok(pod, 'stories.forProfile', { peek: true });
+    await ok(pod, 'profile.removeFacts', [a.id]);
+    const r = await ok(pod, 'stories.judge', [{ id: 'h1', verdict: 'picked', level: 'high', reason: 'Housing rents rise sharply.' }]);
+    assert.deepEqual(r.refused, []);
+    const card = (await ok(pod, 'facts.cards')).facts.find((f: any) => f.id === b.id);
+    assert.equal(card.stats?.high, 1);
+  } finally {
+    await w.close();
+  }
+});
+
+test('rating a story from elsewhere between two pages does not make the first page count as shown before', async () => {
+  const w = await world({ articles: [...ARTICLES, { _id: 'h9', title: 'Bakery wins a prize for its bread' }], topics: TOPICS, config: { ai: undefined } });
+  try {
+    const pod = startServicesPod(w.home);
+    await pod.first;
+    await profile(pod);
+    const one = await ok(pod, 'stories.forProfile', { limit: 2 });
+    assert.equal(one.shownBefore, 0);
+    await ok(pod, 'stories.judge', [{ id: 'h9', verdict: 'picked', level: 'low', reason: 'Bakery wins a prize.' }]);
+    assert.equal((await ok(pod, 'stories.forProfile', { limit: 2, after: one.nextCursor })).shownBefore, 0);
+  } finally {
+    await w.close();
+  }
+});

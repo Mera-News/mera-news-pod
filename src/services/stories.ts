@@ -240,11 +240,7 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
     const topics = fact === undefined ? all.topics : all.topics.filter((t) => t.factIds.has(fact));
     const signature = JSON.stringify([fact ?? null, facts.map((f) => f.id), topics.map((t) => t.text)]);
     const last = [...runs.values()].reverse().find((r) => r.signature === signature);
-    if (last && Date.now() - last.at < REUSE_MS) {
-      // A new caller of the same run: what earlier pages returned now counts as shown before.
-      last.marked.clear();
-      return last;
-    }
+    if (last && Date.now() - last.at < REUSE_MS) return last;
 
     const matches = await topicMatches(topics.map((t) => t.text));
     const storyOf = new Map(matches.flatMap((m) => [...m.storyOf]));
@@ -437,6 +433,8 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
         start = Number(m[2]);
       } else {
         run = await startRun(fact);
+        // A new caller of a run asked for a moment ago: what its pages returned then now counts as shown before.
+        run.marked.clear();
       }
       const picks = await podPicks();
       await hydrateRun(run);
@@ -539,7 +537,10 @@ export function createStories(deps: { news: PodServices['news']; profile: Pick<P
           const active = await client<{ getActive(): Promise<{ id: string; text: string; factId: string | null }[]> }>('database/services/topic-service').getActive();
           const matched = (story: Story) => {
             const texts = new Set([...story.topics].map((t) => t.trim().toLowerCase()));
-            return active.filter((t) => story.factIds.has(t.factId ?? '') && texts.has(t.text.trim().toLowerCase())).map((t) => ({ topicId: t.id, text: t.text }));
+            const all = active.filter((t) => texts.has(t.text.trim().toLowerCase()));
+            // The fact it stood under can be gone by now: then every fact that still matches it.
+            const own = all.filter((t) => story.factIds.has(t.factId ?? ''));
+            return (own.length ? own : all).map((t) => ({ topicId: t.id, text: t.text }));
           };
           const { deleteSuggestionByServerId } = client<{ deleteSuggestionByServerId(id: string): Promise<boolean> }>('database/services/article-suggestion-lifecycle');
           const had = new Set<string>();

@@ -22,8 +22,10 @@ export function useSources(own: boolean) {
   const long = (read.data?.feeds.length ?? 0) > LONG_LIST;
   const model = !!status && ['downloading', 'loading'].includes(status.model.state);
   const fetching = !!status && (status.fetching || !!status.ingest);
-  useVisibleEvery(!own ? null : fetching ? (long ? 15_000 : 3000) : model ? (long ? 15_000 : 1000) : SLOW, read.reload);
-  return { ...read, busy: model || fetching };
+  // No list is a server that is still starting: ask on, or the page says Checking long after it answers.
+  const silent = own && !!read.error;
+  useVisibleEvery(!own ? null : silent ? 1000 : fetching ? (long ? 15_000 : 3000) : model ? (long ? 15_000 : 1000) : SLOW, read.reload);
+  return { ...read, busy: model || fetching || silent };
 }
 
 /** Everything the News server screen draws from. It keeps itself up to date. */

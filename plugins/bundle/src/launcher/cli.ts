@@ -187,7 +187,11 @@ export async function status(app: string, json: boolean): Promise<void> {
   if (server.error) lines.push(`${server.error.message} ${server.error.next}`);
   if (server.update && server.update.doneBytes !== null) {
     lines.push(`Mera News ${server.update.version} is being installed. Its news server is downloading: ${mb(server.update.doneBytes)} of ${mb(server.update.bytes)} MB.`);
-  } else if (s.update?.latest) lines.push(`Mera News ${s.update.latest} is ready to install. Run: mera-news update`);
+  } else if (s.update?.latest) {
+    // The last try's reason: mera-news update answers when the download starts, so only this can say how it ended.
+    const last = s.running ? await controlRequest(app, 'GET', '/update').then((v) => v as { error: string | null }, () => null) : null;
+    lines.push(`Mera News ${s.update.latest} is ready to install. ${last?.error ? `The last try failed: ${last.error} ` : ''}Run: mera-news update`);
+  }
   return out(`${lines.join('\n')}\n`);
 }
 

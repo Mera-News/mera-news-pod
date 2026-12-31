@@ -846,6 +846,7 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     });
     assert.deepEqual(failed, { updating: null, error: 'The download stopped before it finished. Check your internet connection.' });
     assert.equal(w.current(), VERSION);
+    assert.match((await w.cmd('status')).stdout, /\nMera News 99\.0\.0 is ready to install\. The last try failed: The download stopped before it finished\. Check your internet connection\. Run: mera-news update\n$/);
 
     w.releases.fault(archive, 'slow');
     await w.control('POST', '/update');

@@ -20,7 +20,7 @@ irm https://mera.news/install.ps1 | iex
 
 Or ask an AI agent that runs commands on your computer, such as Claude Code: *"Set up Mera News for me with its web UI, and connect it to yourself. Follow https://github.com/Mera-News/mera-news-pod"*. The steps for it are [below](#for-ai-agents).
 
-Linux and Windows need a 64-bit Intel or AMD processor. The install holds Mera News only, a download of about 41 MB on an Apple silicon Mac. With your own news server, the program that fetches the news is a second download: on an Apple silicon Mac about 76 MB, and about 290 MB on disk, plus a search model of about 135 MB downloaded once, and about 1.4 GB of memory during the first setup, then about 650 MB.
+Linux and Windows need a 64-bit Intel or AMD processor. The install holds Mera News only, a download of about 41 MB on an Apple silicon Mac. With your own news server, the program that fetches the news is a second download: on an Apple silicon Mac about 76 MB, and about 290 MB on disk, plus a search model of about 135 MB downloaded once, and up to 1.4 GB of memory during the first setup.
 
 A pod is for one person. A pick is a headline and a link to the publisher, with a short reason. The pod never summarises an article. This project is in development.
 

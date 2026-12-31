@@ -215,13 +215,13 @@ export function readRun(app: string): RunFile | null {
   return r as RunFile;
 }
 
-export async function controlRequest(app: string, method: 'GET' | 'POST', route: string): Promise<unknown> {
+export async function controlRequest(app: string, method: 'GET' | 'POST', route: string, waitMs = 5000): Promise<unknown> {
   const run = readRun(app);
   if (!run) throw new Error('Mera News is not running.');
   return new Promise((resolve, reject) => {
     // Not fetch: in the pod every fetch is the pod's guard, which refuses the launcher's port.
     const req = http.request(
-      { host: '127.0.0.1', port: run.controlPort, path: route, method, agent: false, headers: { authorization: `Bearer ${run.token}` }, signal: AbortSignal.timeout(5000) },
+      { host: '127.0.0.1', port: run.controlPort, path: route, method, agent: false, headers: { authorization: `Bearer ${run.token}` }, signal: AbortSignal.timeout(waitMs) },
       (res) => {
         let text = '';
         res.setEncoding('utf8');

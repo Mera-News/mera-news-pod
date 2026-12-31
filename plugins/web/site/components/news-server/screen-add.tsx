@@ -90,6 +90,8 @@ export function AddPublications({ list, feeds, server, onDone }: { list: Publica
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 md:px-5">
+      {/* The choices are in this page only: an update waits for Save or Cancel. */}
+      {changes > 0 && <span hidden data-hold-reload />}
       <PublicationChoices list={list} value={selection} onChange={setSelection} mine={mine} everyMinutes={server?.everyMinutes ?? null} />
       {server && (
         <CostPanel

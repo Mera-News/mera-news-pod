@@ -10,6 +10,9 @@ import { run as runPlugin, STATUS } from './helpers';
 
 // The status also says where setup is.
 const setup = { state: async () => ({ done: true, step: 'ending' }) } as unknown as PodServices['setup'];
+// The version comes from the install's own files: these, never the ones in this computer's home folder.
+process.env.MERA_NEWS_APP_HOME = mkdtempSync(path.join(tmpdir(), 'web-link-app-'));
+writeFileSync(path.join(process.env.MERA_NEWS_APP_HOME, 'update.json'), JSON.stringify({ current: '9.8.7' }));
 const run = (opts: Parameters<typeof runPlugin>[0] = {}) => runPlugin({ ...opts, services: { setup, ...opts.services } });
 const codeOf = (url: string) => /#c=(.+)$/.exec(url)![1];
 const key = (dataDir: string) => readFileSync(path.join(dataDir, 'link-key'), 'utf8').trim();
@@ -23,11 +26,11 @@ test('a link opens one session, which reads the status; the code then works no m
     assert.equal(res.status, 200);
     assert.equal(res.headers['cache-control'], 'no-store');
     const { session } = JSON.parse(res.body);
-    const status = await r.request({ path: '/api/status/', headers: { authorization: `Bearer ${session}` } });
+    const status = await r.request({ path: '/api/status/', headers: { 'x-mera-site': '2', authorization: `Bearer ${session}` } });
     assert.equal(status.status, 200);
     // The site adds the first-run step (a pod with facts has none left), who picks, and the version.
     const { version, ...rest } = JSON.parse(status.body);
-    assert.match(version, /^\d+\.\d+\.\d+/);
+    assert.equal(version, '9.8.7');
     assert.deepEqual(rest, { ...STATUS, agent: false, firstRun: { step: 'done', setup: { done: true, step: 'ending' } } });
     assert.equal((await r.session(codeOf(url))).status, 401, 'a code works once');
     for (const f of ['link-key', 'address.json']) {
@@ -175,5 +178,24 @@ test('a file other users can read passes on win32 and is refused elsewhere', () 
     assert.throws(() => readPrivate(file, 'darwin'), /can be read by other users/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The site before 0.4.26 sends no mark. It can only be moved off its own code by a change of page: its
+// pages go to /start/ on an unfinished step, and its /start/ goes home on a finished one.
+test('a tab of the old site is told the step that makes it change page, whichever page it is on', async () => {
+  for (const [done, step] of [[true, 'source'], [false, 'done']] as const) {
+    // A pod with no facts and no AI service stands at the welcome.
+    const status = done ? undefined : async () => ({ ...STATUS, counts: { ...STATUS.counts, facts: 0 } });
+    const r = await runPlugin({ status, services: { setup: { state: async () => ({ done, step: 'ending' }) } as unknown as PodServices['setup'] } });
+    try {
+      const { session } = JSON.parse((await r.session(codeOf(siteLink(r.dataDir)))).body);
+      const read = async (headers: Record<string, string>) => JSON.parse((await r.request({ path: '/api/status/', headers: { authorization: `Bearer ${session}`, ...headers } })).body);
+      const now = await read({ 'x-mera-site': '2' });
+      assert.equal(now.firstRun.step === 'done', done, 'the site as it is now hears where the first run stands');
+      assert.deepEqual((await read({})).firstRun, { step });
+    } finally {
+      await r.stop();
+    }
   }
 });

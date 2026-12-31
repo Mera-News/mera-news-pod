@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { everyVisible, onChange } from '../site/lib/live';
+import { everyVisible, onAway, onChange } from '../site/lib/live';
 
 const until = async (ok: () => boolean) => {
   for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
@@ -85,4 +85,47 @@ test('a poll waits for the last answer, and stands still while the tab is hidden
   await tick(1000);
   page.dispatchEvent(new Event('visibilitychange'));
   assert.equal(runs, 3);
+});
+
+test('a pod that stays away is said after the third try, and no more once it answers', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const before = { document: Reflect.get(globalThis, 'document') as unknown, fetch: globalThis.fetch };
+  t.after(() => Object.assign(globalThis, before));
+  let up = false;
+  let tries = 0;
+  Object.assign(globalThis, {
+    document: page,
+    fetch: (_url: string, init: { signal: AbortSignal }) => {
+      tries++;
+      if (!up) return Promise.reject(new Error('refused'));
+      const body = new ReadableStream<Uint8Array>({
+        start: (c) => {
+          c.enqueue(new TextEncoder().encode('{"changed":0}\n'));
+          init.signal.addEventListener('abort', () => c.error(new Error('aborted')));
+        },
+      });
+      return Promise.resolve(new Response(body));
+    },
+  });
+  const said: boolean[] = [];
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  };
+  const offAway = onAway((away) => said.push(away));
+  const stop = onChange(() => {});
+  await settle();
+  t.mock.timers.tick(1000);
+  await settle();
+  assert.deepEqual(said, [], 'two tries that fail are not said');
+  t.mock.timers.tick(2000);
+  await settle();
+  assert.equal(tries, 3);
+  assert.deepEqual(said, [true]);
+  up = true;
+  t.mock.timers.tick(4000);
+  await settle();
+  assert.deepEqual(said, [true, false]);
+  stop();
+  offAway();
 });

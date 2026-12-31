@@ -23,6 +23,7 @@
         "signedOut": "This page was signed out, left unused for 30 days, or opened in too many other tabs.",
         "offline": "Mera News is not running",
         "startIt": "Open Mera News, or start your pod, then try again.",
+        "startAway": "Open Mera News, or start your pod. This page then goes on by itself.",
         "unavailable": "The Mera News website could not start",
         "seeLog": "Restart your AI app or your pod. If it happens again, the pod's log says why."
       }

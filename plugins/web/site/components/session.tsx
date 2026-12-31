@@ -1,9 +1,10 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { StatusReply } from '@/lib/api';
 import { inOrder } from '@/lib/in-order';
 import { onChange } from '@/lib/live';
+import { watchVersion } from '@/lib/stale';
 
 /** What `/api/status/` answers. */
 export type Status = StatusReply;
@@ -43,6 +44,9 @@ const stored = {
   },
 };
 
+/** Tells the pod this is the site as it is now: a tab of the site before 0.4.26 sends no such mark. */
+const SITE = { 'x-mera-site': '2' };
+
 const failed = (status: number): Connection => (status === 503 ? { kind: 'unavailable' } : { kind: 'offline' });
 
 /** Swaps the one-time code from the address for a session, then reads the pod's status. */
@@ -68,7 +72,7 @@ async function connect(session: string | null): Promise<{ session: string | null
 async function readStatus(session: string): Promise<Connection> {
   let res: Response;
   try {
-    res = await fetch('/api/status/', { headers: { authorization: `Bearer ${session}` } });
+    res = await fetch('/api/status/', { headers: { ...SITE, authorization: `Bearer ${session}` } });
   } catch {
     return { kind: 'offline' };
   }
@@ -141,7 +145,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
-    const onVisible = () => document.visibilityState === 'visible' && void refresh();
+    // The page a reader comes back to stays: were Mera News away, the live connection says so, and clears it.
+    const onVisible = () => document.visibilityState === 'visible' && void refresh(true);
     // A new link pasted into this tab changes only the hash.
     const onHash = () => /^#c=/.test(location.hash) && void refresh();
     // Signing out in one tab removes the session from storage; the others follow.
@@ -155,6 +160,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', onStorage);
     };
   }, [refresh]);
+
+  // A tab left open through an update loads the new site by itself.
+  const sending = useRef(0);
+  const watch = useRef<ReturnType<typeof watchVersion> | null>(null);
+  useEffect(() => {
+    const w = (watch.current = watchVersion({ page: document, reload: () => location.reload(), saving: () => sending.current > 0 }));
+    return w.stop;
+  }, []);
+  useEffect(() => {
+    if (connection.kind === 'ready') watch.current?.saw(connection.status.version);
+  }, [connection]);
 
   const restarting = useCallback(() => {
     setConnection({ kind: 'restarting' });
@@ -171,11 +187,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const call = useCallback(async (path: string, body?: object) => {
     let res: Response;
+    // A change that is on its way holds the page: loading it again now could cut off the ones after it.
+    if (body) sending.current++;
     try {
-      const auth = { authorization: `Bearer ${stored.get() ?? ''}` };
+      const auth = { ...SITE, authorization: `Bearer ${stored.get() ?? ''}` };
       res = await fetch(path, body ? { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers: auth });
     } catch {
       throw new ApiError('Mera News is not running.', 'Open your AI app, or start your pod, then try again.');
+    } finally {
+      if (body) sending.current--;
     }
     if (res.status === 401) {
       stored.set(null);

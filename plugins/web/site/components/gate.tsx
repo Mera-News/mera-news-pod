@@ -1,12 +1,13 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { LightSwitch, MeraMark } from '@/components/glyphs/mera-mark';
 import { HexRing } from '@/components/motion/hex-ring';
 import { useConnection } from '@/components/session';
 import { Button } from '@/components/ui/button';
 import { t, tx } from '@/lib/i18n';
+import { onAway } from '@/lib/live';
 
 /** What stands in the whole window while there is no page to show. */
 function Screen({ mark, title, children }: { mark?: ReactNode; title?: string; children?: ReactNode }) {
@@ -25,6 +26,29 @@ const again = () => (
   </Button>
 );
 
+/**
+ * The page while the pod may be away. It stays as it was under the words, so nothing typed is lost, and
+ * nothing in it can be pressed: a tab clicked then would end on the browser's own error page.
+ */
+function Held({ children }: { children: ReactNode }) {
+  const [away, setAway] = useState(false);
+  useEffect(() => onAway(setAway), []);
+  return (
+    <>
+      <div inert={away} className="contents">
+        {children}
+      </div>
+      {away && (
+        <div className="fixed inset-0 z-70 flex flex-col bg-base/95">
+          <Screen mark={<LightSwitch on={false} />} title={t('web.shell.gate.offline')}>
+            <p>{t('web.shell.gate.startAway')}</p>
+          </Screen>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Shows the page once the pod has let this tab in, and says what to do until then. */
 export function Gate({ children }: { children: ReactNode }) {
   const c = useConnection();
@@ -39,7 +63,7 @@ export function Gate({ children }: { children: ReactNode }) {
   const ask = t('web.shell.gate.open');
   switch (c.kind) {
     case 'ready':
-      return toStart ? null : children;
+      return toStart ? null : <Held>{children}</Held>;
     case 'connecting':
       return (
         <Screen mark={<HexRing size={40} label={t('web.shell.gate.connecting')} />}>

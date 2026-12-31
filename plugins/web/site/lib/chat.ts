@@ -26,9 +26,26 @@ interface Store {
   refocus: boolean;
 }
 const EMPTY: Store = { request: null, last: null, landed: null, view: null, draft: '', ready: false, refocus: false };
-let store = EMPTY;
+/** The typed text is kept for this tab, so a page load (an update makes one) brings it back. */
+const DRAFT = 'mera-chat-draft';
+const keptDraft = () => {
+  try {
+    return sessionStorage.getItem(DRAFT) ?? '';
+  } catch {
+    return '';
+  }
+};
+let store: Store = { ...EMPTY, draft: keptDraft() };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Store>) => {
+  if (patch.draft !== undefined) {
+    try {
+      if (patch.draft) sessionStorage.setItem(DRAFT, patch.draft);
+      else sessionStorage.removeItem(DRAFT);
+    } catch {
+      // Storage can be blocked; the text then lasts until the page is left.
+    }
+  }
   store = { ...store, ...patch };
   listeners.forEach((l) => l());
 };

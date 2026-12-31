@@ -57,6 +57,8 @@ fs.cpSync(site, path.join(dist, 'web'), { recursive: true });
     hash.update(path.relative(repo, f).split(path.sep).join('/'));
     hash.update(fs.readFileSync(f));
   }
+  // The website's build id names it.
+  hash.update(version);
   fs.writeFileSync(path.join(dist, 'web', 'BUILD-SOURCE.txt'), `sha256:${hash.digest('hex')}\n`);
 }
 

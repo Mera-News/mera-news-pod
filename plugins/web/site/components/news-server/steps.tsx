@@ -308,6 +308,8 @@ export function NewsSourceFlow({ start: opened, onDone, settings = false, onCanc
 
   return (
     <>
+      {/* In Settings these screens do not come back by themselves after a page load: an update waits for them. */}
+      {step === 'own' && draft?.screen !== 'progress' && <span hidden data-hold-reload />}
       {render()}
       {confirming && (
         <ChangeServerDialog

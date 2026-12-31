@@ -13,7 +13,7 @@ async function signedIn(services: Partial<PodServices>, before?: (dataDir: strin
   const r = await run({ services, before, status });
   const code = /#c=(.+)$/.exec(siteLink(r.dataDir))![1];
   const { session } = JSON.parse((await r.session(code)).body);
-  const auth = { authorization: `Bearer ${session}` };
+  const auth = { 'x-mera-site': '2', authorization: `Bearer ${session}` };
   const call = async (p: string, method: string, body?: unknown) => {
     const res = await r.request({ path: p, method, headers: { ...auth, ...(method === 'POST' ? { origin: r.origin(), 'content-type': 'application/json' } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, body: JSON.parse(res.body || 'null'), raw: res.body };

@@ -657,6 +657,32 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
   const NAME = newsServerAsset(ID, process.platform);
   const NEXT = newsServerAsset(NEXT_ID, process.platform);
 
+  it('`mera-news update` asks GitHub before it answers, and a start names the version that runs', { timeout: 90_000 }, async () => {
+    const w = await world({});
+    const file = path.join(w.app, 'update.json');
+    // As the version before leaves it: itself as current, this one on offer.
+    fs.writeFileSync(file, JSON.stringify({ current: '0.0.1', latest: VERSION, failed: null, checkedAt: new Date().toISOString() }));
+    await w.start();
+    const { update } = (await w.control('GET', '/status')).body as unknown as { update: { current: string; latest: string | null } };
+    assert.deepEqual([update.current, update.latest], [VERSION, null]);
+
+    // Within the first minute no check has run: nothing but the question itself can know of a release.
+    assert.match((await w.cmd('update')).stdout, /^Mera News is up to date\.\n$/);
+    w.offer('99.0.0', ID);
+    fs.rmSync(file);
+    assert.match((await w.cmd('update')).stdout, /^Mera News is updating to 99\.0\.0\./);
+    await until('the new version', async () => w.current() === '99.0.0' && !there(path.join(w.app, 'pending-update')));
+  });
+
+  it('`mera-news update` never says up to date when it could not ask', { timeout: 90_000 }, async () => {
+    const w = await world({});
+    await w.start();
+    await w.releases.close();
+    const said = (await w.cmd('update')).stdout;
+    assert.doesNotMatch(said, /up to date/);
+    assert.match(said, /GitHub could not be reached\./);
+  });
+
   it('control downloads, reports, cancels and removes the news server', { timeout: 90_000 }, async () => {
     const w = await world();
     await w.start();
@@ -784,7 +810,8 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     await free();
     await sleep(1_000);
     assert.equal(w.releases.asked.filter((a) => a === assetName('99.0.0', process.platform)).length, 1);
-    assert.equal((await w.view()).update, null);
+    // The check behind each ask records the news server the release brings, and nothing of it is downloading.
+    assert.equal((await w.view()).update?.doneBytes ?? null, null);
 
     w.releases.fault(NEXT, 'refused');
     await w.control('POST', '/update');

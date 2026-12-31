@@ -9,6 +9,10 @@ import { samples, type Samples } from './fixtures/replies';
 
 export const SITE = path.resolve(__dirname, '..', 'site', 'out');
 
+// The routes read the install's own files (the version, updates, the news server): an empty folder, never
+// this computer's ~/.mera-news. A test with an install of its own sets this again after its imports.
+process.env.MERA_NEWS_APP_HOME = mkdtempSync(path.join(os.tmpdir(), 'web-no-app-'));
+
 export const STATUS = {
   reading: 'paused',
   everyMinutes: 15,
@@ -151,7 +155,7 @@ export async function signedIn(opts: Parameters<typeof run>[0] = {}) {
   const r = await run(opts);
   const code = /#c=(.+)$/.exec(siteLink(r.dataDir))![1];
   const { session } = JSON.parse((await r.session(code)).body) as { session: string };
-  const headers = { authorization: `Bearer ${session}`, origin: r.origin(), 'content-type': 'application/json' };
+  const headers = { 'x-mera-site': '2', authorization: `Bearer ${session}`, origin: r.origin(), 'content-type': 'application/json' };
   const ask = async (path: string, body?: unknown): Promise<{ status: number; body: any }> => {
     const res = await r.request({ path, headers, ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }) });
     return { status: res.status, body: res.body ? JSON.parse(res.body) : null };

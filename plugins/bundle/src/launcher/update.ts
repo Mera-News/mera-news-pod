@@ -131,6 +131,19 @@ function writeUpdate(appHome: string, patch: Partial<UpdateFile>): UpdateFile {
   return next;
 }
 
+/**
+ * What runs now, written at each start: until the next check the website and `mera-news status` would
+ * otherwise name the version before, and offer the one that runs.
+ */
+export function noteRunning(appHome: string, v: string): void {
+  const old = readJson(appPaths(appHome).updateFile);
+  // With no file nothing was ever checked, and nothing may say this is the latest.
+  if (!old) return;
+  const latest = typeof old.latest === 'string' ? parse(old.latest) : null;
+  const mine = parse(v);
+  writeUpdate(appHome, { current: v, ...(latest && mine && !newer(latest, mine) ? { latest: null } : {}) });
+}
+
 /** Asks for the latest release and records in update.json whether it is one to offer. */
 export async function checkForUpdate(o: UpdateOptions): Promise<UpdateFile> {
   const release = await getRelease(o.fetchImpl, `${baseOf(o.base)}/repos/${REPO}/releases/latest`);

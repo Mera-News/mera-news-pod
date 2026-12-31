@@ -226,8 +226,9 @@ export async function mcp(app: string): Promise<void> {
 
 export async function update(app: string): Promise<void> {
   if (!readRun(app)) return out('Mera News is not running. Start it with mera-news open, then try again.\n');
-  const r = (await controlRequest(app, 'POST', '/update')) as { updating: boolean; version?: string };
-  await out(r.updating ? `Mera News is updating to ${r.version}. It starts again by itself.\n` : 'Mera News is up to date.\n');
+  // The launcher asks GitHub before it answers, for up to 10 seconds.
+  const r = (await controlRequest(app, 'POST', '/update', 15_000)) as { updating: boolean; version?: string; error?: string };
+  await out(r.updating ? `Mera News is updating to ${r.version}. It starts again by itself.\n` : `${r.error ?? 'Mera News is up to date.'}\n`);
 }
 
 /** Holds the pod home's lock for a moment: false when another app runs a pod on it. */

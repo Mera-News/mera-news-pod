@@ -36,6 +36,13 @@ test('an old address goes to its new place and keeps the open article', () => {
     ['/settings/', '', '#ai', '/settings/?page=ai'],
     ['/settings/', '', '#news-source', '/settings/?page=source'],
     ['/settings/', '', '#agent', '/settings/?page=apps'],
+    ['/settings/', '', '#source', '/settings/?page=source'],
+    ['/settings/', '', '#digest', '/settings/?page=apps'],
+    ['/settings/', '', '#appearance', '/settings/?page=display'],
+    ['/settings/', '', '#update', '/settings/?page=update'],
+    ['/settings/', '', '#login', '/settings/?page=startup'],
+    ['/settings/', '', '#keep-running', '/settings/?page=startup'],
+    ['/settings/', '', '#remove', '/settings/?page=remove'],
     ['/settings/', '?page=ai', '', null],
     ['/', '?article=9', '', null],
   ];

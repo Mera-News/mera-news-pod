@@ -33,6 +33,7 @@ import { createNewsSource } from './news-source';
 import { createSources } from './sources';
 import { loadSite, type SiteFile } from './site';
 import { createYou } from './you';
+import type { StatusReply } from './reply-types';
 import { createKeepRunning, systemDeps } from './keep-running';
 
 export const podApi = 2 as const;
@@ -335,7 +336,14 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
         if (!body) return;
         return json(res, 200, await write!(body));
       }
-      json(res, 200, await read!(new URLSearchParams((req.url ?? '').split('?')[1] ?? '')));
+      const reply = await read!(new URLSearchParams((req.url ?? '').split('?')[1] ?? ''));
+      // A tab of the site before 0.4.26 runs its old code until it changes page, which loads this site whole.
+      // Its pages go to /start/ on an unfinished step, and its /start/ goes home on a finished one.
+      if (pathname === '/api/status/' && !req.headers['x-mera-site']) {
+        const step = (reply as StatusReply).firstRun?.step === 'done' ? 'source' : 'done';
+        return json(res, 200, { ...(reply as StatusReply), firstRun: { step } });
+      }
+      json(res, 200, reply);
     } catch (e) {
       const err = e as { code?: unknown; next?: unknown; message?: unknown };
       // The pod's own errors carry a code and a next step; show those as they are.

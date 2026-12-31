@@ -13,7 +13,7 @@ import { appHome, appPaths, cliIn, newsServerCli, newsServerNeed, readLauncherSt
 import { alive, dataServerUrl, openLog, ownSourcesChosen, podHomeDir, removeInstall, sourceKind } from './cli';
 import { startControl } from './control';
 import { faultOf, getNewsServer, newsError, newsServerView, oldStore, programDir, readEvery, removeNewsServer, saveEvery, sweepNewsServer, toNewsError, type Live } from './news-server';
-import { checkForUpdate, currentVersion, downloadVersion, switchTo, trialFailed, trialPassed, trialPending, updateFailure } from './update';
+import { checkForUpdate, currentVersion, downloadVersion, noteRunning, switchTo, trialFailed, trialPassed, trialPending, updateFailure, FetchError } from './update';
 
 declare const __MERA_NEWS_VERSION__: string;
 /** Set by the build from manifest.json. */
@@ -537,7 +537,22 @@ export async function run(): Promise<void> {
     return { updating: true, version: v };
   }
 
-  const check = () => checkForUpdate({ appHome: app, version: VERSION, platform, fetchImpl: fetch }).catch((e) => log(`The update check failed: ${oneLine(e)}`));
+  /** null once the check is recorded, else why it could not be made, in a sentence. */
+  const check = () =>
+    checkForUpdate({ appHome: app, version: VERSION, platform, fetchImpl: fetch }).then(
+      () => null,
+      (e) => {
+        log(`The update check failed: ${oneLine(e)}`);
+        return e instanceof FetchError && e.kind === 'offline' ? updateFailure(e) : 'GitHub could not say whether there is a new version. Try again later.';
+      },
+    );
+
+  /** Someone asked by name: the last check can be a day old, or not made yet, so it is made first. */
+  async function updateNow() {
+    const failure = updating ? null : await check();
+    const answer = askUpdate();
+    return !answer.updating && failure ? { ...answer, error: failure } : answer;
+  }
   let checkTimer: NodeJS.Timeout | undefined;
   later(FIRST_CHECK_MS, () => {
     void check();
@@ -618,7 +633,7 @@ export async function run(): Promise<void> {
     },
     stop: () => void shutdown(0),
     restart: () => void restart(),
-    update: askUpdate,
+    update: updateNow,
     updateState: () => ({
       updating: updating ? { version: updating, ...(job?.update ? { doneBytes: job.doneBytes, bytes: job.need.bytes } : updateBytes) } : null,
       error: updateError,
@@ -631,6 +646,7 @@ export async function run(): Promise<void> {
   process.once('SIGINT', () => void shutdown(0));
   log(`Mera News ${VERSION} is starting.`);
 
+  noteRunning(app, VERSION);
   void queue(startPod);
   const trial = trialPending(app);
   if (trial) {

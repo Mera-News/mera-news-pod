@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { pointCurrent } from '../../web/src/app-home';
-import { assetName, checkForUpdate, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from '../src/launcher/update';
+import { assetName, checkForUpdate, downloadVersion, switchTo, noteRunning, trialFailed, trialPassed, trialPending } from '../src/launcher/update';
 
 const platform = process.platform;
 const tmp = (p: string) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -136,6 +136,20 @@ test('a verified download switches current, and a passed trial keeps only curren
   assert.equal(trialPending(app), null);
   assert.deepEqual(fs.readdirSync(path.join(app, 'versions')).sort(), ['1.1.0', '1.2.0']);
   assert.equal(current(app), '1.2.0');
+});
+
+test('what runs now is written at once, so the version that runs is never offered', async () => {
+  const app = home();
+  noteRunning(app, '1.2.0');
+  assert.ok(!fs.existsSync(path.join(app, 'update.json')), 'no check yet, so nothing is known and nothing is said');
+  await checkForUpdate(opts(app, '1.1.0'));
+  noteRunning(app, '1.2.0');
+  assert.deepEqual([update(app).current, update(app).latest], ['1.2.0', null]);
+  // A later release already found stays on offer.
+  noteRunning(app, '1.1.0');
+  fs.writeFileSync(path.join(app, 'update.json'), JSON.stringify({ current: '1.0.0', latest: '1.2.0', failed: null, checkedAt: 'x' }));
+  noteRunning(app, '1.1.0');
+  assert.deepEqual([update(app).current, update(app).latest, update(app).checkedAt], ['1.1.0', '1.2.0', 'x']);
 });
 
 test('a download whose sum does not match is refused and leaves nothing behind', async () => {

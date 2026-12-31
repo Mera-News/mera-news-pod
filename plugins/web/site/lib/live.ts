@@ -9,6 +9,14 @@ const SILENT_MS = 40_000;
 
 const fire = () => [...listeners].forEach((l) => l());
 
+const awayListeners = new Set<(away: boolean) => void>();
+const sayAway = (away: boolean) => [...awayListeners].forEach((l) => l(away));
+/** Told true once the pod stayed away for three tries in a row, false when it answers. Returns the function that stops it. */
+export function onAway(fn: (away: boolean) => void): () => void {
+  awayListeners.add(fn);
+  return () => void awayListeners.delete(fn);
+}
+
 async function follow(mine: AbortController) {
   for (let failures = 0; !mine.signal.aborted; ) {
     const one = new AbortController();
@@ -31,6 +39,7 @@ async function follow(mine: AbortController) {
       // The pod sends a line at once, so every connection starts with one change: nothing is missed between two.
       for await (const _ of readNdjson(res.body, arm)) {
         failures = 0;
+        sayAway(false);
         if (!mine.signal.aborted) fire();
       }
     } catch {
@@ -40,6 +49,7 @@ async function follow(mine: AbortController) {
       mine.signal.removeEventListener('abort', end);
     }
     if (mine.signal.aborted) return;
+    if (failures === 2) sayAway(true);
     await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** failures++, 15_000)));
   }
 }
@@ -62,7 +72,11 @@ export function onChange(fn: () => void): () => void {
   sync();
   return () => {
     if (!listeners.delete(listener)) return;
-    if (!listeners.size) document.removeEventListener('visibilitychange', sync);
+    if (!listeners.size) {
+      document.removeEventListener('visibilitychange', sync);
+      // Nobody asks any more, so what was last seen says nothing.
+      sayAway(false);
+    }
     sync();
   };
 }

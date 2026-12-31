@@ -12,7 +12,8 @@ export interface ControlHandlers {
   /** Each runs after the reply is sent. */
   stop(): void;
   restart(): void;
-  update(): { updating: boolean; version?: string };
+  /** Checks for a new version first. `error`: none is known and it could not be asked. */
+  update(): Promise<{ updating: boolean; version?: string; error?: string }>;
   /** The update that runs, or why the last one asked for failed. */
   updateState(): { updating: { version: string; doneBytes: number; bytes: number | null } | null; error: string | null };
   uninstall(deleteData: boolean): void;
@@ -85,7 +86,7 @@ export async function startControl(token: string, h: ControlHandlers): Promise<{
         later(h.restart);
         return send(200, { restarting: true });
       case 'POST /update':
-        return send(200, h.update());
+        return void h.update().then((r) => send(200, r), () => send(500));
       case 'GET /update':
         return send(200, h.updateState());
       case 'POST /uninstall': {

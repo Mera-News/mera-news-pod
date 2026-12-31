@@ -25,7 +25,18 @@ export function oldAddress(path: string, search: string, hash: string): string |
     case '/publication/':
       return to('/explore/', { name: q.get('name'), country: q.get('c') });
     case '/settings/': {
-      const page = { '#ai': 'ai', '#news-source': 'source', '#agent': 'apps' }[hash];
+      const page = {
+        '#ai': 'ai',
+        '#source': 'source',
+        '#news-source': 'source',
+        '#agent': 'apps',
+        '#digest': 'apps',
+        '#appearance': 'display',
+        '#update': 'update',
+        '#login': 'startup',
+        '#keep-running': 'startup',
+        '#remove': 'remove',
+      }[hash];
       return page ? to('/settings/', { page }) : null;
     }
     default:

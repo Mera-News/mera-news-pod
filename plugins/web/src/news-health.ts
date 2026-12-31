@@ -127,13 +127,9 @@ export function healthOf(i: HealthInput): NewsHealth {
     if (server?.update) warn('update', { version: server.update.version, bytes: server.update.bytes });
   }
 
-  // The server's clock counts from its own start. When the fetch before the next one did not come, only "within" can be said.
-  let nextFetchAt: string | null = null;
-  if (every !== null && server?.startedAt && server.running === 'ready' && !fetching && endedAt) {
-    const start = Date.parse(server.startedAt);
-    const next = start + (Math.floor((now - start) / (every * MIN)) + 1) * every * MIN;
-    if (Date.parse(endedAt) >= next - every * MIN - MIN) nextFetchAt = new Date(next).toISOString();
-  }
+  // The server counts from the end of its last fetch, also after a restart. One that did not come promises no other.
+  const next = every !== null && server?.running === 'ready' && !fetching && endedAt ? Date.parse(endedAt) + every * MIN : 0;
+  const nextFetchAt = next > now ? new Date(next).toISOString() : null;
 
   return {
     kind,

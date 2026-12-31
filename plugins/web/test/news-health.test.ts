@@ -47,8 +47,9 @@ test('a server that works has no problem, and its figures', () => {
   assert.deepEqual(h.problems, []);
   assert.deepEqual(h.read, { lastAt: ago(4 * MIN), nextAt: ago(-11 * MIN), now: false, paused: false });
   assert.deepEqual(h.own!.lastFetch, { endedAt: ago(12 * MIN - 5000), seconds: 5 });
-  // Started 5 h 12 min ago, every 30 minutes: the next is 18 minutes away.
-  assert.equal(h.own!.nextFetchAt, ago(-18 * MIN));
+  // Every 30 minutes, counted from the end of the last one, also when the server started again since.
+  assert.equal(h.own!.nextFetchAt, ago(-18 * MIN - 5000));
+  assert.equal(healthOf(input({ server: { ...SERVER, startedAt: ago(MIN) } })).own!.nextFetchAt, ago(-18 * MIN - 5000));
   assert.deepEqual([h.own!.growsPerDay, h.own!.new24h, h.own!.newsBytes, h.own!.freeBytes, h.everyMinutes], [4_000_000, 500, 5_000_000, 212e9, 30]);
   assert.equal(h.own!.day!.length, 24);
   assert.deepEqual([h.own!.day![0].articles, h.own!.day![23].articles], [2, 2]);

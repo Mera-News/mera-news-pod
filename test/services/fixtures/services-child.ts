@@ -217,7 +217,10 @@ async function main() {
         case 'regenerate': { // asks for a fresh round of topics for a fact, as the app's retry does
           const { getFacts } = client<{ getFacts(): Promise<{ id: string; statement: string }[]> }>('database/services/fact-service');
           const { retryTopicGeneration } = client<{ retryTopicGeneration(id: string, s: string): Promise<void> }>('chat-tools/tool-handlers');
+          const { hasPendingJob } = client<{ hasPendingJob(type: string, key: string, value: string): Promise<boolean> }>('database/services/inference-job-service');
           const fact = (await getFacts()).find((f) => f.id === msg.arg)!;
+          // A fact reads done a moment before its job closes, and the client drops a retry made in that moment.
+          while (await hasPendingJob('topic_gen', 'factId', fact.id)) await new Promise((r) => setTimeout(r, 20));
           await retryTopicGeneration(fact.id, fact.statement);
           return reply(null);
         }

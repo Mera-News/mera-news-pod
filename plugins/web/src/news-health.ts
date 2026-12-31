@@ -127,7 +127,8 @@ export function healthOf(i: HealthInput): NewsHealth {
     if (server?.update) warn('update', { version: server.update.version, bytes: server.update.bytes });
   }
 
-  // The server counts from the end of its last fetch, also after a restart. One that did not come promises no other.
+  // The server counts from the end of its last fetch; after a restart from that fetch's first feed, so a little sooner.
+  // One that did not come promises no other.
   const next = every !== null && server?.running === 'ready' && !fetching && endedAt ? Date.parse(endedAt) + every * MIN : 0;
   const nextFetchAt = next > now ? new Date(next).toISOString() : null;
 

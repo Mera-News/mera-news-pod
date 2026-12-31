@@ -16,7 +16,7 @@ env:
   # server assets carry. Its first 12 characters name the news server: another commit is downloaded
   # again. It must not change in a release that still carries store/ inside the install archive,
   # because the launcher reuses that copy for 2cfd05eb763c.
-  LOCAL_STORE_REV: 2cfd05eb763cf4e23b65efbe58235cdf70c1f82b
+  LOCAL_STORE_REV: cccf8f56c2d50a0e68d98e2dbec0f02074503b0e
 
 jobs:
   test:

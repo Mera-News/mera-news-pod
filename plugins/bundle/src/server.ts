@@ -13,7 +13,7 @@ import { runBridge } from '../../mcp/src/bin/bridge';
 import { mcpDataDir, NEWS_ROUTING_HINT, sessionHint } from '../../mcp/src/digest';
 import { appHome, installed, supervised } from '../../web/src/app-home';
 import { createKeepRunning, logFile, systemDeps } from '../../web/src/keep-running';
-import { ensureConfig, newsServerSetting } from './config';
+import { appKeyBelongs, ensureConfig } from './config';
 import * as cli from './launcher/cli';
 import { run, VERSION } from './launcher/supervisor';
 
@@ -29,13 +29,11 @@ function dropDebrisKey() {
   if (given !== undefined && (given.trim().length < 16 || /["'\s]|\$\{/.test(given))) delete process.env.MERA_POD_DATA_API_KEY;
 }
 
-/**
- * The app's key is for the Mera News server, or for the address in the app's own setting. pod.json
- * may name another server, set by a run that had no such key: it must never be sent there.
- */
+/** pod.json may name another server than the one the app's key is for: it must never be sent there. */
 function dropForeignKey(home: string) {
-  const url = cli.dataServerUrl(home);
-  if (cli.sourceKind(url) !== 'mera' && url !== newsServerSetting(process.env)) delete process.env.MERA_POD_DATA_API_KEY;
+  if (process.env.MERA_POD_DATA_API_KEY === undefined || appKeyBelongs(cli.dataServerUrl(home), process.env)) return;
+  delete process.env.MERA_POD_DATA_API_KEY;
+  console.error('The news key from your AI app was not used, because pod.json names another news server. Set News server address in the app too.');
 }
 
 async function listening(port: number, ms: number): Promise<boolean> {

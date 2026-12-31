@@ -157,6 +157,17 @@ describe('the bundle, run as an AI app runs it', () => {
     assert.equal(await s.close(), 0);
   });
 
+  it('a key from the app that is not used is said in one line, without the key', async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'mera-bundle-home-'));
+    // An address written by hand, with the app's address setting left empty.
+    writeFileSync(path.join(home, 'pod.json'), JSON.stringify({ dataServer: { url: data.origin } }));
+    const s = startServer(dir, home, { MERA_POD_DATA_API_KEY: KEY });
+    await connect(s);
+    assert.equal(await s.close(), 0);
+    assert.match(s.stderr(), /^The news key from your AI app was not used, because pod\.json names another news server\. Set News server address in the app too\.$/m);
+    assert.ok(!s.stderr().includes(KEY));
+  });
+
   it('with no AI service the assistant writes the topics, and news_for_profile sends only them', async () => {
     const home = mkdtempSync(path.join(os.tmpdir(), 'mera-bundle-home-'));
     const hint = () => {

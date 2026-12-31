@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ensureConfig } from '../src/config';
+import { appKeyBelongs, ensureConfig } from '../src/config';
 
 /** A folder like the plugin's server folder: the two plugin files the app ships. */
 function serverDir(files = ['mcp-plugin.cjs', 'web-plugin.cjs']): string {
@@ -120,4 +120,79 @@ test('the news server setting: an address is used on the first run and on later 
   const fresh = home();
   await ensureConfig(fresh, dir, { MERA_NEWS_DATA_SERVER_URL: '${user_config.data_server_url}' });
   assert.equal(JSON.parse(readFileSync(path.join(fresh, 'pod.json'), 'utf8')).dataServer.url, 'https://api.mera.news', 'leftover text on the first run means Mera News');
+});
+
+const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>;
+const podUrl = (h: string) => readJson(path.join(h, 'pod.json')).dataServer.url as string;
+const secretsOf = (h: string) => readJson(path.join(h, 'secrets.json'));
+/** A change on the website: the address in pod.json, every other key kept. */
+const choose = (h: string, url: string, secrets: object) => {
+  const file = path.join(h, 'pod.json');
+  writeFileSync(file, JSON.stringify({ ...readJson(file), dataServer: { url } }));
+  writeFileSync(path.join(h, 'secrets.json'), JSON.stringify(secrets), { mode: 0o600 });
+};
+
+test('the app\'s news server address applies when it changes, so a later choice on the website stays', async () => {
+  const dir = serverDir();
+  const h = home();
+  const app = { MERA_NEWS_DATA_SERVER_URL: 'https://news.example.org' };
+  await ensureConfig(h, dir, app);
+  choose(h, 'https://api.mera.news', { dataApiKey: 'mera-key', meraApiKey: 'mera-key' });
+  await ensureConfig(h, dir, app);
+  assert.equal(podUrl(h), 'https://api.mera.news', 'the same setting again changes nothing');
+  assert.equal(secretsOf(h).dataApiKey, 'mera-key');
+  await ensureConfig(h, dir, { MERA_NEWS_DATA_SERVER_URL: '' });
+  await ensureConfig(h, dir, { MERA_NEWS_DATA_SERVER_URL: 'https://other.example.org' });
+  assert.equal(podUrl(h), 'https://other.example.org', 'another address in the app applies');
+});
+
+test('when the app\'s address moves the news server, no key goes to the new one unless it was saved for it', async () => {
+  const dir = serverDir();
+  const h = home();
+  await ensureConfig(h, dir, {});
+  writeFileSync(path.join(h, 'secrets.json'), JSON.stringify({ dataApiKey: 'mera-key', aiApiKey: 'ai' }), { mode: 0o600 });
+  await ensureConfig(h, dir, { MERA_NEWS_DATA_SERVER_URL: 'https://news.example.org' });
+  assert.deepEqual(secretsOf(h), { aiApiKey: 'ai', meraApiKey: 'mera-key' });
+
+  writeFileSync(path.join(h, 'secrets.json'), JSON.stringify({ ...secretsOf(h), dataApiKey: 'own-key' }), { mode: 0o600 });
+  await ensureConfig(h, dir, { MERA_NEWS_DATA_SERVER_URL: 'https://api.mera.news' });
+  assert.equal(secretsOf(h).dataApiKey, 'mera-key', 'the saved Mera key comes back');
+  assert.deepEqual(JSON.parse(secretsOf(h).otherServer), { url: 'https://news.example.org', apiKey: 'own-key' });
+
+  await ensureConfig(h, dir, { MERA_NEWS_DATA_SERVER_URL: 'https://news.example.org' });
+  assert.equal(secretsOf(h).dataApiKey, 'own-key');
+});
+
+test('pod.json is replaced whole, and a settings save made while the app starts is kept', async () => {
+  const dir = serverDir();
+  const h = home();
+  await ensureConfig(h, dir, { MERA_POD_WEB: 'false' });
+  const file = path.join(h, 'pod.json');
+  const old = path.join(h, 'before.json');
+  linkSync(file, old);
+  const before = readFileSync(old, 'utf8');
+  // The website is added back, which waits for a free port: the running pod saves a setting meanwhile.
+  const writing = ensureConfig(h, dir, {});
+  writeFileSync(path.join(h, 'saving.json'), JSON.stringify({ ...readJson(file), notify: { ntfy: { enabled: true } } }));
+  renameSync(path.join(h, 'saving.json'), file);
+  linkSync(file, path.join(h, 'saved.json'));
+  const saved = readFileSync(file, 'utf8');
+  await writing;
+  assert.deepEqual(readJson(file).notify, { ntfy: { enabled: true } });
+  assert.equal(plugins(h).length, 2);
+  assert.equal(readFileSync(path.join(h, 'saved.json'), 'utf8'), saved, 'the old file is never written into, so a power cut leaves it whole');
+  assert.equal(readFileSync(old, 'utf8'), before);
+  assert.deepEqual(readdirSync(h).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('the app\'s news key goes only to the server the app means', () => {
+  const app = 'https://news.example.org';
+  const may = (url: string | null, setting?: string) => appKeyBelongs(url, { MERA_NEWS_DATA_SERVER_URL: setting });
+  assert.equal(may('https://api.mera.news'), true);
+  assert.equal(may('https://api.mera.news', 'https://api.mera.news'), true);
+  assert.equal(may(app, app), true);
+  assert.equal(may(app), false);
+  assert.equal(may(null), false);
+  // The reader chose Mera News on the website: the key for the app's own address stays home.
+  assert.equal(may('https://api.mera.news', app), false);
 });

@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/ui/icon';
 import type { ArticleView } from '@/lib/api';
-import { age, flag, languageName, useNow } from '@/lib/format';
+import { age, flag, shortLanguageName, useNow } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useOpenPublication } from './actions';
@@ -34,7 +34,7 @@ function Place({ a }: { a: ArticleView }) {
       {/* The publication's name comes first: a narrow card has the flag alone. */}
       {a.place && <span className="hidden max-w-40 truncate @min-[420px]:block">{a.place}</span>}
       {a.country && <span aria-hidden className="shrink-0">{flag(a.country)}</span>}
-      {a.lang !== 'und' && <span className={cn('max-w-24 truncate', a.country && 'sr-only @min-[340px]:not-sr-only')}>{languageName(a.lang)}</span>}
+      {a.lang !== 'und' && <span className={cn('max-w-24 truncate', a.country && 'sr-only @min-[340px]:not-sr-only')}>{shortLanguageName(a.lang)}</span>}
     </span>
   );
 }

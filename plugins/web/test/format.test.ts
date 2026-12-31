@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { age, countryName, day, flag, languageName, number, shortAge } from '../site/lib/format';
+import { age, countryName, day, flag, languageName, number, shortAge, shortLanguageName } from '../site/lib/format';
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const MINUTE = 60_000;
@@ -24,7 +24,8 @@ test('days follow the reader\'s calendar, not a 24 hour window', () => {
 test('numbers, languages, countries and flags, and an unknown code stays as it came', () => {
   assert.equal(number(9511), '9,511');
   assert.equal(languageName('nl'), 'Dutch');
-  assert.equal(languageName('nl-NL'), 'Dutch');
+  assert.equal(shortLanguageName('nl-NL'), 'Dutch');
+  assert.equal(new Set(['en', 'en-US', 'en-GB'].map(languageName)).size, 3, 'lists with a row for each tag name them apart');
   assert.equal(languageName('not a code'), 'not a code');
   assert.equal(countryName('NLD'), 'Netherlands');
   assert.equal(countryName('GLOBAL'), 'Worldwide');

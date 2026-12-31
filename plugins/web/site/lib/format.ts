@@ -47,11 +47,20 @@ export function day(iso: string): string {
 const numbers = new Intl.NumberFormat('en');
 export const number = (n: number): string => numbers.format(n);
 
-/** Without the country of a tag such as nl-NL: a row says "Dutch", not "Dutch (Netherlands)". */
+/** With the country of its tag, for lists that hold one row for each tag: "American English" beside "British English". */
 export function languageName(code: string): string {
   try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Without the country of a tag such as nl-NL: an article's row says "Dutch", not "Dutch (Netherlands)". */
+export function shortLanguageName(code: string): string {
+  try {
     const { language, script } = new Intl.Locale(code);
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(script ? `${language}-${script}` : language) ?? code;
+    return languageName(script ? `${language}-${script}` : language);
   } catch {
     return code;
   }

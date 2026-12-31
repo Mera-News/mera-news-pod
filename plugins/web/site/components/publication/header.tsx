@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { ScoreArc } from '@/components/glyphs/small-marks';
 import { Icon } from '@/components/ui/icon';
 import type { PublicationPage } from '@/lib/api';
-import { languageName } from '@/lib/format';
+import { shortLanguageName } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { hostOf, monogramHueOf, monogramOf, scoreInk } from './format';
@@ -11,7 +11,7 @@ import { hostOf, monogramHueOf, monogramOf, scoreInk } from './format';
 export function Header({ page }: { page: PublicationPage }) {
   const hue = monogramHueOf(page.shownName);
   const host = hostOf(page.homepage);
-  const data = [page.countryName, ...page.languages.map(languageName), page.categories.join(', ')].filter(Boolean) as string[];
+  const data = [page.countryName, ...new Set(page.languages.map(shortLanguageName)), page.categories.join(', ')].filter(Boolean) as string[];
   const parts: ReactNode[] = [
     page.official && (
       <span className={cn('rounded-[5px] border px-1.5', page.official === 'government' ? 'border-info/50 text-info-strong' : 'border-positive/50 text-positive')}>

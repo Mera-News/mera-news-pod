@@ -1,6 +1,6 @@
 import type { IconName } from '@/components/ui/icon';
 import type { ArticleView, FeedbackAnswer, FeedbackHandoff, FeedbackLevel, FeedbackRow, PickArticle, PickLevel, SavedList, Words } from './api';
-import { age, languageName } from './format';
+import { age, shortLanguageName } from './format';
 import { say, t } from './i18n';
 
 // What an article card, its menu and the article page say: the app's rules, with nothing drawn.
@@ -49,7 +49,7 @@ export function spokenLabel(a: ArticleView | PickArticle, shown: { note?: boolea
     shown.badge && t('feed.newBadge'),
     pick?.level && t(LEVELS[pick.level].spoken),
     a.place,
-    a.lang !== 'und' && languageName(a.lang),
+    a.lang !== 'und' && shortLanguageName(a.lang),
     note?.caption,
     note?.body,
     shown.moreReports ? t('feed.moreReports', { count: shown.moreReports }) : null,

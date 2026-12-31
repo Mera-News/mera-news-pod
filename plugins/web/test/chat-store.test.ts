@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bulkAction } from '../site/components/chat/cards';
 import type { ChatView } from '../site/lib/api';
-import { closeChat, keepDraft, lastRequest, openChat, openIn, peek, setDraft, takeView, type ChatRequest } from '../site/lib/chat';
+import { closeChat, followChat, keepDraft, lastRequest, openChat, openIn, peek, setDraft, takeView, type ChatRequest } from '../site/lib/chat';
 
 const view = (conversationId: string, busy = false): ChatView => ({ conversationId, openedOn: null, busy, phase: null, terminal: null, canRetry: false, blocked: false, messages: [] });
 const shown = () => peek().view?.conversationId ?? null;
@@ -89,4 +89,42 @@ test('one tap for all the fact cards keeps the day picked on each', () => {
   assert.deepEqual(bulkAction('keep', swap, 0, undefined), { card: 'c2', type: 'saveFacts', option: 0, keepBoth: true });
   assert.deepEqual(bulkAction('keep', plain, 0, undefined), { card: 'c1', type: 'saveFacts', option: 0 });
   assert.deepEqual(bulkAction('skip', swap, 0, { startsAt: null }), { card: 'c2', type: 'skipFacts' });
+});
+
+test('the chat stream holds no connection while its tab is hidden', async (t) => {
+  const page = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+  const before = { document: Reflect.get(globalThis, 'document') as unknown, fetch: globalThis.fetch };
+  let stop = () => {};
+  t.after(() => {
+    stop();
+    Object.assign(globalThis, before);
+  });
+  const streams: AbortSignal[] = [];
+  Object.assign(globalThis, {
+    document: page,
+    fetch: (_url: string, init: { signal: AbortSignal }) => {
+      streams.push(init.signal);
+      const body = new ReadableStream<Uint8Array>({ start: (c) => init.signal.addEventListener('abort', () => c.error(new Error('aborted'))) });
+      return Promise.resolve(new Response(body));
+    },
+  });
+  const show = async (visibilityState: 'visible' | 'hidden') => {
+    page.visibilityState = visibilityState;
+    page.dispatchEvent(new Event('visibilitychange'));
+    for (let i = 0; i < 5; i++) await tick();
+  };
+  const offline: boolean[] = [];
+  stop = followChat(assert.fail, (o) => offline.push(o));
+  await show('hidden');
+  assert.equal(streams.length, 0, 'a tab opened in the background takes no connection');
+  await show('visible');
+  assert.equal(streams.length, 1);
+  await show('hidden');
+  assert.ok(streams[0]!.aborted);
+  assert.equal(streams.length, 1);
+  await show('visible');
+  assert.equal(streams.length, 2);
+  assert.ok(!offline.includes(true), 'a hidden tab is not offline');
+  stop();
+  assert.ok(streams[1]!.aborted);
 });

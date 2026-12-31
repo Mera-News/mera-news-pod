@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { PluginContext, PluginModule, PodPlugin } from 'mera-news-pod/plugin-api';
 import { hostAllowed, originAllowed } from './guard';
 import { ADDRESS_FILE, checkCode, LINK_KEY_FILE, readPrivate } from './link';
+import { appHome, controlRequest, supervised } from './app-home';
 import { NewsError, textOf } from './args';
 import { createArticle } from './article';
 import { createChanges } from './changes';
@@ -216,6 +217,10 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
   const chat = createChat(services);
   const launcher = createLauncher();
   const firstRun = createFirstRun(ctx.dataDir, writePrivate);
+  /** The open streams: their session is checked only when they open, so signing out has to end them. */
+  const following = new Set<http.ServerResponse>();
+  /** What the launcher last said of an update. It closes its control server before it stops this pod, so that answer stands. */
+  let update: object = {};
   // Every page's routes, one file each.
   const pages = [
     createFeed(services),
@@ -239,6 +244,11 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     ...newsHealth.reads,
     ...agent.reads,
     ...launcher.reads,
+    async '/api/update/'() {
+      const state = (await launcher.reads['/api/update/']()) as object;
+      if (supervised()) update = await controlRequest(appHome(), 'GET', '/update').then((v) => v as object, () => update);
+      return { ...state, ...update };
+    },
     ...chat.reads,
     '/api/keep-running/': () => keepRunning.state(),
   };
@@ -266,6 +276,7 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
     async '/api/sign-out/'() {
       sessions.clear();
       saveSessions();
+      for (const res of following) res.destroy();
       ctx.log.info('Every website tab on this computer was signed out.');
       return { signedOut: true };
     },
@@ -314,6 +325,8 @@ export const createPlugin: PluginModule['createPlugin'] = (ctx: PluginContext): 
       if (stream) {
         // Answers line by line until the page goes; stop() closes every connection.
         for (const [k, v] of Object.entries(COMMON)) res.setHeader(k, v);
+        following.add(res);
+        res.once('close', () => following.delete(res));
         return await stream(req, res);
       }
       if (req.method === 'POST') {

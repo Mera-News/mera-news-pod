@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { onChange } from '../site/lib/live';
+import { everyVisible, onChange } from '../site/lib/live';
 
 const until = async (ok: () => boolean) => {
   for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
@@ -50,4 +50,39 @@ test('one stream for every listener, closed with the last one and while the tab 
   assert.ok(!streams[2]!.signal.aborted);
   stopB();
   assert.ok(streams[2]!.signal.aborted);
+});
+
+test('a poll waits for the last answer, and stands still while the tab is hidden', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  const before = Reflect.get(globalThis, 'document') as unknown;
+  t.after(() => void Object.assign(globalThis, { document: before }));
+  Object.assign(globalThis, { document: page });
+  let runs = 0;
+  let answer = () => {};
+  const stop = everyVisible(1000, () => (runs++, new Promise<void>((done) => (answer = done))));
+  const tick = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await new Promise((r) => setImmediate(r));
+  };
+  await tick(1000);
+  await tick(1000);
+  await tick(1000);
+  assert.equal(runs, 1, 'no second question before the first answer');
+  answer();
+  await tick(0);
+  await tick(1000);
+  assert.equal(runs, 2);
+  answer();
+  page.hidden = true;
+  await tick(2000);
+  assert.equal(runs, 2);
+  page.hidden = false;
+  page.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(runs, 3);
+  stop();
+  answer();
+  await tick(1000);
+  page.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(runs, 3);
 });

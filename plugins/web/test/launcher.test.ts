@@ -142,6 +142,21 @@ test('the news server state comes from the launcher as it is', async (t) => {
   assert.deepEqual(seen, ['GET /news-server']);
 });
 
+test('an update under way, or why it failed, comes from the launcher, and the last answer stands once it is gone', async (t) => {
+  const running = { updating: { version: '1.1.0', doneBytes: 5, bytes: 10 }, error: null };
+  const { d, seen } = await launcher(t, 200, running);
+  supervise(d);
+  fs.writeFileSync(path.join(d, 'update.json'), JSON.stringify({ current: '1.0.0', latest: '1.1.0', failed: null, checkedAt: 1 }));
+  const { r, get } = await signedIn({});
+  t.after(() => r.stop());
+  const full = { supervised: true, version: '1.0.0', latest: '1.1.0', failed: null, ...running };
+  assert.deepEqual((await get('/api/update/')).body, full);
+  assert.deepEqual(seen, ['GET /update']);
+  // The launcher closes its control server before it stops this pod.
+  fs.rmSync(path.join(d, 'run.json'));
+  assert.deepEqual((await get('/api/update/')).body, full);
+});
+
 test('every change of the news server reaches the launcher', async (t) => {
   const { d, seen } = await launcher(t);
   supervise(d);

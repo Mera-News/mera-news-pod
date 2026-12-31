@@ -66,3 +66,24 @@ export function onChange(fn: () => void): () => void {
     sync();
   };
 }
+
+/**
+ * Runs `run` every `ms` while the tab is seen, and once when it is seen again. A turn that comes before
+ * the last run ended is skipped, so a slow answer never has questions piling up behind it. Returns the
+ * function that stops it.
+ */
+export function everyVisible(ms: number, run: () => unknown): () => void {
+  let busy = false;
+  const done = () => void (busy = false);
+  const tick = () => {
+    if (document.hidden || busy) return;
+    busy = true;
+    void Promise.resolve(run()).then(done, done);
+  };
+  const timer = setInterval(tick, ms);
+  document.addEventListener('visibilitychange', tick);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', tick);
+  };
+}

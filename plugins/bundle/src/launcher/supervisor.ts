@@ -13,7 +13,7 @@ import { appHome, appPaths, cliIn, newsServerCli, newsServerNeed, readLauncherSt
 import { alive, dataServerUrl, openLog, ownSourcesChosen, podHomeDir, removeInstall, sourceKind } from './cli';
 import { startControl } from './control';
 import { faultOf, getNewsServer, newsError, newsServerView, oldStore, programDir, readEvery, removeNewsServer, saveEvery, sweepNewsServer, toNewsError, type Live } from './news-server';
-import { checkForUpdate, currentVersion, downloadVersion, switchTo, trialFailed, trialPassed, trialPending } from './update';
+import { checkForUpdate, currentVersion, downloadVersion, switchTo, trialFailed, trialPassed, trialPending, updateFailure } from './update';
 
 declare const __MERA_NEWS_VERSION__: string;
 /** Set by the build from manifest.json. */
@@ -373,8 +373,10 @@ export async function run(): Promise<void> {
   /** Settles when the last job, a cancelled one too, has cleaned up. */
   let lastDone: Promise<unknown> = Promise.resolve();
   let failure: NewsServerView['error'] = null;
-  /** The version being installed. */
+  /** The version being installed, how far its download is, and why the last one asked for failed. */
   let updating: string | null = null;
+  let updateBytes: { doneBytes: number; bytes: number | null } = { doneBytes: 0, bytes: null };
+  let updateError: string | null = null;
   let fetchedByItself = false;
   let tries = 0;
   let retry: NodeJS.Timeout | undefined;
@@ -495,13 +497,19 @@ export async function run(): Promise<void> {
   async function applyUpdate(v: string): Promise<void> {
     // A download already running ends first, so what it brought counts.
     await lastDone;
+    updateBytes = { doneBytes: 0, bytes: null };
     try {
-      await downloadVersion({ appHome: app, version: v, platform, fetchImpl: fetch });
+      await downloadVersion({ appHome: app, version: v, platform, fetchImpl: fetch, onSize: (n) => (updateBytes.bytes = n), onBytes: (n) => (updateBytes.doneBytes += n) });
     } catch (e) {
+      updateError = updateFailure(e);
       log(`The update to Mera News ${v} could not be downloaded: ${oneLine(e)}`);
       return;
     }
-    if (leaving || !(await newsServerFor(v))) return;
+    if (leaving) return;
+    if (!(await newsServerFor(v))) {
+      updateError = 'The news server for the new version could not be downloaded.';
+      return;
+    }
     await queue(async () => {
       if (leaving) return;
       leaving = true;
@@ -518,8 +526,12 @@ export async function run(): Promise<void> {
     if (!v) return { updating: false };
     if (!updating) {
       updating = v;
+      updateError = null;
       void applyUpdate(v)
-        .catch((e) => log(`Mera News hit a problem: ${oneLine(e)}`))
+        .catch((e) => {
+          updateError = updateFailure(e);
+          log(`Mera News hit a problem: ${oneLine(e)}`);
+        })
         .finally(() => (updating = null));
     }
     return { updating: true, version: v };
@@ -607,6 +619,10 @@ export async function run(): Promise<void> {
     stop: () => void shutdown(0),
     restart: () => void restart(),
     update: askUpdate,
+    updateState: () => ({
+      updating: updating ? { version: updating, ...(job?.update ? { doneBytes: job.doneBytes, bytes: job.need.bytes } : updateBytes) } : null,
+      error: updateError,
+    }),
     uninstall: (deleteData) => void uninstall(deleteData),
   });
   controlPort = control.port;

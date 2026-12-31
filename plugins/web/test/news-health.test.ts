@@ -130,6 +130,92 @@ test('problems of a news server elsewhere', () => {
   assert.deepEqual([noAi.problems, noAi.read], [[], null]);
 });
 
+/** A planted news server on this computer, without a launcher: what it was asked, and what it answers. */
+async function planted(t: { after: (fn: () => Promise<void>) => void }, feeds: FeedView[] = [feed()]) {
+  const state = { articles: 600, fetching: false, asked: [] as string[] };
+  const store = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      const { operationName, query } = JSON.parse(raw) as { operationName: string; query: string };
+      state.asked.push(operationName);
+      const fields = [...query.matchAll(/(h\d+): recentArticleCount\(since: "([^"]+)"\)/g)];
+      const reply =
+        operationName === 'LocalFeeds' ? { feeds }
+        : operationName === 'LocalStatus' ? { localStatus: sources(feeds, { articles: state.articles, fetching: state.fetching }).status }
+        : Object.fromEntries(fields.map(([, name, since]) => [name, Math.floor((Date.now() - Date.parse(since)) / HOUR) + 1]));
+      // Slow enough for a second question to arrive before the first is answered.
+      setTimeout(() => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: reply })), 50);
+    });
+  });
+  await new Promise<void>((done) => store.listen(0, '127.0.0.1', done));
+  const port = (store.address() as AddressInfo).port;
+  const host = `127.0.0.1:${port}`;
+  const home = tmp();
+  fs.writeFileSync(path.join(home, 'launcher.json'), JSON.stringify({ storePort: port }));
+  const saved = process.env.MERA_NEWS_APP_HOME;
+  process.env.MERA_NEWS_APP_HOME = home;
+  const { r, get } = await signedIn({
+    services: {
+      reading: { status: async () => ({ ...STATUS, dataServer: { host } }) },
+      newsSource: { get: async () => ({ kind: 'own', url: `http://${host}` }), check: async () => assert.fail('never checked here') },
+    } as unknown as Partial<PodServices>,
+  });
+  t.after(async () => {
+    process.env.MERA_NEWS_APP_HOME = saved;
+    await r.stop();
+    store.close();
+  });
+  const times = (name: string) => state.asked.filter((n) => n === name).length;
+  return { state, times, health: async () => (await get('/api/news-health/')).body };
+}
+
+test('asked again before it answered, the news server is asked once', async (t) => {
+  const { times, health } = await planted(t);
+  const all = await Promise.all([health(), health(), health()]);
+  assert.deepEqual([times('LocalFeeds'), times('LocalStatus'), times('LocalDay')], [1, 1, 1]);
+  assert.equal(all[2].own.new24h, 25);
+});
+
+test('the hours of the day are counted once in 5 minutes, and new articles still show', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-05-10T12:10:00.000Z') });
+  const { state, times, health } = await planted(t);
+  await health();
+  state.articles += 10;
+  const h = await health();
+  assert.equal(times('LocalDay'), 1);
+  assert.deepEqual([h.own.new24h, h.own.day[23].articles, h.own.day[22].articles], [35, 11, 1]);
+  // Old news was deleted: the old count says nothing any more.
+  state.articles = 500;
+  assert.equal((await health()).own.new24h, 25);
+  assert.equal(times('LocalDay'), 2);
+  t.mock.timers.tick(5 * MIN);
+  await health();
+  assert.equal(times('LocalDay'), 3);
+});
+
+test('a long list of publications is not read every second while it is fetched', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-05-10T12:10:00.000Z') });
+  const many = Array.from({ length: 241 }, (_, n) => feed({ id: `f${n}` }));
+  const long = await planted(t, many);
+  long.state.fetching = true;
+  await long.health();
+  await long.health();
+  assert.deepEqual([long.times('LocalFeeds'), long.times('LocalStatus')], [1, 1]);
+  t.mock.timers.tick(15_000);
+  long.state.fetching = false;
+  await long.health();
+  // At rest it is asked seldom, so every answer is new.
+  await long.health();
+  assert.equal(long.times('LocalFeeds'), 3);
+
+  const short = await planted(t);
+  short.state.fetching = true;
+  await short.health();
+  await short.health();
+  assert.equal(short.times('LocalFeeds'), 2);
+});
+
 test('a server elsewhere is checked by itself only after a read failed, and then at most every 5 minutes', async (t) => {
   let asked = 0;
   let status = { ...STATUS, ai: AI, reading: 'on' as const, lastRunAt: new Date().toISOString(), problems: [] as typeof STATUS.problems };

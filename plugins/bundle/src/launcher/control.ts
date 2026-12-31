@@ -13,6 +13,8 @@ export interface ControlHandlers {
   stop(): void;
   restart(): void;
   update(): { updating: boolean; version?: string };
+  /** The update that runs, or why the last one asked for failed. */
+  updateState(): { updating: { version: string; doneBytes: number; bytes: number | null } | null; error: string | null };
   uninstall(deleteData: boolean): void;
   newsServer(): NewsServerView;
   /** A refusal is thrown as a NewsError. */
@@ -84,6 +86,8 @@ export async function startControl(token: string, h: ControlHandlers): Promise<{
         return send(200, { restarting: true });
       case 'POST /update':
         return send(200, h.update());
+      case 'GET /update':
+        return send(200, h.updateState());
       case 'POST /uninstall': {
         const deleteData = url.searchParams.get('deleteData') === '1';
         later(() => h.uninstall(deleteData));

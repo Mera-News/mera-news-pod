@@ -181,7 +181,8 @@ export interface Reads {
   '/api/agent/': { command: string | null; args: string[]; platform: string; mcpUrl: string | null; mcpb: string };
   '/api/agent/apps/': { apps: string[] };
   '/api/keep-running/': KeepRunningReply;
-  '/api/update/': { supervised: boolean; version: string | null; latest: string | null; failed: string | null };
+  /** `updating` and `error` come from the launcher that does the update. */
+  '/api/update/': { supervised: boolean; version: string | null; latest: string | null; failed: string | null; updating?: { version: string; doneBytes: number; bytes: number | null } | null; error?: string | null };
   '/api/news-source/': NewsSourceView & { supervised: boolean; /** The news server's program is on this computer. */ ownSources: boolean };
   '/api/news-health/': NewsHealth;
   '/api/news-server/': ({ supervised: true } & NewsServerView) | { supervised: false };

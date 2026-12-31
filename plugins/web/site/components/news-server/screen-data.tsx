@@ -2,21 +2,13 @@
 
 import { useEffect, useRef } from 'react';
 import { useRead, type NewsHealth, type Reads, type SourcesReply } from '@/lib/api';
+import { everyVisible } from '@/lib/live';
 
-/** Asks again every `ms` while the tab is seen, and once when it is seen again. */
+/** Asks again every `ms` while the tab is seen, one question at a time, and once when it is seen again. */
 export function useVisibleEvery(ms: number | null, run: () => unknown): void {
   const latest = useRef(run);
   latest.current = run;
-  useEffect(() => {
-    if (ms === null) return;
-    const tick = () => void (document.hidden || latest.current());
-    const timer = setInterval(tick, ms);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, [ms]);
+  useEffect(() => (ms === null ? undefined : everyVisible(ms, () => latest.current())), [ms]);
 }
 
 const SLOW = 30_000;
@@ -44,10 +36,7 @@ export function useNewsServer() {
   const sources = useSources(own);
   const server = launcher.data?.supervised ? launcher.data : null;
   const busy = !!server && (server.state === 'downloading' || server.state === 'unpacking' || server.running === 'starting' || !!server.doing);
-  useVisibleEvery(busy || sources.busy ? 1000 : SLOW, () => {
-    void health.reload();
-    void launcher.reload();
-  });
+  useVisibleEvery(busy || sources.busy ? 1000 : SLOW, () => Promise.all([health.reload(), launcher.reload()]));
   const reload = async () => {
     await Promise.all([health.reload(), launcher.reload(), source.reload(), ...(own ? [sources.reload()] : [])]);
   };

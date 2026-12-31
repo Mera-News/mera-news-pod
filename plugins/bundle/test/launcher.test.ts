@@ -803,6 +803,37 @@ describe('the launcher and the news server', { skip: process.platform === 'win32
     assert.match(w.argLines('serve').at(-1)!, /--every 120$/, 'the setting survives the update');
   });
 
+  it('an update says that it downloads and how far it is, or why it failed, and can be asked again', { timeout: 90_000 }, async () => {
+    const w = await world({});
+    await w.start();
+    w.offer('99.0.0', ID);
+    const archive = assetName('99.0.0', process.platform);
+    const state = async () => (await w.control('GET', '/update')).body as unknown as { updating: { version: string; doneBytes: number; bytes: number | null } | null; error: string | null };
+    assert.deepEqual(await state(), { updating: null, error: null });
+
+    w.releases.fault(archive, 'cut');
+    await w.control('POST', '/update');
+    const failed = await until('the failure', async () => {
+      const s = await state();
+      return s.error !== null && s;
+    });
+    assert.deepEqual(failed, { updating: null, error: 'The download stopped before it finished. Check your internet connection.' });
+    assert.equal(w.current(), VERSION);
+
+    w.releases.fault(archive, 'slow');
+    await w.control('POST', '/update');
+    const running = await until('the download', async () => {
+      const s = await state();
+      return (s.updating?.doneBytes ?? 0) > 0 && s;
+    });
+    assert.equal(running.error, null);
+    assert.equal(running.updating!.version, '99.0.0');
+    assert.ok(running.updating!.bytes! > running.updating!.doneBytes);
+
+    w.releases.fault(archive, null);
+    await until('the new version', async () => w.current() === '99.0.0' && !there(path.join(w.app, 'pending-update')));
+  });
+
   it('a news server that stops while an update downloads is started again', { timeout: 90_000 }, async () => {
     const w = await world({ own: true, program: true });
     await w.start();

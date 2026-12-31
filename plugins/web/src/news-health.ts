@@ -15,6 +15,11 @@ const DAY = 24 * HOUR;
 const ARTICLE_BYTES = 8_000;
 const INTERVALS = [30, 60, 180, 360, 720, 1440];
 const CONNECTION = /did not answer within|ENOTFOUND|ECONN|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT/;
+// The news server on this computer answers on one thread, which its fetch needs too, so what costs it much is kept a while.
+const COUNTS_MS = 5 * MIN;
+const LIST_MS = 15_000;
+/** The site's LONG_LIST. */
+const LONG_LIST = 240;
 
 export interface HealthInput {
   now: number;
@@ -152,8 +157,10 @@ export function healthOf(i: HealthInput): NewsHealth {
   };
 }
 
-/** 24 hour starts and 24 hours ago, in one request. */
-async function counts(host: string, now: number): Promise<NonNullable<HealthInput['counts']>> {
+type Counts = NonNullable<HealthInput['counts']>;
+
+/** 24 hour starts and 24 hours ago, in one request. Each count reads every article. */
+async function counts(host: string, now: number): Promise<Counts> {
   const hour = Math.floor(now / HOUR) * HOUR;
   const froms = Array.from({ length: 24 }, (_, n) => new Date(hour - (23 - n) * HOUR).toISOString());
   const fields = [...froms, new Date(now - DAY).toISOString()].map((since, n) => `h${n}: recentArticleCount(since: "${since}")`).join(' ');
@@ -182,7 +189,26 @@ export function createNewsHealth(services: Pick<PodServices, 'newsSource' | 'rea
       })
       .finally(() => (asking = null)));
 
-  async function health(): Promise<NewsHealth> {
+  let day: { host: string; at: number; articles: number; counts: Counts } | null = null;
+  async function countsOf(host: string, articles: number, now: number): Promise<Counts> {
+    // Fewer articles than then: old news was deleted, so the old count says nothing.
+    if (day?.host !== host || now - day.at >= COUNTS_MS || articles < day.articles) day = { host, at: now, articles, counts: await counts(host, now) };
+    // What arrived since is newer than every start, so it adds to each count and the figures move during a fetch.
+    const more = articles - day.articles;
+    return { hours: day.counts.hours.map((h) => ({ from: h.from, count: h.count + more })), last24: day.counts.last24 + more };
+  }
+
+  let list: { host: string; at: number; reply: SourcesReply } | null = null;
+  const working = ({ status: s }: SourcesReply) => s.fetching || !!s.ingest || s.model.state === 'downloading' || s.model.state === 'loading';
+  /** While it works the site asks every second, so a long list is read again only every 15 s. At rest, each time. */
+  async function sourcesOf(host: string): Promise<SourcesReply> {
+    if (list?.host === host && Date.now() - list.at < LIST_MS && list.reply.feeds.length > LONG_LIST && working(list.reply)) return list.reply;
+    const reply = await readSources(host);
+    list = { host, at: Date.now(), reply };
+    return reply;
+  }
+
+  async function read(): Promise<NewsHealth> {
     const [source, status] = await Promise.all([services.newsSource.get(), services.reading.status()]);
     const now = Date.now();
     const kind = isOwn(source.url) ? 'own' : source.kind === 'mera' ? 'mera' : 'other';
@@ -202,7 +228,7 @@ export function createNewsHealth(services: Pick<PodServices, 'newsSource' | 'rea
     const [server, sources] = await Promise.all([
       newsServerView(),
       // The pod still runs on the old address until it restarts.
-      isOwn(`http://${running}`) ? readSources(running).catch(() => null) : null,
+      isOwn(`http://${running}`) ? sourcesOf(running).catch(() => null) : null,
     ]);
     const data = server?.data ?? appPaths(appHome()).storeHome;
     const size = (file: string) => orNull(() => statSync(path.join(data, file)).size) ?? 0;
@@ -210,7 +236,7 @@ export function createNewsHealth(services: Pick<PodServices, 'newsSource' | 'rea
       ...input,
       server,
       sources,
-      counts: sources ? await counts(running, now).catch(() => null) : null,
+      counts: sources ? await countsOf(running, sources.status.articles, now).catch(() => null) : null,
       newsBytes: size('news.db') + size('news.db-wal'),
       freeBytes: orNull(() => {
         const disk = statfsSync(data);
@@ -219,6 +245,10 @@ export function createNewsHealth(services: Pick<PodServices, 'newsSource' | 'rea
       addedAt: orNull(() => statSync(path.join(dataDir, ADDED_FILE)).mtimeMs),
     });
   }
+
+  // Every page and tab that asks while one answer is being made gets that one.
+  let reading: Promise<NewsHealth> | null = null;
+  const health = () => (reading ??= read().finally(() => (reading = null)));
 
   const reads: Record<string, () => Promise<unknown>> = { '/api/news-health/': health };
   const writes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {

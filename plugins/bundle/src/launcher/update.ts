@@ -33,6 +33,9 @@ export interface UpdateOptions {
   fetchImpl: typeof fetch;
   base?: string;
   arch?: string;
+  /** The archive's size, once the release says it, and its bytes as they arrive. */
+  onSize?: (bytes: number) => void;
+  onBytes?: (n: number) => void;
 }
 
 interface Release {
@@ -217,6 +220,7 @@ export interface AssetRequest {
   /** Names the download in messages. */
   what: string;
   signal?: AbortSignal;
+  onSize?: (bytes: number) => void;
   /** The archive's bytes as they arrive. */
   onBytes?: (n: number) => void;
   onUnpack?: () => void;
@@ -231,6 +235,8 @@ export async function fetchAsset(o: AssetRequest): Promise<void> {
   const archiveUrl = assetUrl(release, o.name);
   const sumsUrl = assetUrl(release, 'SHA256SUMS');
   if (!archiveUrl || !sumsUrl) throw new FetchError('release', `Release ${o.tag.slice(1)} has no ${o.name} or SHA256SUMS.`);
+  const size = release.assets?.find((a) => a.name === o.name)?.size;
+  if (typeof size === 'number') o.onSize?.(size);
   fs.rmSync(dl, RM);
   fs.rmSync(partial, RM);
   fs.mkdirSync(dl, { recursive: true });
@@ -260,6 +266,16 @@ export async function fetchAsset(o: AssetRequest): Promise<void> {
     drop(partial);
     drop(dl);
   }
+}
+
+/** Why an update's download failed, in a sentence the website shows beside its button to try again. */
+export function updateFailure(e: unknown): string {
+  if ((e as NodeJS.ErrnoException).code === 'ENOSPC') return 'There is not enough free space on this computer.';
+  const kind = e instanceof FetchError ? e.kind : null;
+  if (kind === 'offline') return 'GitHub could not be reached. Check your internet connection.';
+  if (kind === 'cut') return 'The download stopped before it finished. Check your internet connection.';
+  if (kind === 'unpack') return 'The update could not be unpacked. Check that this computer has free space.';
+  return 'The update could not be downloaded.';
 }
 
 /** Downloads release <v>, checks its SHA-256 sum and VERSION, and leaves it at versions/<v>. */

@@ -105,6 +105,67 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** No line, not even a heartbeat (every 15 s), for this long: the stream is dead. */
 const SILENT_MS = 40_000;
 
+/**
+ * Follows the pod's chat stream while the tab is seen: a browser allows one address only a few
+ * connections, shared by all tabs, so a hidden tab holds none. Returns the function that stops it.
+ */
+export function followChat(signedOut: () => void, setOffline: (offline: boolean) => void): () => void {
+  let ended = false;
+  let ctl: AbortController | null = null;
+  let kicked = false;
+  let changed = () => {};
+  // Hidden: let go. Back: start over at once.
+  const onVisibility = () => {
+    kicked = true;
+    ctl?.abort();
+    changed();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  void (async () => {
+    let failures = 0;
+    while (!ended) {
+      if (document.visibilityState !== 'visible') {
+        await new Promise<void>((done) => (changed = done));
+        continue;
+      }
+      kicked = false;
+      ctl = new AbortController();
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      const arm = () => {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(() => ctl?.abort(), SILENT_MS);
+      };
+      try {
+        arm();
+        const res = await fetch('/api/chat/stream/', { headers: { authorization: `Bearer ${sessionToken() ?? ''}` }, signal: ctl.signal });
+        if (res.status === 401) {
+          ended = true;
+          signedOut();
+          return;
+        }
+        if (!res.ok || !res.body) throw new Error(String(res.status));
+        setOffline(false);
+        failures = 0;
+        for await (const v of readNdjson<ChatView>(res.body, arm)) if (!ended) takeView(v);
+      } catch {
+        // Dropped, refused or silent: fall through to the retry.
+      } finally {
+        clearTimeout(watchdog);
+      }
+      if (!ended && !kicked) {
+        setOffline(true);
+        await sleep(Math.min(1000 * 2 ** failures++, 15_000));
+      }
+    }
+  })();
+  return () => {
+    ended = true;
+    ctl?.abort();
+    changed();
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+}
+
 /** Follows the pod's chat stream while `on`. Returns true while the pod cannot be reached. */
 export function useChatStream(on: boolean) {
   const get = useApi();
@@ -112,56 +173,8 @@ export function useChatStream(on: boolean) {
   useEffect(() => {
     if (!on) return;
     setOffline(false);
-    let ended = false;
-    let ctl: AbortController | null = null;
-    let kicked = false;
-    // A tab coming back to the front may have a dead connection: start over at once.
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      kicked = true;
-      ctl?.abort();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    void (async () => {
-      let failures = 0;
-      while (!ended) {
-        ctl = new AbortController();
-        let watchdog: ReturnType<typeof setTimeout> | undefined;
-        const arm = () => {
-          clearTimeout(watchdog);
-          watchdog = setTimeout(() => ctl?.abort(), SILENT_MS);
-        };
-        try {
-          arm();
-          const res = await fetch('/api/chat/stream/', { headers: { authorization: `Bearer ${sessionToken() ?? ''}` }, signal: ctl.signal });
-          if (res.status === 401) {
-            // Signed out: a call through the session helper does the same sign-out handling.
-            ended = true;
-            void get('/api/chat/').catch(() => {});
-            return;
-          }
-          if (!res.ok || !res.body) throw new Error(String(res.status));
-          setOffline(false);
-          failures = 0;
-          for await (const v of readNdjson<ChatView>(res.body, arm)) if (!ended) takeView(v);
-        } catch {
-          // Dropped, refused or silent: fall through to the retry.
-        } finally {
-          clearTimeout(watchdog);
-        }
-        if (ended) return;
-        if (kicked) kicked = false;
-        else {
-          setOffline(true);
-          await sleep(Math.min(1000 * 2 ** failures++, 15_000));
-        }
-      }
-    })();
-    return () => {
-      ended = true;
-      ctl?.abort();
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    // Signed out: a call through the session helper does the same sign-out handling.
+    return followChat(() => void get('/api/chat/').catch(() => {}), setOffline);
   }, [on, get]);
   return offline;
 }

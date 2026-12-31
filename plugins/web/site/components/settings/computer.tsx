@@ -1,7 +1,8 @@
 'use client';
 
 // This computer: starting with it, updating, and removing Mera News, on one screen.
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useVisibleEvery } from '@/components/news-server/screen-data';
 import { Command, Problem } from '@/components/settings/ai-form';
 import { useRestarting } from '@/components/session';
 import { Button } from '@/components/ui/button';
@@ -10,12 +11,28 @@ import { Sheet } from '@/components/ui/sheet';
 import { RowSkeleton } from '@/components/ui/skeleton';
 import { useRead, useWrite, type Reads } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { megabytes } from '@/lib/news-cost';
 import { Radios, Screen, useAct } from './parts';
 
 const GUIDE = 'https://github.com/Mera-News/mera-news-pod/blob/main/docs/self-hosting.md#keep-it-running';
 const K = 'web.settings.startup';
 
 const link = 'font-semibold text-ink underline underline-offset-2';
+
+/**
+ * What the Update row says. `asked`: its button was used on this page. `gone`: the pod stopped answering
+ * during an update, which is the switch to the new version.
+ */
+export function updateRow(info: Reads['/api/update/'], unanswered: Error | null, asked: boolean) {
+  const run = info.updating;
+  const busy = !!run || (asked && !!info.latest && !info.error);
+  const caption = !busy
+    ? t('web.settings.update.ready')
+    : run?.bytes && run.doneBytes
+      ? t('web.settings.update.downloadingSize', { done: megabytes(run.doneBytes), total: megabytes(run.bytes) })
+      : t('web.settings.update.downloading');
+  return { busy, caption, error: busy ? null : (info.error ?? null), gone: busy && !!unanswered };
+}
 
 /** `onDone`: Mera News is gone, and so is the pod behind this page. */
 export function ComputerScreen({ onDone }: { onDone: () => void }): ReactNode {
@@ -29,6 +46,13 @@ export function ComputerScreen({ onDone }: { onDone: () => void }): ReactNode {
   const [removing, setRemoving] = useState(false);
   const state = read.data;
   const info = update.data;
+  const [asked, setAsked] = useState(false);
+  const row = info ? updateRow(info, update.error, asked) : null;
+  // The download is followed here, and the page waits for the new version only once this one stops answering.
+  useVisibleEvery(row?.busy ? 1000 : null, update.reload);
+  useEffect(() => {
+    if (row?.gone) restarting();
+  }, [row?.gone, restarting]);
   const set = async (on: boolean) => {
     setWanted(on);
     await act.run(async () => {
@@ -40,7 +64,8 @@ export function ComputerScreen({ onDone }: { onDone: () => void }): ReactNode {
   const install = () =>
     void updating.run(async () => {
       await write('/api/update/', {});
-      restarting();
+      await update.reload();
+      setAsked(true);
     });
   const line = (text: ReactNode) => <p className="text-body text-pretty">{text}</p>;
 
@@ -93,12 +118,12 @@ export function ComputerScreen({ onDone }: { onDone: () => void }): ReactNode {
             <>
               <Row
                 title={info.version ? t('web.settings.update.app', { version: info.version }) : t('web.start.ai.news')}
-                caption={info.latest ? t('web.settings.update.ready') : undefined}
+                caption={info.latest ? row!.caption : undefined}
                 value={info.latest ? undefined : !info.version ? t('web.settings.update.unknown') : info.failed ? undefined : t('web.settings.update.current')}
                 end={
                   info.latest ? (
-                    <Button size="sm" busy={updating.busy} onClick={install}>
-                      {t('web.settings.update.action')}
+                    <Button size="sm" busy={updating.busy || row!.busy} onClick={install}>
+                      {t(row!.error ? 'common.retry' : 'web.settings.update.action')}
                     </Button>
                   ) : undefined
                 }
@@ -124,7 +149,7 @@ export function ComputerScreen({ onDone }: { onDone: () => void }): ReactNode {
           {!state.on && state.copiesKey && line(t(`${K}.copiesKey`))}
         </>
       )}
-      <Problem error={act.error ?? updating.error ?? update.error ?? (info?.failed ? { message: info.failed, next: '' } : null)} />
+      <Problem error={act.error ?? updating.error ?? (row?.busy ? null : update.error) ?? (row?.error ? { message: row.error, next: '' } : info?.failed ? { message: info.failed, next: '' } : null)} />
       {removing && <RemoveSheet onClose={() => setRemoving(false)} onDone={onDone} />}
     </Screen>
   );

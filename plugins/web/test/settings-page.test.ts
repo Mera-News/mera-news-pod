@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { updateRow } from '../site/components/settings/computer';
 import { intervalChoices, localHost, placeOf, reportUrl, statusCard, tableName } from '../site/components/settings/logic';
 import type { StatusReply } from '../src/reply-types';
 import { STATUS } from './helpers';
@@ -78,4 +79,19 @@ test('a table is named in plain words', () => {
   assert.equal(tableName('facts'), 'Things Mera knows about you');
   assert.equal(tableName('tracked_stories'), 'Followed stories');
   assert.equal(tableName('some_new_table'), 'Some new table');
+});
+
+test('what the Update row says, and when the page starts to wait for the new version', () => {
+  const state = { supervised: true, version: '1.0.0', latest: '1.1.0', failed: null, updating: null, error: null };
+  const running = { ...state, updating: { version: '1.1.0', doneBytes: 0, bytes: null } };
+  const offline = new Error('Mera News is not running.');
+  assert.deepEqual(updateRow(state, null, false), { busy: false, caption: 'A new version is ready', error: null, gone: false });
+  assert.deepEqual(updateRow(state, null, true), { busy: true, caption: 'Downloading the update', error: null, gone: false });
+  assert.deepEqual(updateRow(running, null, false), { busy: true, caption: 'Downloading the update', error: null, gone: false });
+  assert.deepEqual(updateRow({ ...running, updating: { version: '1.1.0', doneBytes: 12_300_000, bytes: 80_000_000 } }, null, false).caption, 'Downloading the update. 12 of 80 MB');
+  assert.deepEqual(updateRow({ ...state, error: 'The download stopped.' }, null, true), { busy: false, caption: 'A new version is ready', error: 'The download stopped.', gone: false });
+  // The pod stopped answering while it was updating: it is switching.
+  assert.equal(updateRow(running, offline, false).gone, true);
+  assert.equal(updateRow(state, offline, true).gone, true);
+  assert.equal(updateRow(state, offline, false).gone, false);
 });

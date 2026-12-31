@@ -43,6 +43,27 @@ test('the change stream needs a session', async () => {
   }
 });
 
+test('"Sign out every tab" ends the streams that are already open', async () => {
+  const { r, headers, post } = await signedIn({ services: sampleServices() });
+  try {
+    const open = (path: string) =>
+      new Promise<{ ended: () => boolean }>((resolve) => {
+        const req = http.get({ host: '127.0.0.1', port: r.port(), path, headers }, (res) => {
+          let ended = false;
+          res.on('error', () => {});
+          res.on('close', () => (ended = true));
+          res.once('data', () => resolve({ ended: () => ended }));
+        });
+        req.on('error', () => {});
+      });
+    const streams = [await open('/api/events/'), await open('/api/chat/stream/')];
+    assert.equal((await post('/api/sign-out/', {})).status, 200);
+    await until(() => streams.every((s) => s.ended()), 'both streams ended');
+  } finally {
+    await r.stop();
+  }
+});
+
 test('undo passes the token on, and an old one answers in words', async () => {
   const given: string[] = [];
   const { r, post } = await signedIn({

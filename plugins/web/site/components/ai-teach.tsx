@@ -165,6 +165,7 @@ function Found({ heading, onDone, onSkip, onConnected, onOther }: { heading: str
       onConnected();
     } catch (e) {
       setFailed(e instanceof ApiError ? `${e.message} ${e.next}` : t(`${k}.connectFailed`, { name: CONNECTABLE[id] }));
+    } finally {
       setConnecting(null);
     }
   };

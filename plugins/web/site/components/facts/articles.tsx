@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArticleCard } from '@/components/article/card';
+import { useAiCase } from '@/components/feed/ai-case';
+import { Waiting } from '@/components/feed/list';
 import { EmptyScene } from '@/components/glyphs/empty-scene';
 import { StateGlyph } from '@/components/glyphs/state-glyph';
 import { Button } from '@/components/ui/button';
@@ -75,6 +77,7 @@ export function FactArticles({ page, sort, onSort, three, preview, onNext, lastV
   const { get, go } = useAddress();
   const setup = useSetup();
   const actions = useFactActions();
+  const ai = useAiCase();
   const [discardedOn, setDiscarded] = useState(false);
   const { card, articles, discarded } = page;
   const total = articles.length + discarded.length;
@@ -136,7 +139,10 @@ export function FactArticles({ page, sort, onSort, three, preview, onNext, lastV
           <p className="py-10 text-center text-body text-ink-2">{t('facts.page.discardedEmpty')}</p>
         ) : coming ? (
           <Finding statement={card.statement} topics={page.topics.map((x) => x.text)} />
-        ) : card.startsAt && !total ? null : (
+        ) : card.startsAt && !total ? null : ai !== 'ai' && !stuck ? (
+          // Nothing is read for a fact then, so the page cannot say there are no stories.
+          <Waiting ai={ai} />
+        ) : (
           <div className="flex flex-col items-center gap-3 py-8 text-center text-body text-ink-2">
             <EmptyScene kind="quiet" />
             <p>{stuck ?? t('facts.page.impactfulEmpty')}</p>

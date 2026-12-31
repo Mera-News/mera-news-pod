@@ -200,6 +200,8 @@ function Talk({ request, chat, share }: { request: ChatRequest; chat: Chat; shar
 
   return (
     <>
+      {/* The page comes back without this panel after a load: an update waits until the conversation is closed. */}
+      {messages.length > 0 && <span hidden data-hold-reload />}
       <StickToBottom contextRef={scroll} className="relative min-h-0 flex-1 overflow-hidden" initial="instant" resize="smooth">
         <StickToBottom.Content role="log" aria-label={t('floatingChat.title')} className="flex flex-col gap-4 px-4 py-3">
           <History chat={chat} tools={tools} />

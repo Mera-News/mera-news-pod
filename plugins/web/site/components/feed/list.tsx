@@ -146,7 +146,7 @@ export function FeedList({ feed, picked, preview, onOpen }: { feed: Feed; picked
 }
 
 /** Facts, and nothing picked yet. */
-function Waiting({ ai }: { ai: AiCase }) {
+export function Waiting({ ai }: { ai: AiCase }) {
   const address = useAddress();
   const { blocked } = useSetup();
   return (

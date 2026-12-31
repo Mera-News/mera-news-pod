@@ -33,7 +33,9 @@ type Open = (page: SettingsPage) => void;
 function NewsRow({ current, open }: { current: boolean; open: Open }) {
   const { health, server, sources, loading } = useNewsServer();
   const alert = useNewsSign()?.alert;
-  const value = health && !loading ? t(`web.newsServer.screen.state.${newsState(health, server, sources)}`) : undefined;
+  const state = health && !loading ? newsState(health, server, sources) : 'checking';
+  // Only its own screen asks a server elsewhere, so before that there is nothing to say here.
+  const value = state === 'checking' ? undefined : t(`web.newsServer.screen.state.${state}`);
   return <Row icon="dns" title={t('web.settings.news')} value={value} dot={alert} current={current} chevron={useLayout().panes === 1} onClick={() => open('server')} />;
 }
 

@@ -16,7 +16,7 @@ import { PAGE_AREA, Sheet, theField } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/toaster';
 import { remember, TAB_PATHS, useAddress } from '@/lib/address';
 import type { Prefs } from '@/lib/api';
-import { useChatRequest } from '@/lib/chat';
+import { closeChat, useChatRequest } from '@/lib/chat';
 import { t } from '@/lib/i18n';
 import { useLayout } from '@/lib/layout';
 import { closeSheet, useSheet } from '@/lib/sheets';
@@ -54,14 +54,15 @@ function Sheets() {
 
 let opened = false;
 /** Once a visit, a bare address opens the tab chosen in Settings > Display > "Open on". */
-function useOpeningTab() {
+function useOpeningTab(path: string) {
   const get = useApi();
   const router = useRouter();
   const connection = useConnection();
   const done = connection.kind === 'ready' && connection.status.firstRun?.step === 'done';
   useEffect(() => {
     const bare = () => location.pathname === '/' && !location.search;
-    if (opened) return;
+    // The first run's screens are no visit yet: a tab left open through an update comes in over /start/.
+    if (opened || path === '/start/') return;
     opened = true;
     if (!done || !bare()) return;
     void get<Prefs>('/api/prefs/').then(
@@ -71,7 +72,7 @@ function useOpeningTab() {
       // No answer: the Feed it is.
       () => undefined,
     );
-  }, [done, get, router]);
+  }, [path, done, get, router]);
 }
 
 /** Rail, page, docked chat, the Mera button, sheets and toasts. */
@@ -85,7 +86,15 @@ export function Frame({ children }: FrameProps): ReactNode {
   const chat = useChatRequest();
   // The chat takes the whole window there: nothing under it may be reached.
   const covered = !!chat && layout.phone;
-  useOpeningTab();
+  // Back then closes the chat and leaves the page as it was.
+  // shortcut: after the close button one Back does nothing; take the entry out there when readers notice.
+  useEffect(() => {
+    if (!covered) return;
+    history.pushState(null, '', location.href);
+    window.addEventListener('popstate', closeChat);
+    return () => window.removeEventListener('popstate', closeChat);
+  }, [covered]);
+  useOpeningTab(address.path);
   // Where each tab was left, so the rail can take the reader back there.
   useEffect(() => remember(location.pathname + location.search));
   // The first run's screens have no rail.

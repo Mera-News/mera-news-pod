@@ -11,6 +11,7 @@ import type * as Shortcut from '../site/components/feed/shortcuts';
 import type * as Feed from '../site/components/feed/use-feed';
 import type * as Page from '../site/components/feed/page';
 import type * as Article from '../site/lib/article';
+import type * as Facts from '../site/components/facts/articles';
 
 // tsx compiles the site's own files with the classic JSX runtime: they look for React by name.
 (globalThis as { React?: typeof React }).React = React;
@@ -89,6 +90,21 @@ test('after an answer with no profile the next ask starts a new session, so the 
     (globalThis as { document?: unknown }).document = realDocument;
     kept.page = null;
   }
+});
+
+test('without an AI service a fact page says who can pick its stories, never that there are none', () => {
+  const { FactArticles } = require('../site/components/facts/articles') as typeof Facts;
+  const card = { id: 'f1', statement: 'Follows sailing', topics: 1, stats: null, step: null, work: null, startsAt: null, endsAt: null, level: 'low' };
+  const page = { card, articles: [], addedAt: {}, discarded: [], topics: [{ id: 't1', text: 'Sailing', stories: 0 }], next: null } as unknown as Facts.FactArticlesProps['page'];
+  const draw = () => html(React.createElement(FactArticles, { page, sort: 'newest', onSort: () => {}, three: false, preview: null, onNext: () => {}, lastVisit: 0 }));
+  const none = t('facts.page.impactfulEmpty');
+  status.ai = null;
+  assert.deepEqual([draw().includes(t('web.feed.addAiLine')), draw().includes(none)], [true, false]);
+  status.agent = true;
+  assert.deepEqual([draw().includes(t('web.feed.agentAsk')), draw().includes(none)], [true, false]);
+  status.agent = false;
+  status.ai = AI;
+  assert.ok(draw().includes(none));
 });
 
 test('an article no fact matched has no empty "Discarded" box', async () => {

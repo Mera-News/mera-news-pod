@@ -47,9 +47,11 @@ export function day(iso: string): string {
 const numbers = new Intl.NumberFormat('en');
 export const number = (n: number): string => numbers.format(n);
 
+/** Without the country of a tag such as nl-NL: a row says "Dutch", not "Dutch (Netherlands)". */
 export function languageName(code: string): string {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+    const { language, script } = new Intl.Locale(code);
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(script ? `${language}-${script}` : language) ?? code;
   } catch {
     return code;
   }

@@ -64,6 +64,8 @@ function Player({ guide }: { guide: Guide }) {
 
   return (
     <>
+      {/* The card is not in the address, so an update waits until the guide is closed or done. */}
+      {index > 0 && <span hidden data-hold-reload />}
       <PaneHeader
         title={t(`tutorials.chapters.${guide.id}.title`)}
         end={

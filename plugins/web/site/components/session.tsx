@@ -54,7 +54,8 @@ async function connect(session: string | null): Promise<{ session: string | null
   const code = /^#c=([\w.-]+)$/.exec(location.hash)?.[1];
   if (code) {
     // The code is spent either way: keep it out of the history and of anything copied from the address bar.
-    history.replaceState(null, '', location.pathname + location.search);
+    // The router's own state stays: without it the router ignores Back for the rest of this tab.
+    history.replaceState(history.state, '', location.pathname + location.search);
     let res: Response;
     try {
       res = await fetch('/api/session/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
@@ -147,8 +148,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void refresh();
     // The page a reader comes back to stays: were Mera News away, the live connection says so, and clears it.
     const onVisible = () => document.visibilityState === 'visible' && void refresh(true);
-    // A new link pasted into this tab changes only the hash.
-    const onHash = () => /^#c=/.test(location.hash) && void refresh();
+    // A new link pasted into this tab changes only the hash, and leaves an entry without the router's state.
+    const onHash = () => /^#c=/.test(location.hash) && location.reload();
     // Signing out in one tab removes the session from storage; the others follow.
     const onStorage = (e: StorageEvent) => e.key === KEY && void refresh();
     document.addEventListener('visibilitychange', onVisible);

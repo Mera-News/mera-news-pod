@@ -17,7 +17,7 @@ First choose where the news comes from:
 Both end in the same place: the Mera News website and the tools in your AI app.
 
 The Claude Desktop extension runs on macOS and brings its own Node.js; the other apps need Node.js 22.13 or newer. Picks made while
-you are away need an AI service, added on the website's You page (see
+you are away need an AI service, added on the website under Settings (see
 [your AI service](#your-ai-service)); without one, your assistant picks for you when you ask.
 
 | App | Status | Install | Settings |
@@ -55,9 +55,8 @@ plugin writes on its first run.
 
 The first time, your assistant offers to set up your news profile: where you live, then your work,
 then the news you care about, one question at a time. You can skip any of them, and it reads each
-fact back and asks before saving it. The website has no box for adding a fact: tell your assistant.
-A chat with Mera inside the website is coming. You review the topics for each fact on the website's
-You page. Mera Labs keeps no copy of your profile. It stays on this
+fact back and asks before saving it. You can also add a fact on the website, under For you > Profile,
+and review each fact's topics there. Mera Labs keeps no copy of your profile. It stays on this
 computer, and your assistant sees what you tell it. If you add an AI service, that service sees
 your facts too.
 
@@ -94,28 +93,28 @@ settings.
 The website is where you see your news; the MCP tools only carry data to your assistant. The plugin
 runs it on this computer. Ask your assistant to "open Mera News": it gives you a link that works
 once, for 10 minutes, in one browser tab. Your assistant also offers the link when it shows you news.
-Open tabs stay signed in when Mera News restarts; Sign out on You signs them all out. To turn the
+Open tabs stay signed in when Mera News restarts; Sign out every tab, in Settings, signs them all out. To turn the
 website off, untick "Also run the Mera News website on this computer" in the plugin's or extension's
 settings and restart the app.
 
-- **Feed:** one lane for each fact. Each lane loads and scrolls on its own, with the stories picked
-  and the ones left out, each with its reason and level, and the numbers at the top.
-- **World:** top stories for each country, each story with the reports from every publisher.
-- **Following:** the stories you follow and their timelines.
-- **You:** your facts and their topics, your digest times, your AI service, Mera News on this
-  computer, Appearance (light, dark or system), Keep running, Your phone and Sign out.
+- **For you:** your picked stories, each with its level and reason. Its Profile side holds your facts
+  and their topics; a fact's page shows its stories and the ones left out.
+- **Stories:** the stories you follow and their timelines.
+- **Explore:** headlines by place and by publication, and search.
+- **Library:** saved articles, what you have read and your inbox.
+- **Settings:** News server, AI service, AI apps and your digest times, Reading, Your data, This
+  computer (keep it running, update, remove), Appearance (light, dark or system) and Sign out every
+  tab.
 
-Click a headline to open it with the story's other reports and a Follow this story button. "Read
-on" with the publisher's name takes you to the publisher's site: Mera News shows the headline and a link, never a summary. Every headline shows in
-English, marked as translated, with the original under it.
-
-**On your phone:** the same website opens on your phone through Tailscale (`tailscale serve`) or
-another HTTPS tunnel. Pair the phone with the QR code on You > Your phone.
+A headline opens the article with related coverage and a Follow this story button. "Read on" with the
+publisher's name takes you to the publisher's site: Mera News shows the headline and a link, never a
+summary. Headlines show in English where a translation exists, and the article page can show the
+original. The website opens on this computer only.
 
 ### Your AI service
 
 An AI service is optional. Without one, your assistant writes the topics and picks the stories
-through the tools. To let Mera News pick on its own, open You > AI service: pick a provider, paste
+through the tools. To let Mera News pick on its own, open Settings > AI service: pick a provider, paste
 its key (kept on this computer), choose a chat model (for chat, your profile and topics) and a
 relevance model (which stories are for you; a smaller, faster model works well), and choose whether
 to write a reason for each story. Each model comes from the provider's own list or by name. Save
@@ -128,8 +127,8 @@ connects to it instead of starting another.
 
 ## Keep Mera News running (macOS)
 
-Mera News stops when you quit your AI app. To keep it reading the news and answering your phone
-after that, open the website and turn on You > Keep Mera News running. It needs Node.js
+Mera News stops when you quit your AI app. To keep it reading the news after that, open the website
+and turn on Keep Mera News running under Settings > This computer. It needs Node.js
 22.13 or newer on your Mac; if there is none, the page says so and shows how to install it, and
 Mera News installs nothing itself.
 

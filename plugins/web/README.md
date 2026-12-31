@@ -1,37 +1,38 @@
 # mera-news-pod-web
 
-The Mera News website for your pod: your news, top stories and your profile, in your browser. It is
+The Mera News website for your pod: your picks, the news and your profile, in your browser. It is
 the only view of your pod outside the app; the MCP plugin only carries data. The pod serves it on
 `127.0.0.1` only, for this computer.
 
-It has four tabs:
+It has five tabs:
 
-- Feed: one lane for each of your facts, with everything that matched it in the last 48 hours, what
-  was picked and why, and what was left out and why, each with its level. Each lane loads and
-  scrolls on its own. A bar on each lane fills as your assistant or the pod judges stories. Stories
-  nobody has judged yet are marked "Not judged yet". The numbers at the top add up the lanes. The
-  Feed only shows stories: it never changes what your assistant is given next.
-- World: top stories for the world or any country, each as a full-coverage story with the reports
-  from other publishers, and search.
-- Following: the stories you follow and each one's timeline.
-- You: your facts and their topics to review.
-- Settings (pinned at the bottom of the side bar, a row on You on a phone): news source and AI
-  service, Mera News on this computer, Start when my computer starts, Connect an AI agent and your
-  digest, Appearance (light, dark or system), Update, Sign out and Remove Mera News. A section
-  index sits on the left on a wide screen. While Mera News restarts, the page says so and returns
-  when it is back. A first run is sent to the setup at `/start/`.
+- **For you:** the Feed of picked stories, each with its level and a short reason, with the article
+  beside it on a wide screen. Its Profile side holds your facts, their topics, the publications you
+  prefer and the changes to your profile. A fact's page shows its stories and the ones left out.
+- **Stories:** the stories you follow, each one's timeline, and what is trending.
+- **Explore:** headlines by place and by publication, and search.
+- **Library:** saved articles, what you have read and your inbox.
+- **Settings:** text size and appearance, notifications, News server, AI service, AI apps and your
+  digest, Reading, Your data, This computer (start with the computer, update, remove), help and Sign
+  out every tab.
 
-Clicking a headline opens Mera's article detail with the story's other reports and Follow this
-story. "Read on" with the publisher's name goes to the publisher's site. Every headline shows in
-English with a translated mark and the original under it.
+The round Mera button on every page opens a chat with Mera. It needs an AI service.
 
-Facts are added by talking to Mera, which asks you to confirm each one. Today that is your assistant;
-a chat with Mera inside the website is coming. The website has no box for adding a fact.
+A first run starts at `/start/`: who fetches your news (the Mera News server with a free key, your
+own news server on this computer, or a news server you already run), an AI service if you want one,
+starting with your computer, then a few questions about you over the real pages. While Mera News
+restarts, the page says so and returns when it is back.
+
+A headline opens the article with related coverage and Follow this story. "Read on" with the
+publisher's name goes to the publisher's site. Headlines show in English where a translation
+exists, and the article page can show the original.
+
+To add a fact, choose "What should Mera know?" on Profile, or tell your assistant.
 
 ## Your AI service
 
 An AI service is optional. Without one, your assistant writes the topics and picks the stories
-through the MCP tools. To add one, open Settings > News source and AI:
+through the MCP tools. To add one, open Settings > AI service:
 
 - Pick a provider: Anthropic, OpenAI, OpenRouter, Google Gemini, Mistral, Groq, or Other for any
   service with a chat completions API.
@@ -54,12 +55,12 @@ The site opens from a link that works once, for 10 minutes, in one browser:
   calls the `open_news_site` tool for the link.
 - With a pod you run yourself, run `mera-news-pod-web link --home <your pod folder>`.
 
-The browser stays signed in, across restarts of the pod, until it goes 30 days unused. To sign out every tab, use Sign out in Settings, or stop the pod and delete
+The browser stays signed in, across restarts of the pod, until it goes 30 days unused. To sign out every tab, use Sign out every tab in Settings, or stop the pod and delete
 `sessions.json` from the web plugin's data folder.
 
 ## Keep running (macOS)
 
-Settings > Start when my computer starts adds a login item, so the pod runs without the AI app. It needs Node.js
+Settings > This computer can add a login item, so the pod runs without the AI app. It needs Node.js
 22.13 or newer, which Mera News does not install for you. That pod reads its news key from
 `secrets.json`. The app's key is saved there when there is none. A key you change in the app's
 settings replaces the saved one at the app's next start, but only when the news server refuses the

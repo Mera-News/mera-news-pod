@@ -26,9 +26,9 @@ Where things live:
 
 - Your profile and picks: `~/.mera-news-pod` (`%USERPROFILE%\.mera-news-pod` on Windows).
 - The app files: `~/.mera-news` (`%LOCALAPPDATA%\Mera News` on Windows).
-- With your own sources, in the app folder: the news server in `news-server`, and your sources and news in `store`.
+- With your own news server, in the app folder: its program in `news-server`, and your sources and news in `store`.
 
-The install holds no news server, the program that fetches your own sources. It is a second download from the same GitHub release, checked against that release's `SHA256SUMS`, and Mera News downloads it only when you ask on its website. On an Apple silicon Mac the install is a download of about 41 MB. The news server is about 76 MB more and about 290 MB on disk, and on its first start it fetches its search model once, about 135 MB. When an update needs a newer news server, `mera-news update` downloads it too, and so does running the install command again when your news comes from your own sources. An install whose news already comes from your own sources gets it by itself, and keeps those sources and news. You can remove the news server on the website, with or without your sources and news. It does not run on an Intel Mac.
+The install holds no news server, the program that fetches from the publications you choose. It is a second download from the same GitHub release, checked against that release's `SHA256SUMS`, and Mera News downloads it only when you ask on its website. On an Apple silicon Mac the install is a download of about 41 MB. The news server is about 76 MB more and about 290 MB on disk, and on its first start it fetches its search model once, about 135 MB. When an update needs a newer news server, `mera-news update` downloads it too, and so does running the install command again when your news comes from your own news server. An install whose news already comes from its own news server gets the program by itself, and keeps its sources and news. You can remove the news server on the website, with or without your sources and news. It does not run on an Intel Mac.
 
 The website lists the publications the news server can fetch before you download it. Under Settings > News server you then choose which publications it fetches, how often (every 30 minutes to once a day, or only when you ask) and whether to delete news older than 7, 30 or 90 days. News is kept until you delete it.
 
@@ -42,7 +42,7 @@ The `mera-news` command is in the app folder: `~/.mera-news/mera-news`, or `%LOC
 | `mera-news status` | Says whether it runs, which version, where the news comes from, and whether the news server is downloaded. |
 | `mera-news stop` | Stops it and waits until it has stopped. |
 | `mera-news update` | Installs the newest version. |
-| `mera-news uninstall` | Removes the app and the news server. It keeps your profile and picks, and your own sources and news, and prints where they are. Add `--delete-data` to remove them too. With a `Mera News` folder, this removes the data from it, and both links. |
+| `mera-news uninstall` | Removes the app and the news server. It keeps your profile and picks, and your news server's sources and news, and prints where they are. Add `--delete-data` to remove them too. With a `Mera News` folder, this removes the data from it, and both links. |
 | `mera-news mcp` | Connects an AI app. The app runs this for you, see [clients](clients.md#connect-an-ai-agent). |
 
 Without the installer, the Mera News extension for Claude Desktop, or the plugin for Claude Code, also runs a pod: it runs the pod, the MCP plugin and the website with nothing to install by hand, against Mera News's data server with a key you ask for at https://mera.news/en/api-key, or against a data server you run, with its address in the "News server address" setting and no key from Mera Labs. See [the Mera News plugin](clients.md#the-mera-news-plugin). The rest of this guide is for setting up the pod yourself, and for running everything yourself, the data server included.
@@ -129,7 +129,7 @@ Then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/news.mera.pod.plis
 
 ### From the Mera News plugin, on macOS
 
-The Mera News extension for Claude Desktop and the plugin for Claude Code run the pod only while the app is open. To keep it running after you quit the app, open the Mera News website on your Mac and turn on You > Keep Mera News running.
+The Mera News extension for Claude Desktop and the plugin for Claude Code run the pod only while the app is open. To keep it running after you quit the app, open the Mera News website on your Mac and turn on Keep Mera News running under Settings > This computer.
 
 - It needs Node.js 22.13 or newer on your Mac, because the app's own Node cannot run without the app. It looks in `/opt/homebrew/bin`, `/usr/local/bin` and your `PATH`. If it finds none, it says so and shows how to get one (`brew install node`, or the installer from nodejs.org). It never installs anything.
 - It writes `~/Library/LaunchAgents/news.mera.pod.plist`, which runs that Node with the plugin's own `server.cjs serve` on the same home folder, at login and again after a crash. Serve mode runs the pod and its plugins, the website included, with nothing on standard output. Its log is `logs/pod.log` in the home folder, started again once it passes 5 MB.
@@ -237,7 +237,7 @@ The settings are read when the pod starts. After an edit, restart it. An AI serv
 
 #### Set the AI service from the website
 
-With the `web` plugin running (the Mera News plugin runs it for you), open the website and go to You > AI service:
+With the `web` plugin running (the Mera News plugin runs it for you), open the website and go to Settings > AI service:
 
 1. Pick a provider from the list, or Other for any service with an OpenAI-compatible API.
 2. Paste the key. It is kept in `secrets.json` on this computer.

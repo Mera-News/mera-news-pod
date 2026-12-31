@@ -22,7 +22,7 @@ In Claude Code, on macOS and Linux:
 claude mcp add --scope user mera-news -- "$HOME/.mera-news/mera-news" mcp
 ```
 
-Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `~/.mera-news/mera-news` as the command (written out in full, since the installer does not add it to your `PATH`) and `mcp` as its argument. On Windows the command is `%LOCALAPPDATA%\Mera News\current\node\node.exe` with the arguments `%LOCALAPPDATA%\Mera News\current\server\server.cjs` and `mcp`. The website's Settings page, under Connect an AI agent, gives the exact line for each app, with the paths filled in. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
+Once Mera News is installed, `mera-news mcp` is the one line that connects an agent. Add it as an MCP server in Claude Code, Codex, Gemini CLI or Cursor, with `~/.mera-news/mera-news` as the command (written out in full, since the installer does not add it to your `PATH`) and `mcp` as its argument. On Windows the command is `%LOCALAPPDATA%\Mera News\current\node\node.exe` with the arguments `%LOCALAPPDATA%\Mera News\current\server\server.cjs` and `mcp`. The website's Settings page, under AI apps, gives the exact line for each app, with the paths filled in. It finds the pod's home and token itself. For Claude Desktop, open `mera-news.mcpb` from the [latest release](https://github.com/Mera-News/mera-news-pod/releases/latest). For anything else, use the MCP address and token, see [a pod you run yourself](#a-pod-you-run-yourself) and [the token](#the-token).
 
 ## The Mera News plugin
 
@@ -40,18 +40,19 @@ The settings, where the first two decide where the news comes from:
 | News server address | Optional. Empty uses Mera News. An address, such as `http://127.0.0.1:3002`, uses a [news data server](https://github.com/Mera-News/mera-news-data-server/blob/main/docs/self-host.md) you run, with no key from Mera Labs. A later change applies the next time the app starts. |
 | Also run the Mera News website on this computer | On by default. |
 
-Your assistant adds facts as you talk to it, and asks you to confirm each one before it saves it. The website has no box for adding a fact; you review each fact's topics on its You tab.
+Your assistant adds facts as you talk to it, and asks you to confirm each one before it saves it. You can also add a fact on the website, under For you > Profile, and review each fact's topics there.
 
 ## The Mera News website
 
 The website is how you see your news. The MCP plugin only hands data to your assistant. The website runs inside the pod on `127.0.0.1`. Ask your assistant to "open Mera News" (the `open_news_site` tool gives a link that works once, for 10 minutes), or run `node web/build/bin/cli.js link` in the `mera-news-pod/plugins` folder.
 
-- **Feed:** one lane per fact, each loading and scrolling on its own. It shows the picks and the stories left out, each with its reason and level, and the totals at the top.
-- **World:** the top stories by country, each with its full coverage. With My own sources, it lists the newest articles instead.
-- **Following:** the stories you follow and their timelines.
-- **You:** your facts and their topics, your digest times, the AI service, Mera News on this computer, Appearance (light, dark or system), Keep running, and Sign out.
+- **For you:** your picks, each with its level and reason. Its Profile side holds your facts and their topics; a fact's page shows its stories and the ones left out.
+- **Stories:** the stories you follow and their timelines.
+- **Explore:** headlines by place and by publication, and search. With your own news server, you get the newest articles and each publication on its own, not grouped.
+- **Library:** saved articles, what you have read and your inbox.
+- **Settings:** News server, AI service, AI apps and your digest times, Reading, Your data, This computer (keep it running, update, remove), Appearance and Sign out every tab.
 
-A headline opens the article page with the story's other reports. Read on the publisher's site from there. Every headline shows in English, marked as translated when it is, with the original under it. Open tabs stay signed in when the pod restarts; Sign out on You ends every one.
+A headline opens the article page with related coverage. Read on the publisher's site from there. Headlines show in English where a translation exists, and the article page can show the original. Open tabs stay signed in when the pod restarts; Sign out every tab, in Settings, ends every one.
 
 
 **Your digest:** tell your assistant when you want your news, any number of times a day. Two or three suit most people. A digest missed while the app was closed runs once when it opens.

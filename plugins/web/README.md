@@ -34,8 +34,8 @@ To add a fact, choose "What should Mera know?" on Profile, or tell your assistan
 An AI service is optional. Without one, your assistant writes the topics and picks the stories
 through the MCP tools. To add one, open Settings > AI service:
 
-- Pick a provider: Anthropic, OpenAI, OpenRouter, Google Gemini, Mistral, Groq, or Other for any
-  service with a chat completions API.
+- Pick a provider: Anthropic, OpenAI, OpenRouter, Google Gemini, Mistral, Groq, DeepSeek, or Other
+  for any service with a chat completions API.
 - Paste its key. The key is written to the pod's `secrets.json` on this computer and never shown
   again.
 - Choose a chat model (chat, your profile and topics) and a relevance model (which stories are for

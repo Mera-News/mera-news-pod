@@ -26,9 +26,18 @@ test('a suggested model that reasons by default through OpenRouter has it turned
   for (const m of ['openai/gpt-6.1-sol', 'openai/gpt-6.1-terra-pro', 'qwen/qwen3.8-27b']) assert.deepEqual(reasoningFor(O, m), { headroomTokens: 2048 }, m);
 });
 
+test('DeepSeek through its own service gets thinking turned off; the reasoner keeps it with headroom', () => {
+  const deepseek = AI_PROVIDERS.find((p) => p.id === 'deepseek')!;
+  const origin = new URL(deepseek.baseUrl!).origin;
+  assert.equal(origin, 'https://api.deepseek.com');
+  for (const m of [deepseek.chatModel!, deepseek.relevanceModel!]) assert.deepEqual(reasoningFor(origin, m), { off: { thinking: { type: 'disabled' } } }, m);
+  assert.deepEqual(reasoningFor(origin, 'deepseek-reasoner'), { headroomTokens: 2048 });
+  assert.deepEqual(reasoningFor('https://openrouter.ai', 'deepseek/deepseek-chat'), { headroomTokens: 2048 }, 'another service is not asked with DeepSeek\'s switch');
+});
+
 test('every known service has an https address and both suggested models or neither; only Other has no address; local ones are http on 127.0.0.1', () => {
   const ids = AI_PROVIDERS.map((p) => p.id);
-  assert.deepEqual(ids, ['anthropic', 'openai', 'openrouter', 'gemini', 'mistral', 'groq', 'ollama', 'lmstudio', 'other']);
+  assert.deepEqual(ids, ['anthropic', 'openai', 'openrouter', 'gemini', 'mistral', 'groq', 'deepseek', 'ollama', 'lmstudio', 'other']);
   assert.equal(new Set(ids).size, ids.length);
   for (const p of AI_PROVIDERS) {
     if (p.id === 'other') assert.equal(p.baseUrl, null);

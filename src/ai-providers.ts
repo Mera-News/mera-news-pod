@@ -29,6 +29,10 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     id: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', listsModels: true,
     keyUrl: 'https://console.groq.com/keys', termsUrl: 'https://groq.com/terms-of-use', pricingUrl: 'https://console.groq.com/docs/models',
   },
+  {
+    id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', chatModel: 'deepseek-flash', relevanceModel: 'deepseek-flash', listsModels: true,
+    keyUrl: 'https://platform.deepseek.com/api_keys', termsUrl: 'https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html', pricingUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+  },
   // Models that run on this computer: no key, and the first request waits while the model loads.
   // One model for both lanes, so only one is held in memory; it needs about 32 GB of memory.
   {
@@ -58,6 +62,7 @@ export interface Reasoning {
 const ANTHROPIC = 'https://api.anthropic.com';
 const OPENAI = 'https://api.openai.com';
 const OPENROUTER = 'https://openrouter.ai';
+const DEEPSEEK = 'https://api.deepseek.com';
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 
 /** Where the endpoint lists its models: this one sends a short page unless asked for more. */
@@ -72,6 +77,9 @@ export function endpointQuirks(origin: string): string[] {
 
 /** The OpenAI models whose reasoning can be turned off; the others answer the switch with a 400. */
 const GPT_SWITCH = /^gpt-(6-(luna|sol)|6\.1-terra(?!-pro))/;
+
+/** DeepSeek's chat models think by default and take the switch; the reasoner is picked for its thinking, so it keeps it and gets headroom. */
+const DEEPSEEK_SWITCH = /^deepseek-(?!reasoner)/;
 
 /**
  * Many models reason before every answer and the reasoning shares the answer's token limit, so a
@@ -88,5 +96,6 @@ export function reasoningFor(origin: string, model: string): Reasoning {
   if (GPT_SWITCH.test(origin === OPENAI ? model : origin === OPENROUTER ? model.replace(/^openai\//, '') : '')) return { off: { reasoning_effort: 'none' } };
   if (origin === ANTHROPIC && /^claude-haiku-/.test(model)) return { off: { thinking: { type: 'disabled' } } };
   if (origin === ANTHROPIC && /^claude-sonnet-5-5/.test(model)) return { off: { thinking: { type: 'between_tools' } } };
+  if (origin === DEEPSEEK && DEEPSEEK_SWITCH.test(model)) return { off: { thinking: { type: 'disabled' } } };
   return { headroomTokens: 2048 };
 }

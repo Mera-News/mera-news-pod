@@ -30,8 +30,8 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     keyUrl: 'https://console.groq.com/keys', termsUrl: 'https://groq.com/terms-of-use', pricingUrl: 'https://console.groq.com/docs/models',
   },
   {
-    id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', chatModel: 'deepseek-chat', relevanceModel: 'deepseek-chat', listsModels: true,
-    keyUrl: 'https://platform.deepseek.com/api_keys', termsUrl: 'https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html', pricingUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
+    id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', chatModel: 'deepseek-flash', relevanceModel: 'deepseek-flash', listsModels: true,
+    keyUrl: 'https://platform.deepseek.com/api_keys', termsUrl: 'https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html', pricingUrl: 'https://api-docs.deepseek.com/quick_start/pricing',
   },
   // Models that run on this computer: no key, and the first request waits while the model loads.
   // One model for both lanes, so only one is held in memory; it needs about 32 GB of memory.

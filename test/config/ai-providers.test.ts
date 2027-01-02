@@ -32,7 +32,7 @@ test('DeepSeek through its own service gets thinking turned off; the reasoner ke
   assert.equal(origin, 'https://api.deepseek.com');
   for (const m of [deepseek.chatModel!, deepseek.relevanceModel!]) assert.deepEqual(reasoningFor(origin, m), { off: { thinking: { type: 'disabled' } } }, m);
   assert.deepEqual(reasoningFor(origin, 'deepseek-reasoner'), { headroomTokens: 2048 });
-  assert.deepEqual(reasoningFor('https://openrouter.ai', 'deepseek/deepseek-chat'), { headroomTokens: 2048 }, 'another service is not asked with DeepSeek\'s switch');
+  assert.deepEqual(reasoningFor('https://openrouter.ai', 'deepseek/deepseek-flash'), { headroomTokens: 2048 }, 'another service is not asked with DeepSeek\'s switch');
 });
 
 test('every known service has an https address and both suggested models or neither; only Other has no address; local ones are http on 127.0.0.1', () => {
